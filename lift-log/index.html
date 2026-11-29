@@ -189,6 +189,13 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .sbox{background:#141418;border:1px solid #26262d;border-bottom:0;border-radius:26px 26px 0 0;width:100%;max-width:720px;max-height:92vh;overflow:auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(0,0,0,.6)}
 .sbox .fi{cursor:pointer}.scanbox{position:relative;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:4/3;margin:6px 0}
 .scanbox video{width:100%;height:100%;object-fit:cover;display:block}.scanbox i{position:absolute;left:12%;right:12%;top:42%;height:16%;border:3px solid var(--org);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.ex h3{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;transition:opacity .2s}.ex h3.holding{opacity:.5}
+.frames{position:relative;aspect-ratio:3/2;border-radius:18px;overflow:hidden;background:#000}.frames img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.frames .f2{animation:frm 1.8s infinite}.gifx{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:18px}.fi .gifx,.fi .frames{width:56px;height:56px;flex:none;border-radius:10px;aspect-ratio:auto}@keyframes frm{0%,38%{opacity:0}50%,88%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.frames .f2{animation:none;opacity:0}}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
+.chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
+ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
 .pen{border:1px solid #2a2a31;border-radius:999px;color:var(--mute)}
 .rest{display:flex;align-items:center;gap:10px;margin:30px 0 10px}
 .eagle{width:58%;max-width:250px;flex:none;overflow:visible}
@@ -303,7 +310,7 @@ function renderDay(){
   let h=`<div class="dayhead"><h2>${FULL[sel]}${p.label?' · '+esc(p.label):''}</h2>${!editing&&!p.ex.length?`<button class="ico pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>`;
   if(editing){
     h+=`<label class="lbl" for="dayLabel">Day name</label><input class="txt" id="dayLabel" maxlength="24" placeholder="e.g. Legs, Push, Cardio" value="${esc(p.label)}">`;
-    h+=p.ex.map((n,i)=>{const ex=S.lib[n];return`<div class="ex" data-i="${i}"><div class="row"><h3>${esc(n)}</h3><button class="ico" data-act="up" aria-label="Move up">↑</button><button class="ico" data-act="del" aria-label="Remove ${esc(n)} from ${FULL[sel]}">×</button></div>
+    h+=p.ex.map((n,i)=>{const ex=S.lib[n];return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico" data-act="up" aria-label="Move up">↑</button><button class="ico" data-act="del" aria-label="Remove ${esc(n)} from ${FULL[sel]}">×</button></div>
       <div class="meta">Starting numbers (your original weight and reps)</div>
       <div class="sg ed h"><span></span><span>Original weight</span><span>Original reps</span></div>
       ${ex.sets.map((s,j)=>`<div class="sg ed" data-s="${j}"><span class="n">${j+1}</span>
@@ -312,7 +319,8 @@ function renderDay(){
     const opts=Object.keys(S.lib).filter(n=>!p.ex.includes(n));
     h+=`<form class="add" id="addEx"><input id="exName" list="libList" placeholder="Add a workout, e.g. Incline press" aria-label="Workout name" autocomplete="off"><button class="btn pri">Add</button></form>
       <datalist id="libList">${opts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-      <p class="note">Picking a workout you already do on another day keeps one shared history for it.</p>`;
+      <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button>
+      <p class="note">Search 1,500 animated exercises by name or muscle, each with a how-to demo and rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length){
     h+=`<div class="rest"><svg class="eagle" viewBox="0 0 240 290" role="img" aria-label="Eagle mascot in American flag workout shorts, flexing">
 <defs><clipPath id="sh"><path d="M62 196H178L186 244Q160 254 126 244L120 226L114 244Q80 254 54 244Z"/></clipPath>
@@ -343,8 +351,10 @@ function renderDay(){
     h+=`<div class="legend"><span><i class="g"></i>Increased</span><span><i></i>No change</span><span><i class="r1"></i><i class="r2"></i><i class="r"></i>Stuck ×1, ×2, ×3…</span></div>`;
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];
       const nt=ex.note||'',op=openNotes.has(n);
-      return`<div class="ex" data-i="${i}"><div class="row"><h3>${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
+      const rr=repRange(exOf(n),n);
+      return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
+      <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps for growth${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''} · <span style="opacity:.7">hold name for how-to</span></p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map(setHtml).join('')}</div>`}).join('');
     h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button><p class="note">Each set is tracked on its own. Raising a set's weight or reps turns it green and resets it to ×0. Saving a set with the same numbers adds 1 and makes it redder. Use − and + to set any count yourself.</p>`;
@@ -360,6 +370,7 @@ $('#day').addEventListener('input',e=>{const t=e.target;
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
+  if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.id==='saveW'){let c=0;S.plan[sel].ex.forEach(n=>{const ex=S.lib[n];const w=ex.sets.map(s=>s.cw),r=ex.sets.map(s=>s.cr);if(w.every(x=>x===''))return;
       ex.sets.forEach(s=>{if(s.cw==='')return;
         // re-saving the same day starts from where the set was before today's first save
@@ -383,7 +394,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
 $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=$('#exName');const raw=inp.value.trim();if(!raw)return;
   const n=Object.keys(S.lib).find(k=>k.toLowerCase()===raw.toLowerCase())||raw;
   if(S.plan[sel].ex.includes(n)){toast('Already on this day');return}
-  if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[]};S.plan[sel].ex.push(n);save();renderDays();renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},0)});
+  if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:EXDB?matchEx(n):undefined};S.plan[sel].ex.push(n);save();renderDays();renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},0)});
 
 // ---------- meals ----------
 const MKEY='liftlog-meals-v1';
@@ -809,6 +820,108 @@ $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el
   if(f.id==='sForm')curPlan().shop.extra.push({id:uid(),n,done:false});
   msave();renderMeals()});
 
+// ---------- exercise library (free-exercise-db, public domain): how-to frames, muscles, rep targets ----------
+const ALIAS={'back squat':'Barbell_Full_Squat','squat':'Barbell_Full_Squat','front squat':'Front_Barbell_Squat','romanian deadlift':'Romanian_Deadlift','rdl':'Romanian_Deadlift','deadlift':'Barbell_Deadlift',
+'leg press':'Leg_Press','leg curl':'Lying_Leg_Curls','lying leg curl':'Lying_Leg_Curls','seated leg curl':'Seated_Leg_Curl','leg extension':'Leg_Extensions','calf raise':'Standing_Calf_Raises','seated calf raise':'Seated_Calf_Raise',
+'bench press':'Barbell_Bench_Press_-_Medium_Grip','incline bench press':'Barbell_Incline_Bench_Press_-_Medium_Grip','incline dumbbell press':'Incline_Dumbbell_Press','dumbbell bench press':'Dumbbell_Bench_Press',
+'cable fly':'Cable_Crossover','cable crossover':'Cable_Crossover','pec deck':'Butterfly','dumbbell fly':'Dumbbell_Flyes','lat pulldown':'Wide-Grip_Lat_Pulldown','pull up':'Pullups','pullup':'Pullups','chin up':'Chin-Up',
+'overhead press':'Standing_Military_Press','shoulder press':'Dumbbell_Shoulder_Press','military press':'Standing_Military_Press','barbell row':'Bent_Over_Barbell_Row','dumbbell row':'One-Arm_Dumbbell_Row','seated cable row':'Seated_Cable_Rows','cable row':'Seated_Cable_Rows',
+'lateral raise':'Side_Lateral_Raise','rear delt fly':'Seated_Bent-Over_Rear_Delt_Raise','face pull':'Face_Pull','shrug':'Barbell_Shrug','bicep curl':'Barbell_Curl','barbell curl':'Barbell_Curl','dumbbell curl':'Dumbbell_Bicep_Curl','hammer curl':'Hammer_Curls','preacher curl':'Preacher_Curl',
+'tricep pushdown':'Triceps_Pushdown','triceps pushdown':'Triceps_Pushdown','skull crusher':'EZ-Bar_Skullcrusher','overhead tricep extension':'Cable_Rope_Overhead_Triceps_Extension','dip':'Dips_-_Triceps_Version','dips':'Dips_-_Triceps_Version',
+'hip thrust':'Barbell_Hip_Thrust','lunge':'Dumbbell_Lunges','bulgarian split squat':'Split_Squat_with_Dumbbells','hack squat':'Hack_Squat','goblet squat':'Goblet_Squat','crunch':'Crunches','cable crunch':'Cable_Crunch','hanging leg raise':'Hanging_Leg_Raise','plank':'Plank'};
+let EXDB=null,exLoading=null;
+function loadEx(){if(EXDB)return Promise.resolve(EXDB);if(exLoading)return exLoading;
+  exLoading=fetch('exercises.json').then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('https://cdn.jsdelivr.net/gh/dawsonsmith530/My-apps@main/lift-log/exercises.json').then(r=>r.json()))
+    .then(d=>{EXDB=d;EXDB.byId=Object.fromEntries(d.map(x=>[x.id,x]));autoMatch();return EXDB}).catch(e=>{exLoading=null;throw e});return exLoading}
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/s\b/g,'').replace(/\s+/g,' ').trim();
+function matchEx(name){if(!EXDB)return null;const n=norm(name);for(const k of Object.keys(ALIAS).sort((a,b)=>b.length-a.length))if(n===norm(k))return ALIAS[k];
+  for(const k of Object.keys(ALIAS).sort((a,b)=>b.length-a.length))if(n.includes(norm(k)))return ALIAS[k];
+  const w=n.split(' ').filter(x=>x.length>2);let best=null,bs=0;EXDB.forEach(x=>{const xn=norm(x.n),s=w.filter(t=>xn.includes(t)).length/Math.max(w.length,xn.split(' ').length*0.6);if(s>bs){bs=s;best=x.id}});return bs>=0.6?best:null}
+function autoMatch(){let ch=false;Object.entries(S.lib).forEach(([n,e])=>{if(e.db===undefined){e.db=matchEx(n);ch=true}});if(ch){save();if(!editing)renderDay()}}
+const exOf=n=>EXDB&&S.lib[n]&&S.lib[n].db?EXDB.byId[S.lib[n].db]:null;
+// rep targets for max growth: heavy barbell compounds 6–10, other compounds/machines 8–12, isolation 10–15, calves/side & rear delts/abs/forearms 12–20
+function repRange(x,name,tm){const n=(name||'').toLowerCase()+' '+(x?x.n.toLowerCase():''),pm=[...(x?x.pm:[]),...(tm||[])];
+  if(/calf|lateral raise|side raise|rear delt|reverse fl|face pull|shrug|crunch|leg raise|plank|wrist|sit-up/.test(n)||pm.some(m=>['calves','abdominals','abs','forearms','neck','abductors','adductors'].includes(m)))return[12,20];
+  const iso=x?x.mc==='isolation':/curl|extension|fly|flye|crossover|raise|pushdown|kickback|pec deck/.test(n);if(iso)return[10,15];
+  const heavy=x?(x.eq==='barbell'&&!/leg press/.test(n)):/squat|deadlift|bench|barbell|overhead press|military/.test(n)&&!/leg press/.test(n);return heavy?[6,10]:[8,12]}
+const imgUrl=p=>`https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${p}`;
+const imgAlt=p=>`https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/${p}`;
+const MUS={chest:'Chest',lats:'Lats','middle back':'Mid back','lower back':'Lower back',traps:'Traps',shoulders:'Shoulders',biceps:'Biceps',triceps:'Triceps',forearms:'Forearms',quadriceps:'Quads',hamstrings:'Hamstrings',glutes:'Glutes',calves:'Calves',abdominals:'Abs',adductors:'Adductors',abductors:'Abductors',neck:'Neck'};
+// ---------- animated demos: ExerciseDB free V1 (AscendAPI) — personal, non-commercial use with credit ----------
+const EDB='https://oss.exercisedb.dev/api/v1';
+const ESYN={'back squat':'barbell full squat','front squat':'barbell front squat','squat':'barbell full squat','romanian deadlift':'barbell romanian deadlift','rdl':'barbell romanian deadlift','deadlift':'barbell deadlift',
+ 'leg press':'leg press','seated leg curl':'seated leg curl','leg curl':'lying leg curl','leg extension':'leg extension','calf raise':'standing calf raise','bench press':'barbell bench press','incline bench press':'barbell incline bench press',
+ 'cable fly':'cable standing fly','cable crossover':'cable cross-over','lat pulldown':'lat pulldown','overhead press':'barbell standing military press','military press':'barbell standing military press','shoulder press':'dumbbell shoulder press',
+ 'barbell row':'barbell bent over row','dumbbell row':'dumbbell one arm bent-over row','pull up':'pull-up','chin up':'chin-up','bicep curl':'barbell curl','hammer curl':'dumbbell hammer curl','tricep pushdown':'cable pushdown','lateral raise':'dumbbell lateral raise',
+ 'face pull':'cable rear pulldown','hip thrust':'barbell glute bridge','lunge':'dumbbell lunge','shrug':'barbell shrug','dip':'triceps dip','crunch':'crunch floor'};
+const edbArr=j=>Array.isArray(j)?j:(j&&(j.data||j.exercises||j.results))||[];
+const edbClean=x=>({src:'edb',id:x.exerciseId||x.id,n:x.name,gif:x.gifUrl||`https://static.exercisedb.dev/media/${x.exerciseId||x.id}.gif`,tm:x.targetMuscles||[x.target].filter(Boolean),sm:x.secondaryMuscles||[],
+  eq:[].concat(x.equipments||x.equipment||[]).join(', '),in:(x.instructions||[]).map(s=>String(s).replace(/^Step:\s*\d+\s*/i,''))});
+const edbCache={};
+async function edbGet(path){if(edbCache[path])return edbCache[path];const r=await fetch(EDB+path);if(!r.ok)throw new Error(r.status);const L=edbArr(await r.json()).map(edbClean).filter(x=>x.id&&x.n);edbCache[path]=L;return L}
+const edbSearch=(q,limit=25)=>edbGet(`/exercises?name=${encodeURIComponent(q)}&limit=${limit}`);
+function bestEdb(L,name){const w=norm(name).split(' ').filter(t=>t.length>2);let b=null,bs=-1e9;L.forEach(x=>{const xn=norm(x.n),s=w.filter(t=>xn.includes(t)).length*2-xn.split(' ').length*0.3;if(s>bs){bs=s;b=x}});return b}
+async function edbFor(name){const e=S.lib[name];if(e&&e.edb)return e.edb;const nn=norm(name);let term=name;
+  for(const k of Object.keys(ESYN).sort((a,b)=>b.length-a.length))if(nn.includes(norm(k))){term=ESYN[k];break}
+  let L=[];try{L=await edbSearch(term,10)}catch(err){return null}if(!L.length&&term!==name){try{L=await edbSearch(name,10)}catch(err){}}
+  if(!L.length){const w=norm(term).split(' ').filter(t=>t.length>3).sort((a,b)=>b.length-a.length)[0];if(w){try{L=await edbSearch(w,25)}catch(err){}}}
+  const b=bestEdb(L,term);if(b&&e){e.edb=b;save()}return b}
+const locItem=x=>x&&({src:'loc',id:x.id,n:x.n,im:x.im,tm:x.pm,sm:x.sm,eq:x.eq,in:x.in,mc:x.mc});
+const MUS2={pectorals:'Chest',delts:'Shoulders','upper back':'Upper back',quads:'Quads',abs:'Abs',lats:'Lats',glutes:'Glutes',hamstrings:'Hamstrings',calves:'Calves',biceps:'Biceps',triceps:'Triceps',forearms:'Forearms',traps:'Traps',adductors:'Adductors',abductors:'Abductors','serratus anterior':'Serratus','cardiovascular system':'Cardio','levator scapulae':'Neck',spine:'Lower back'};
+const musLabel=m=>MUS2[m]||MUS[m]||String(m).replace(/\b\w/g,c=>c.toUpperCase());
+const HX={view:'howto',it:null,name:'',q:'',mus:'',forDay:null,pick:false,list:[],loading:false,err:''};
+let hxTimer=null;
+function openHow(name){HX.view='howto';HX.name=name;HX.pick=false;HX.it=null;$('#howto').hidden=false;document.body.style.overflow='hidden';$('#hxTitle').textContent=name;
+  $('#hxBody').innerHTML='<p class="note">Loading demo…</p>';
+  Promise.all([loadEx().catch(()=>null),edbFor(name).catch(()=>null)]).then(([db,ed])=>{if(HX.view!=='howto'||HX.name!==name)return;HX.it=ed||locItem(exOf(name));hxRender()})}
+function openBrowse(day,pickFor){HX.view='browse';HX.forDay=day;HX.pick=pickFor||false;HX.name=pickFor||'';HX.q=pickFor||HX.q||'';HX.list=[];$('#howto').hidden=false;document.body.style.overflow='hidden';
+  loadEx().catch(()=>null).then(()=>{hxRender();runBrowse();setTimeout(()=>{const i=$('#hxQ');i&&!pickFor&&i.focus()},50)})}
+function closeHow(){$('#howto').hidden=true;document.body.style.overflow=''}
+const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
+async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];HX.loading=false;hxRender();return}HX.loading=true;HX.err='';hxRender();
+  let L=[];try{if(q)L=await edbSearch(q,25);else{try{L=await edbGet(`/muscles/${encodeURIComponent(EMUS[m])}/exercises?limit=25`)}catch(e){L=await edbGet(`/exercises?name=${encodeURIComponent(EMUS[m])}&limit=25`)}}
+    if(q&&m)L=L.filter(x=>x.tm.concat(x.sm).some(t=>t===EMUS[m]||(m==='back'&&['lats','upper back','traps','spine'].includes(t))))}catch(e){L=null}
+  if(L===null||!L.length){const w=norm(q).split(' ').filter(Boolean);const loc=(EXDB||[]).filter(x=>!['stretching','cardio'].includes(x.ct)&&(!m||x.pm.includes(m)||(m==='back'&&x.pm.some(t=>['lats','middle back','lower back','traps'].includes(t))))&&w.every(t=>norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(t))).slice(0,30).map(locItem);
+    if(L===null&&loc.length)HX.err="Animated library unavailable right now, showing photo demos.";L=loc}
+  if(HX.q.trim()===q&&HX.mus===m){HX.list=L;HX.loading=false;if(HX.view==='browse')hxRender()}}
+const media=(it,cls)=>it.src==='edb'?`<img class="${cls||'gifx'}" loading="lazy" src="${esc(it.gif)}" alt="${esc(it.n)} demo">`
+  :`<div class="frames${cls==='thumb'?' tf':''}"><img src="${imgUrl(it.im[0])}" onerror="this.onerror=null;this.src='${imgAlt(it.im[0])}'" alt="${esc(it.n)} start"><img class="f2" src="${imgUrl(it.im[1]||it.im[0])}" onerror="this.onerror=null;this.src='${imgAlt(it.im[1]||it.im[0])}'" alt="${esc(it.n)} end"></div>`;
+function howHtml(it,name){const loc=it&&it.src==='loc'?EXDB&&EXDB.byId[it.id]:exOf(name)||(EXDB&&it?EXDB.byId[matchEx(it.n)]:null),[lo,hi]=repRange(loc,(name||'')+' '+(it?it.n:''),it?it.tm:[]);
+  if(!it)return`<p class="note">No demo is linked to this exercise yet.</p><button class="btn pri wide" data-hx="pick">Find it in the library</button><div class="stat" style="margin:12px 0"><small>Suggested for max growth</small><b>${lo}–${hi} reps</b></div>`;
+  return media(it)+`<div class="row" style="margin:10px 0 4px;gap:6px">${it.tm.map(m=>`<span class="chip on">${esc(musLabel(m))}</span>`).join('')}${it.sm.map(m=>`<span class="chip">${esc(musLabel(m))}</span>`).join('')}</div>
+    <p class="note" style="margin:2px 0 10px">Main muscle${it.tm.length>1?'s':''} highlighted${it.eq?` · ${esc(it.eq)}`:''}</p>
+    <div class="stat" style="margin:0 0 12px"><small>Suggested for max growth</small><b>${lo}–${hi} reps</b><small>Stop 1–2 reps short of failure. When every set hits ${hi}, add weight.</small></div>
+    <span class="cap" style="margin:4px 0">How to do it</span><ol class="steps">${it.in.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+    <p class="note" style="font-size:12px">${it.src==='edb'?'Animation: ExerciseDB by AscendAPI':'Photos: Free Exercise DB (public domain)'}</p>`}
+function hxRender(){const b=$('#hxBody');let h='';
+  if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong demo? Pick a different one</button>`}
+  else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Demo for ${HX.pick}`:`Add to ${FULL[HX.forDay]}`;
+    h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" value="${esc(HX.q)}" autocomplete="off">
+      <div class="chips">${[['','All'],['chest','Chest'],['back','Back'],['shoulders','Shoulders'],['biceps','Biceps'],['triceps','Triceps'],['quadriceps','Quads'],['hamstrings','Hamstrings'],['glutes','Glutes'],['calves','Calves'],['abdominals','Abs']].map(([m,l])=>`<button class="chip${HX.mus===m?' on':''}" data-hx="mus" data-m="${m}">${l}</button>`).join('')}</div>
+      ${HX.err?`<p class="note">${esc(HX.err)}</p>`:''}
+      ${HX.loading?'<p class="note">Searching…</p>':!HX.q.trim()&&!HX.mus?'<p class="note">Type an exercise or tap a muscle.</p>':HX.list.length?HX.list.map((x,i)=>{const [lo,hi]=repRange(x.src==='loc'?EXDB.byId[x.id]:null,x.n,x.tm);
+        return`<div class="fi" data-hx="preview" data-i="${i}">${media(x,'thumb')}<div class="fn"><b>${esc(x.n.replace(/^\w/,c=>c.toUpperCase()))}</b><small>${x.tm.map(musLabel).join(', ')}${x.eq?' · '+esc(x.eq):''} · ${lo}–${hi} reps</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join(''):'<p class="note">No exercises match.</p>'}`}
+  else if(HX.view==='preview'){$('#hxTitle').textContent=HX.it.n.replace(/^\w/,c=>c.toUpperCase());h=`<button class="btn sm" data-hx="back">‹ Back</button><div style="height:8px"></div>`+howHtml(HX.it,'')+
+    `<button class="btn pri wide" data-hx="${HX.pick?'usefor':'addex'}" style="margin-top:12px">${HX.pick?`Use this demo for ${esc(HX.pick)}`:`Add to ${FULL[HX.forDay]}`}</button>`}
+  b.innerHTML=h}
+document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
+$('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
+  if(a==='close')closeHow();else if(a==='pick'){openBrowse(sel,HX.name)}else if(a==='mus'){HX.mus=HX.mus===b.dataset.m?'':b.dataset.m;runBrowse()}
+  else if(a==='preview'){HX.it=HX.list[+b.dataset.i];HX.view='preview';hxRender();$('#howto .sbox').scrollTop=0}else if(a==='back'){HX.view='browse';hxRender()}
+  else if(a==='usefor'){const e2=S.lib[HX.pick];if(HX.it.src==='edb')e2.edb=HX.it;else{e2.db=HX.it.id;e2.edb=null}save();HX.name=HX.pick;HX.view='howto';hxRender();renderDay();toast('Demo updated')}
+  else if(a==='addex'){const x=HX.it,nm=x.n.replace(/\b\w/g,c=>c.toUpperCase()),n=Object.keys(S.lib).find(k=>k.toLowerCase()===nm.toLowerCase())||nm;if(S.plan[HX.forDay].ex.includes(n)){toast('Already on this day');return}
+    if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();closeHow();renderDays();renderDay();toast(`Added ${nm}`)}});
+$('#howto').addEventListener('input',e=>{if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
+$('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(hxTimer);e.target.blur();runBrowse()}});
+// press and hold an exercise name for its how-to
+{let t=null,sx=0,sy=0;const day=$('#day');
+  day.addEventListener('pointerdown',e=>{const h=e.target.closest('.ex h3');if(!h)return;sx=e.clientX;sy=e.clientY;h.classList.add('holding');
+    t=setTimeout(()=>{t=null;h.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);openHow(h.dataset.n||h.textContent.trim())},450)});
+  const cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.ex h3.holding').forEach(x=>x.classList.remove('holding'))};
+  day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
+  day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
+loadEx().catch(()=>{});
+
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
 function renderProgress(){const s=$('#exSel'),names=Object.keys(S.lib).filter(n=>S.lib[n].log.length),cur=names.includes(s.value)?s.value:names[0]||'';
@@ -877,7 +990,7 @@ $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stri
 function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();sampleUI()}
 checkGain();
 renderAll();
-window.LL={get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
+window.LL={loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>
 </body>
