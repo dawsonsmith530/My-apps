@@ -471,12 +471,12 @@ function pending(){if(S.sample)return null;const t=trend(),W=t.avg,g=M.gain;if(W
   if(g.snooze&&dayN(g.snooze)>-14)return null;
   if(!g.maint&&W>=GOALW)return{kind:'goal',dc:-60,maint:true,why:`You reached ${GOALW} lb. Dropped about 250 calories, mostly carbs, to hold your weight`};
   if(g.mile==null){g.mile=Math.floor(W/5)*5;msave()}
-  if(!g.maint&&W>=g.mile+5){const m=Math.floor(W/5)*5;return{kind:'mile',mile:m,dc:25,why:`Hit ${m} lb: +100 calories from the table`}}
+  if(!g.maint&&W>=g.mile+5){const m=Math.floor(W/5)*5,df=fatFor(W)-curPlan().goal.f;return{kind:'mile',mile:m,dc:Math.max(0,25-Math.round(Math.max(0,df)*9/4)),why:`Hit ${m} lb: about +100 calories from the table`}}
   const d=decide(t);if(d&&!d.maint&&(d.dc||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO)))return{kind:'rate',...d,why:d.dc?d.why:'Fat stepped up with your body weight'};return null}
 function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur=p.goal,nw=mk(PRO,fatFor(W),Math.max(0,cur.c+s.dc)),dcal=nw.cal-cur.cal,sg=x=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x));
   const head=s.kind==='goal'?`🏆 You made it to ${GOALW} lb!`:s.kind==='mile'?`🎉 You hit ${s.mile} lb!`:s.dc>0?'📈 Time for more fuel':s.dc<0?'⚖️ Time to ease off a little':'🔧 Small macro update';
   const body=s.kind==='goal'?`Huge work. You reached your goal. To hold your weight here, cut about 250 calories, mostly from carbs.`
-    :s.kind==='mile'?`That's another 5 lb on the scale. Nice work! Your plan calls for about 100 more calories at this weight, all from carbs.`
+    :s.kind==='mile'?`That's another 5 lb on the scale. Nice work! Your plan calls for about 100 more calories at this weight${nw.f>cur.f?', split between a little more fat and carbs':', all from carbs'}.`
     :s.dc>0?`${esc(s.why)}. You've been eating the plan, so it's time to give your body more to grow on.`
     :s.dc<0?`${esc(s.why)}. Gaining faster than that usually means extra fat, so trimming a few carbs keeps the gains lean.`:`${esc(s.why)}.`;
   const cell=(l,a,b,u='')=>`<div style="background:var(--bg)"><small>${l}</small><b>${fmt(b)}${u}</b><small>${a===b?'no change':`${sg(b-a)}${u} from ${fmt(a)}`}</small></div>`;
