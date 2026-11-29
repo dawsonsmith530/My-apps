@@ -298,16 +298,22 @@ Object.values(S.lib).forEach(ex=>ex.sets.forEach((s,j)=>{if(s.n!=null)return;con
 const liveUp=s=>s.rw!==''&&s.rw!=null&&s.cw!==''&&(s.cw>s.rw||(s.cw===s.rw&&s.cr!==''&&s.rr!==''&&s.cr>s.rr));
 // each day you train an exercise is one session (logged as soon as you edit a number, or when you tap Save)
 const isInc=(a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r);
-function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j]!==''&&x.r[j]!=null).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,w:+x.w[j],r:+x.r[j]}));
-  const cur=L.length&&L[L.length-1].date===todayIso?L[L.length-1]:null,prev=cur?L[L.length-2]:L[L.length-1];
-  let n=0;for(let i=L.length-1;i>=1&&!isInc(L[i-1],L[i]);i--)n++;
-  return{cur,prev,n}}
-function setView(ex,j){const s=ex.sets[j],{cur,prev,n}=setInfo(ex,j);
-  if(cur&&prev&&isInc(prev,cur)){s.adj=0;const dw=cur.w-prev.w,dr=cur.r-prev.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}}
+// sessions live in ex.log in the order they happened. A visit to a workout is recorded when you switch to another one:
+// always if you changed a number, and once per day for the day's scheduled workout even with the same numbers (that counts as stuck).
+function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j]!==''&&x.r[j]!=null).map(x=>({date:x.date,w:+x.w[j],r:+x.r[j]}));
+  let n=0;for(let i=L.length-1;i>=1&&!isInc(L[i-1],L[i]);i--)n++;return{L,n}}
+function setView(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
+  const pill=(a,b)=>{s.adj=0;const dw=b.w-a.w,dr=b.r-a.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}};
+  if(last&&live&&isInc(last,live))return pill(last,live);
+  if(L.length>1&&(!live||(live.w===last.w&&live.r===last.r))&&isInc(L[L.length-2],last))return pill(L[L.length-2],last);
   const k=Math.max(0,n+(n?(+s.adj||0):0));if(k>=1)return{cls:'',style:'',cnt:k,pill:'stuck',text:`Stuck ×${k}`};
   return{cls:'',style:'',cnt:0,pill:'',text:''}}
-function logToday(ex){const w=ex.sets.map(s=>s.cw),r=ex.sets.map(s=>s.cr);ex.log=ex.log.filter(x=>x.date!==todayIso);if(w.some(x=>x!==''))ex.log.push({date:todayIso,w,r});
-  ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}
+const vals=ex=>({w:ex.sets.map(s=>s.cw),r:ex.sets.map(s=>s.cr)});
+function startVisit(){S.visit={day:sel,date:todayIso,edited:{},snap:{},reopen:{}};S.plan[sel].ex.forEach(n=>{if(S.lib[n])S.visit.snap[n]=vals(S.lib[n])});save()}
+function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.date+'T12:00').getDay()]===v.day;
+  (S.plan[v.day]||{ex:[]}).ex.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;
+    if(v.edited[n]||v.reopen[n]||(sched&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
+  S.visit=null;save()}
 const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
@@ -372,22 +378,20 @@ function renderDay(){
       <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
-    h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button>`;
   }
   $('#day').innerHTML=h;
 }
-$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;sel=b.dataset.d;editing=false;renderDays();renderDay()});
+$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){commitVisit();sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
 $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[S.plan[sel].ex[+t.closest('.ex').dataset.i]],s=ex.sets[+row.dataset.s];
-  s[t.dataset.k]=num(t.value);if(!editing){logToday(ex);updateSet(row,s,ex,+row.dataset.s)}save()});
+  if(!editing&&(!S.visit||S.visit.day!==sel))startVisit();
+  s[t.dataset.k]=num(t.value);if(!editing){S.visit.edited[S.plan[sel].ex[+t.closest('.ex').dataset.i]]=true;updateSet(row,s,ex,+row.dataset.s)}save()});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
-  if(t.id==='saveW'){let c=0;S.plan[sel].ex.forEach(n=>{const ex=S.lib[n];if(ex.sets.every(s=>s.cw===''))return;logToday(ex);c++});
-    if(!c){toast('Enter some weights first');return}save();renderDay();renderProgress();toast('Workout saved');return}
   const b=t.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
   if(b.dataset.act==='note'){const n=S.plan[sel].ex[+b.closest('.ex').dataset.i];if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
@@ -883,6 +887,11 @@ function openHow(name){HX.view='howto';HX.name=name;HX.pick=false;HX.it=null;$('
   loadEx().catch(()=>null).then(()=>{if(HX.view!=='howto'||HX.name!==name)return;HX.it=locItem(exOf(name));hxRender()})}
 function openBrowse(day,pickFor){HX.view='browse';HX.forDay=day;HX.pick=pickFor||false;HX.name=pickFor||'';HX.q=pickFor||HX.q||'';HX.list=[];$('#howto').hidden=false;document.body.style.overflow='hidden';
   loadEx().catch(()=>null).then(()=>{hxRender();runBrowse();setTimeout(()=>{const i=$('#hxQ');i&&!pickFor&&i.focus()},50)})}
+function openActions(name){HX.view='actions';HX.name=name;HX.it=null;$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender();
+  loadEx().catch(()=>null).then(()=>{if(HX.view==='actions'&&HX.name===name){HX.it=locItem(exOf(name));hxRender()}})}
+function undoSession(name){const v=S.visit,ex=S.lib[name];if(!v||!v.snap[name])return;ex.sets.forEach((s,j)=>{s.cw=v.snap[name].w[j];s.cr=v.snap[name].r[j]});delete v.edited[name];save()}
+function reopenLast(name){const ex=S.lib[name],L=ex.log.pop();if(!L)return;if(!S.visit||S.visit.day!==sel)startVisit();
+  ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''});S.visit.reopen[name]=L.date;S.visit.snap[name]=vals(ex);save()}
 function closeHow(){$('#howto').hidden=true;document.body.style.overflow=''}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
 async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];hxRender();return}const w=norm(q).split(' ').filter(Boolean);
@@ -896,7 +905,12 @@ function howHtml(it,name){const loc=it&&it.src==='loc'?EXDB&&EXDB.byId[it.id]:ex
     <div class="stat" style="margin:0 0 12px"><small>Suggested for max growth</small><b>${lo}–${hi} reps</b><small>Stop 1–2 reps short of failure. When every set hits ${hi}, add weight.</small></div>
 `}
 function hxRender(){const b=$('#hxBody');let h='';
-  if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong exercise? Pick a different one</button>`}
+  if(HX.view==='actions'){$('#hxTitle').textContent=HX.name;const ex=S.lib[HX.name],v=S.visit,changed=v&&v.day===sel&&v.edited[HX.name],reo=v&&v.reopen[HX.name],last=ex&&ex.log[ex.log.length-1];
+    h=(changed?`<button class="btn wide" data-hx="undo">↩︎ Undo this session's changes</button><p class="note" style="margin:4px 2px 10px">Puts the numbers back to what they were when you opened this workout.</p>`:'')+
+      (reo?`<p class="note" style="margin:4px 2px 10px">Fixing your ${nice(reo)} session. Correct the numbers, then switch workouts to record it again.</p>`:
+       last&&!changed?`<button class="btn wide" data-hx="reopen">✎ Fix last session (${nice(last.date)})</button><p class="note" style="margin:4px 2px 10px">Takes back the last recorded session so you can correct it. Only the corrected numbers count toward progress.</p>`:'')+
+      (!changed&&!reo&&!last?`<p class="note">Nothing to undo yet.</p>`:'')+`<div style="height:6px"></div>`+howHtml(HX.it,HX.name)}
+  else if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong exercise? Pick a different one</button>`}
   else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Match ${HX.pick}`:`Add to ${FULL[HX.forDay]}`;
     h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" value="${esc(HX.q)}" autocomplete="off">
       <div class="chips">${[['','All'],['chest','Chest'],['back','Back'],['shoulders','Shoulders'],['biceps','Biceps'],['triceps','Triceps'],['quadriceps','Quads'],['hamstrings','Hamstrings'],['glutes','Glutes'],['calves','Calves'],['abdominals','Abs']].map(([m,l])=>`<button class="chip${HX.mus===m?' on':''}" data-hx="mus" data-m="${m}">${l}</button>`).join('')}</div>
@@ -908,6 +922,8 @@ function hxRender(){const b=$('#hxBody');let h='';
   b.innerHTML=h}
 document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
+  if(a==='undo'){undoSession(HX.name);closeHow();renderDay();toast('Changes undone');return}
+  if(a==='reopen'){reopenLast(HX.name);closeHow();renderDay();renderProgress();toast('Last session reopened');return}
   if(a==='close')closeHow();else if(a==='pick'){openBrowse(sel,HX.name)}else if(a==='mus'){HX.mus=HX.mus===b.dataset.m?'':b.dataset.m;runBrowse()}
   else if(a==='preview'){HX.it=HX.list[+b.dataset.i];HX.view='preview';hxRender();$('#howto .sbox').scrollTop=0}else if(a==='back'){HX.view='browse';hxRender()}
   else if(a==='usefor'){const e2=S.lib[HX.pick];e2.db=HX.it.id;e2.edb=null;save();HX.name=HX.pick;HX.view='howto';hxRender();renderDay();toast('Exercise updated')}
@@ -918,7 +934,7 @@ $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Ente
 // press and hold an exercise name for its how-to
 {let t=null,sx=0,sy=0;const day=$('#day');
   day.addEventListener('pointerdown',e=>{const h=e.target.closest('.ex h3');if(!h)return;sx=e.clientX;sy=e.clientY;h.classList.add('holding');
-    t=setTimeout(()=>{t=null;h.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);openHow(h.dataset.n||h.textContent.trim())},450)});
+    t=setTimeout(()=>{t=null;h.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);openActions(h.dataset.n||h.textContent.trim())},450)});
   const cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.ex h3.holding').forEach(x=>x.classList.remove('holding'))};
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
@@ -994,6 +1010,7 @@ $('#restore').addEventListener('click',async()=>{let txt='';try{txt=await naviga
 $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stringify({...S,meals:M})).then(()=>toast('Backup copied'),()=>toast('Copy not allowed here'))});
 {const hr=new Date().getHours();$('#greet').textContent=`good ${hr<12?'morning':hr<17?'afternoon':'evening'}.`}
 function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();sampleUI()}
+if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 checkGain();
 renderAll();
 window.LL={loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
