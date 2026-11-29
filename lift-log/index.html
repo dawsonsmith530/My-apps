@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Lift Log">
+<meta name="apple-mobile-web-app-title" content="FORM">
 <meta name="theme-color" content="#0a0a0c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Lift Log</title>
+<title>FORM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: gym logbook, direct, no fluff — a tool you use between sets
    IDEA: a coach's weekly training card: one tab per day, original vs current numbers side by side
@@ -21,7 +21,7 @@
    LAYOUT: sticky red header with tabs, day chips, single column up to 720px */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#121418);--card:light-dark(#f2f3f5,#1c1f25);--line:light-dark(#dcdfe4,#2c3038);
---ink:light-dark(#16181d,#eef0f3);--mute:light-dark(#5d636e,#9aa1ad);--red:#f28a5c;--ok:light-dark(#1d7a46,#4cc483);--warn:light-dark(#a35a00,#f0a646)}
+--ink:light-dark(#16181d,#eef0f3);--mute:light-dark(#5d636e,#9aa1ad);--red:#5fd38a;--ok:light-dark(#1d7a46,#4cc483);--warn:light-dark(#a35a00,#f0a646)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
@@ -135,7 +135,7 @@ ul.hist li span:last-child{color:var(--mute);text-align:right}
 nav button,.btn,.seg button,.por,.chk,.step button{font-family:"Plus Jakarta Sans",system-ui,sans-serif}
 .pchips button{font-family:"Plus Jakarta Sans",system-ui,sans-serif}
 /* dark card theme */
-:root,:root[data-theme=light]{color-scheme:dark;--bg:#0a0a0c;--card:#17171b;--line:#2a2a31;--ink:#f5f5f7;--mute:#8d8d98;--red:#ff4d5e;--ok:#5fd38a;--warn:#f5a25d;--pink:#e683ad;--blue:#6cc6f5;--yel:#f3d060;--org:#f28a5c}
+:root,:root[data-theme=light]{color-scheme:dark;--bg:#0a0a0c;--card:#17171b;--line:#2a2a31;--ink:#f5f5f7;--mute:#8d8d98;--red:#ff4d5e;--ok:#5fd38a;--warn:#f5a25d;--pink:#e683ad;--blue:#6cc6f5;--yel:#f3d060;--org:#5fd38a}
 body{background:radial-gradient(120% 50% at 50% -10%,#1d1d26 0%,#0a0a0c 65%) fixed #0a0a0c;padding-bottom:100px;-webkit-font-smoothing:antialiased}
 header{background:transparent;color:var(--ink);position:static}
 .hin{padding-top:calc(16px + env(safe-area-inset-top))}
@@ -206,13 +206,19 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
 .bubble{position:relative;flex:1;background:#fff;color:#16161a;border-radius:18px;padding:16px 14px;font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .bubble::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-10px;border:10px solid transparent;border-left:0;border-right-color:#fff}
 @media (prefers-reduced-motion:no-preference){.eagle{animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}}
+/* FORM brand */
+:root,:root[data-theme=light]{--org:#5fd38a;--ok:#5fd38a}
+.brand{display:flex;align-items:center;gap:12px;margin:2px 0 4px}.brand svg{width:40px;height:40px;flex:none}
+.wm{font-family:Michroma,"Plus Jakarta Sans",system-ui,sans-serif;font-size:21px;letter-spacing:.45em;color:#fff;line-height:1}
+.meter i{background:var(--ok)}.m-p .meter i{background:#ececef}.m-c .meter i{background:#4f8ff7}.m-f .meter i{background:#9b7bf5}
+.sug{border-color:#223428;background:linear-gradient(160deg,#152219,#17171b 60%)}
 @media (prefers-reduced-motion:reduce){.toast,.set{transition:none}}
 </style>
 </head>
 <body>
 <header><div class="hin">
-  <p class="cap" style="margin:0">Lift Log</p>
-  <h1 id="greet">hello.</h1>
+  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd1d6"/><stop offset="1" stop-color="#8a8d94"/></linearGradient></defs><g fill="url(#fmark)"><path d="M33 18H98L86 33H21Z"/><path d="M27 42H76L64 56H37L9 88Z"/></g></svg><span class="wm">FORM</span></div>
+  <h1 id="greet" hidden></h1>
   <p id="sub"></p>
   <nav role="tablist">
     <button role="tab" data-v="today" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>Workout</button>
@@ -237,14 +243,14 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
     <div class="stats" id="bstats"></div>
     <div class="meal" style="padding:12px"><div class="mh" style="padding:0 0 6px"><h3>Road to 185</h3><div class="seg" style="margin:0;flex:none"><button data-r="3m" aria-pressed="true">3 mo</button><button data-r="all" aria-pressed="false">To goal</button></div></div>
       <div class="fig" style="min-height:220px;border:0;background:transparent"><svg id="bchart" role="img" aria-label="Body weight versus goal path to 185 pounds"></svg></div>
-      <div class="legend" style="margin:6px 2px 0"><span><i style="background:var(--org)"></i>7-day average</span><span><i style="background:#8d8d98;opacity:.6"></i>Weigh-ins</span><span><i style="background:var(--ok)"></i>Goal path</span></div></div>
+      <div class="legend" style="margin:6px 2px 0"><span><i style="background:var(--org)"></i>7-day average</span><span><i style="background:#8d8d98;opacity:.6"></i>Weigh-ins</span><span><i style="background:#8d8d98"></i>Goal path</span></div></div>
     <div id="bsug"></div><div class="meal" id="btips"></div>
     <form class="add" id="bwForm"><input id="bwIn" type="number" step="0.1" inputmode="decimal" placeholder="Today's weight (lb)" aria-label="Body weight in pounds"><button class="btn pri">Log</button></form>
     <ul class="hist" id="bwList"></ul>
   </section>
   <hr style="border:0;border-top:1px solid var(--line);margin:30px 0 14px">
   <p class="note" id="sampleNote">The weights and history shown are sample numbers so you can see how it works.</p>
-  <div class="row"><button class="btn" id="clearSample">Clear sample numbers</button><button class="btn" id="copy">Copy backup</button></div>
+  <div class="row"><button class="btn" id="clearSample">Clear sample numbers</button><button class="btn" id="copy">Copy backup</button><button class="btn" id="restore">Restore backup</button></div>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -290,21 +296,26 @@ Object.values(S.lib).forEach(ex=>ex.sets.forEach((s,j)=>{if(s.n!=null)return;con
   while(k>=0&&l[k].w[j]===L.w[j]&&l[k].r[j]===L.r[j]){s.n++;k--}
   if(s.n===0&&k>=0){const P=l[k];s.up=L.w[j]>P.w[j]||(L.w[j]===P.w[j]&&L.r[j]>P.r[j])}}));
 const liveUp=s=>s.rw!==''&&s.rw!=null&&s.cw!==''&&(s.cw>s.rw||(s.cw===s.rw&&s.cr!==''&&s.rr!==''&&s.cr>s.rr));
-function setView(s){
-  if(liveUp(s)){const dw=s.cw-s.rw,dr=(+s.cr||0)-(+s.rr||0);return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}}
-  if(s.n>=1)return{cls:'',style:'',cnt:s.n,pill:'stuck',text:`Stuck ×${s.n}`};
-  if(s.up)return{cls:'',style:'',cnt:0,pill:'up',text:'↑ Up'};
-  return{cls:'',style:'',cnt:0,pill:'',text:''};
-}
+// each day you train an exercise is one session (logged as soon as you edit a number, or when you tap Save)
+const isInc=(a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r);
+function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j]!==''&&x.r[j]!=null).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,w:+x.w[j],r:+x.r[j]}));
+  const cur=L.length&&L[L.length-1].date===todayIso?L[L.length-1]:null,prev=cur?L[L.length-2]:L[L.length-1];
+  let n=0;for(let i=L.length-1;i>=1&&!isInc(L[i-1],L[i]);i--)n++;
+  return{cur,prev,n}}
+function setView(ex,j){const s=ex.sets[j],{cur,prev,n}=setInfo(ex,j);
+  if(cur&&prev&&isInc(prev,cur)){s.adj=0;const dw=cur.w-prev.w,dr=cur.r-prev.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}}
+  const k=Math.max(0,n+(n?(+s.adj||0):0));if(k>=1)return{cls:'',style:'',cnt:k,pill:'stuck',text:`Stuck ×${k}`};
+  return{cls:'',style:'',cnt:0,pill:'',text:''}}
+function logToday(ex){const w=ex.sets.map(s=>s.cw),r=ex.sets.map(s=>s.cr);ex.log=ex.log.filter(x=>x.date!==todayIso);if(w.some(x=>x!==''))ex.log.push({date:todayIso,w,r});
+  ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}
 const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
-function setHtml(s,j){const v=setView(s),dw=s.ow!==''&&s.cw!==''?s.cw-s.ow:0;
+function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
-    <span class="orig">${s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—'}${dw>0?`<span class="d">+${+dw.toFixed(1)} lb</span>`:''}</span>
+    <span class="orig">${s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—'}</span>
     <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}" aria-label="Set ${j+1} current weight"><span>lb</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current reps"><span>reps</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div></div>`}
-function updateSet(el,s){const v=setView(s),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);
-  const o=el.querySelector('.orig'),dw=s.ow!==''&&s.cw!==''?s.cw-s.ow:0;o.innerHTML=(s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—')+(dw>0?`<span class="d">+${+dw.toFixed(1)} lb</span>`:'')}
+function updateSet(el,s,ex,j){const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v)}
 
 function renderDays(){
   $('#sub').textContent=today.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(S.plan[todayKey].label?` · ${S.plan[todayKey].label}`:'');
@@ -360,7 +371,7 @@ function renderDay(){
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
-      ${ex.sets.map(setHtml).join('')}</div>`}).join('');
+      ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
     h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button>`;
   }
   $('#day').innerHTML=h;
@@ -370,28 +381,19 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[S.plan[sel].ex[+t.closest('.ex').dataset.i]],s=ex.sets[+row.dataset.s];
-  s[t.dataset.k]=num(t.value);if(!editing)updateSet(row,s);save()});
+  s[t.dataset.k]=num(t.value);if(!editing){logToday(ex);updateSet(row,s,ex,+row.dataset.s)}save()});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
-  if(t.id==='saveW'){let c=0;S.plan[sel].ex.forEach(n=>{const ex=S.lib[n];const w=ex.sets.map(s=>s.cw),r=ex.sets.map(s=>s.cr);if(w.every(x=>x===''))return;
-      ex.sets.forEach(s=>{if(s.cw==='')return;
-        // re-saving the same day starts from where the set was before today's first save
-        if(s.base&&s.base.date===todayIso){s.n=s.base.n;s.rw=s.base.rw;s.rr=s.base.rr;s.up=s.base.up}else s.base={date:todayIso,n:s.n,rw:s.rw,rr:s.rr,up:s.up};
-        if(s.rw===''||s.rw==null){s.n=0;s.up=false}
-        else if(liveUp(s)){s.n=0;s.up=true}
-        else if(s.cw===s.rw&&s.cr===s.rr){s.n++;s.up=false}
-        else s.up=false;
-        if(s.ow===''){s.ow=s.cw;s.or=s.cr}s.rw=s.cw;s.rr=s.cr});
-      ex.log=ex.log.filter(x=>x.date!==todayIso);ex.log.push({date:todayIso,w,r});c++});
+  if(t.id==='saveW'){let c=0;S.plan[sel].ex.forEach(n=>{const ex=S.lib[n];if(ex.sets.every(s=>s.cw===''))return;logToday(ex);c++});
     if(!c){toast('Enter some weights first');return}save();renderDay();renderProgress();toast('Workout saved');return}
   const b=t.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
   if(b.dataset.act==='note'){const n=S.plan[sel].ex[+b.closest('.ex').dataset.i];if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
     if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
-  if(b.dataset.act==='plus'||b.dataset.act==='minus'){const row=b.closest('[data-s]'),s=S.lib[S.plan[sel].ex[+b.closest('.ex').dataset.i]].sets[+row.dataset.s];
-    s.n=Math.max(0,(liveUp(s)?0:s.n)+(b.dataset.act==='plus'?1:-1));s.up=false;s.base=null;if(liveUp(s)){s.rw=s.cw;s.rr=s.cr}save();updateSet(row,s);return}
+  if(b.dataset.act==='plus'||b.dataset.act==='minus'){const row=b.closest('[data-s]'),j=+row.dataset.s,ex=S.lib[S.plan[sel].ex[+b.closest('.ex').dataset.i]],s=ex.sets[j],{n}=setInfo(ex,j);
+    if(!n){toast('Not stuck right now');return}s.adj=Math.max(-n,(+s.adj||0)+(b.dataset.act==='plus'?1:-1));save();updateSet(row,s,ex,j);return}
   const ex=S.plan[sel].ex,i=+b.closest('.ex').dataset.i;
   if(b.dataset.act==='del')ex.splice(i,1);
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
@@ -570,7 +572,7 @@ function dayHtml(p){
   const y=new Date(today);y.setDate(y.getDate()-1);const dl=mDate===todayIso?'Today':mDate===iso(y)?'Yesterday':nice(mDate);
   let h=(mDate===todayIso?suggestHtml(p):'')+`<div class="dnav"><button class="ico" data-act="prev" aria-label="Previous day">‹</button><h2>${dl}</h2><button class="ico" data-act="next" aria-label="Next day"${mDate>=todayIso?' disabled':''}>›</button></div>`;
   const pc=g.cal?Math.min(1,ate.cal/g.cal):0,C=2*Math.PI*64,overC=rem.cal<-0.5;
-  h+=`<div class="meal ringbox"><div class="ring"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d060"/><stop offset=".55" stop-color="#f28a5c"/><stop offset="1" stop-color="#e683ad"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="#26262c" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
+  h+=`<div class="meal ringbox"><div class="ring"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fe39a"/><stop offset="1" stop-color="#4cc483"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="#26262c" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
     <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small></div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
   h+=`<div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['p','Protein'],['c','Carbs'],['f','Fat']].map(([k,l])=>{const left=rem[k],over=left<-0.05,pct=g[k]?Math.min(100,ate[k]/g[k]*100):0;
     return`<div class="m-${k}${over?' over':''}"><span class="cap">${l}</span><b>${fmt(Math.round(Math.abs(left)))}g</b><small>${over?'over':'left'}</small><div class="meter"><i class="${pct>=99.5?'done':''}" style="width:${pct}%"></i></div><small>${fmt(Math.round(ate[k]))} / ${fmt(g[k])}g</small></div>`}).join('')}</div>`;
@@ -935,8 +937,8 @@ function draw(){const d=series($('#exSel').value);const W=svg.clientWidth,H=svg.
   const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),lo=Math.floor(Math.min(...ws)*0.95/5)*5,hi=Math.ceil(Math.max(...ws)*1.03/5)*5;
   const X=i=>p.l+i*(W-p.l-p.r)/(d.length-1),Y=v=>p.t+(hi-v)*(H-p.t-p.b)/((hi-lo)||1);
   svg.innerHTML=[lo,Math.round((lo+hi)/2),hi].map(t=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="currentColor" opacity=".12"/><text x="${p.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${t}</text>`).join('')+
-   `<polyline points="${d.map((x,i)=>`${X(i).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#f28a5c" stroke-width="3" stroke-linejoin="round"/>`+
-   d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.w)}" r="4" fill="#f28a5c"><title>${esc(nice(x.date))}: ${esc(x.w)} lb</title></circle>`).join('')+
+   `<polyline points="${d.map((x,i)=>`${X(i).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#5fd38a" stroke-width="3" stroke-linejoin="round"/>`+
+   d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.w)}" r="4" fill="#5fd38a"><title>${esc(nice(x.date))}: ${esc(x.w)} lb</title></circle>`).join('')+
    `<text x="${p.l}" y="${H-8}" font-size="12" fill="currentColor" opacity=".6">${esc(nice(d[0].date))}</text><text x="${W-p.r}" y="${H-8}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${esc(nice(d[d.length-1].date))}</text>`}
 const ro=new ResizeObserver(draw);ro.observe(svg);
 $('#exSel').addEventListener('change',renderProgress);
@@ -969,10 +971,10 @@ function drawBody(){const W=bsvg.clientWidth,H=bsvg.clientHeight;if(!W||!H)retur
   const X=s=>p.l+(dayN(s)-dayN(d0))/((dayN(d1)-dayN(d0))||1)*(W-p.l-p.r),Y=v=>p.t+(hi-v)/((hi-lo)||1)*(H-p.t-p.b);
   const ticks=[lo,Math.round((lo+hi)/2),hi];
   bsvg.innerHTML=ticks.map(v=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${v}</text>`).join('')+
-    `<line x1="${X(d0)}" y1="${Y(gp.at(d0))}" x2="${X(d1)}" y2="${Y(gp.at(d1))}" stroke="#5fd38a" stroke-width="2" stroke-dasharray="6 5"/>`+
+    `<line x1="${X(d0)}" y1="${Y(gp.at(d0))}" x2="${X(d1)}" y2="${Y(gp.at(d1))}" stroke="#8d8d98" stroke-width="2" stroke-dasharray="6 5"/>`+
     `<line x1="${X(todayIso)}" x2="${X(todayIso)}" y1="${p.t}" y2="${H-p.b}" stroke="currentColor" opacity=".18"/>`+
     pts.map(x=>`<circle cx="${X(x.date).toFixed(1)}" cy="${Y(x.w).toFixed(1)}" r="2.6" fill="#8d8d98" opacity=".7"><title>${esc(nice(x.date))}: ${esc(x.w)} lb</title></circle>`).join('')+
-    (sm.length>1?`<polyline points="${sm.map(x=>`${X(x.date).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#f28a5c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`:'')+
+    (sm.length>1?`<polyline points="${sm.map(x=>`${X(x.date).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#5fd38a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`:'')+
     `<text x="${p.l}" y="${H-6}" font-size="11" fill="currentColor" opacity=".55">${esc(nice(d0))}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${esc(d1===GOALDATE?'Nov 15, 2027':nice(d1))}</text>`}
 new ResizeObserver(drawBody).observe(bsvg);
 $('#v-body').addEventListener('click',e=>{const sb=e.target.closest('[data-act=sok],[data-act=sno]');if(sb){sb.dataset.act==='sok'?approveSug():declineSug();renderBody();renderMeals();return}
@@ -985,6 +987,10 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
   ['today','meals','progress','body'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals()});
 function sampleUI(){$('#sampleNote').hidden=!S.sample;$('#clearSample').hidden=!S.sample}
 $('#clearSample').addEventListener('click',()=>{Object.values(S.lib).forEach(x=>{x.sets=blankSets();x.log=[]});S.bw=[];S.sample=false;save();renderAll();toast('Cleared — your plan is kept')});
+$('#restore').addEventListener('click',async()=>{let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
+  if(!txt||txt.trim()[0]!=='{')txt=prompt('Paste your FORM / Lift Log backup:')||'';if(!txt.trim())return;
+  try{const d=JSON.parse(txt);if(!d.plan||!d.lib)throw 0;const meals=d.meals;delete d.meals;localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
+  catch(e){toast("That doesn't look like a backup")}});
 $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stringify({...S,meals:M})).then(()=>toast('Backup copied'),()=>toast('Copy not allowed here'))});
 {const hr=new Date().getHours();$('#greet').textContent=`good ${hr<12?'morning':hr<17?'afternoon':'evening'}.`}
 function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();sampleUI()}

@@ -1,6 +1,6 @@
 {
-  "name": "Lift Log",
-  "short_name": "Lift Log",
+  "name": "FORM",
+  "short_name": "FORM",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
