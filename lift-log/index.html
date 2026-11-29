@@ -85,6 +85,7 @@ button{font-family:inherit}
 .stylebar{display:flex;justify-content:flex-end;margin:-4px 0 6px}.stychip{background:none;border:1px solid var(--line,#2a2d33);color:var(--mut,#9aa0a8);border-radius:999px;font:600 12px/1 inherit;padding:6px 11px;letter-spacing:.02em}.stychip b{color:var(--tx,#fff);font-weight:700}.styopt{display:block;width:100%;text-align:left;background:var(--card2,#1b1e23);border:1px solid var(--line,#2a2d33);color:inherit;border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit}.styopt[aria-pressed=true]{border-color:var(--ok,#5ad19a)}.styopt small{display:block;color:var(--mut,#9aa0a8);margin-top:3px;font-size:13px;line-height:1.35}.phl{margin:4px 2px 10px;padding:0;list-style:none;font-size:14px}.phl li{padding:5px 0;color:var(--mut,#9aa0a8)}.phl li.on{color:var(--tx,#fff);font-weight:700}
 .set.fix .sb{flex-wrap:wrap;row-gap:8px}.st{display:flex;flex-wrap:wrap;gap:6px}.set.fix .step{margin-left:auto}
 .lf{display:block;min-width:0}.lf small{display:block;font-size:11px;color:var(--mute);margin:0 2px 3px;white-space:nowrap}.lf input{width:100%}
+.stw{text-transform:lowercase;color:var(--ink);font-weight:600}.stt{display:inline-flex;margin-top:6px;border:1px solid var(--line);border-radius:999px;overflow:hidden}.stt button{border:0;background:transparent;color:var(--mute);font:600 12px/1 inherit;padding:6px 11px}.stt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .why{display:none;margin:8px 2px 2px calc(1.6em + 8px);font-size:13px;line-height:1.4;color:var(--mute)}.set.fix .why{display:block}
 .tip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ok) 7%,transparent)}.tip p{margin:0;flex:1;font-size:14px;line-height:1.4}
 .ico.more{font-size:24px;font-weight:700;letter-spacing:1px}
@@ -642,14 +643,25 @@ const amt=x=>`${fmt(x.q)} ${unitLabel(x.u,+x.q)}`.trim();
 const macLine=x=>`${fmt(x.cal)} cal · ${fmt(x.p)}P ${fmt(x.c)}C ${fmt(x.f)}F`;
 const addUp=l=>l.reduce((a,x)=>{const k=x.k??1;return{cal:a.cal+(+x.cal||0)*k,p:a.p+(+x.p||0)*k,c:a.c+(+x.c||0)*k,f:a.f+(+x.f||0)*k}},{cal:0,p:0,c:0,f:0});
 function plan1(){return{id:uid(),name:'Plan 1',goal:{cal:3149,p:203,c:420,f:74},shop:{days:7,done:{},extra:[]},meals:[
-  {id:uid(),n:'🍳 Breakfast',items:[it('Dry oats',110,'g',427,18.5,72.9,7.5),it('Tillamook Greek yogurt',1,'container',140,14,15,3),it('Frozen fruit',150,'g',90,0.9,21.9,0.3),
-    it("Grandma Sycamore's white bread",1,'slice',90,3,19,0),it('Heavy cream',10,'g',34,0.4,0.3,3.6),it('Honey',23,'g',70,0,18.4,0)]},
+  {id:uid(),n:'🍳 Breakfast',items:[{...it('Rolled Oats',110,'g',427,18.5,72.9,7.5),st:'dry'},it('Tillamook Greek Yogurt',1,'container',140,14,15,3),it('Frozen Mixed Fruit',150,'g',90,0.9,21.9,0.3),
+    it("Grandma Sycamore's Home-Maid White Bread",1,'slice',90,3,19,0),it('Heavy Whipping Cream',10,'g',34,0.4,0.3,3.6),it('Honey',23,'g',70,0,18.4,0)]},
   {id:uid(),n:'🍌 Pre-lunch',items:[it('Banana',1,'medium',105,1.3,27,0.4)]},
-  {id:uid(),n:'🍔 Lunch — double burgers',items:[it('85/15 ground beef, raw (2 patties)',188,'g',385,36,0,28),it("Grandma Sycamore's hamburger buns",2,'bun',360,12,66,5),
-    it('Cheese',15,'g',63,4,0.8,4.7),it('Ketchup',25,'g',29,0,7,0),it('Mustard',15,'g',10,0.6,1,0.5)]},
-  {id:uid(),n:'🥤 Workout',items:[it('Fairlife Nutrition Plan Chocolate',1,'bottle',150,30,4,2.5)]},
-  {id:uid(),n:'🥯 Pre-dinner',items:[it("Bubba's Blueberry Bagel (85 g)",1,'bagel',250,9,52,1.5),it('Butter',10,'g',74,0,0,8.2)]},
-  {id:uid(),n:'🍗 Dinner',items:[it('Chicken breast, raw',285,'g',342,64.2,0,7.5),it('Rice, dry (≈378 g cooked)',126,'g',460,9.4,99.1,1.1),it("Kinder's BBQ sauce",34,'g',70,0,16,0)]}]}}
+  {id:uid(),n:'🍔 Lunch',items:[{...it('Ground Beef, 85% Lean / 15% Fat',188,'g',404,35,0,28.2),sk:'beef',st:'raw'},it("Grandma Sycamore's Home-Maid Hamburger Buns",2,'bun',360,12,66,5),
+    it('Cheese',15,'g',63,4,0.8,4.7),it('Tomato Ketchup',25,'g',29,0,7,0),it('Yellow Mustard',15,'g',10,0.6,1,0.5)]},
+  {id:uid(),n:'🥤 Workout',items:[it('Fairlife Nutrition Plan Chocolate Protein Shake',1,'bottle',150,30,4,2.5)]},
+  {id:uid(),n:'🥯 Pre-dinner',items:[it("Bubba's Blueberry Bagel",1,'bagel',250,9,52,1.5),it('Butter',10,'g',74,0,0,8.2)]},
+  {id:uid(),n:'🍗 Dinner',items:[{...it('Chicken Breast, Boneless & Skinless',285,'g',342,64.1,0,7.5),sk:'chicken',st:'raw'},{...it('Long-Grain White Rice',126,'g',460,9,100.7,0.8),sk:'rice',st:'dry'},it("Kinder's BBQ Sauce",34,'g',70,0,16,0)]}]}}
+// USDA FoodData Central per 100 g for each way of weighing. y = how much 1 g of the first state weighs in the second.
+// chicken: raw 171077 / roasted 171477 (y from protein, which cooking doesn't remove). beef 85/15: raw / broiled patty (y = 1/4 lb raw → 77 g patty).
+// rice: long-grain white enriched dry / cooked (y from carbs).
+const STATE={chicken:{raw:[120,22.5,0,2.62],cooked:[165,31.02,0,3.57],y:22.5/31.02},
+  beef:{raw:[215,18.59,0,15],cooked:[250,25.93,0,15.41],y:0.68},
+  rice:{dry:[365,7.13,79.95,0.66],cooked:[130,2.69,28.17,0.28],y:79.95/28.17}};
+const stNames=sk=>Object.keys(STATE[sk]).filter(k=>k!=='y');
+function setState(x,to){const S0=STATE[x.sk];if(!S0||!S0[to]||x.st===to)return;const [a]=stNames(x.sk),q=to===a?x.q/S0.y:x.q*S0.y,P=S0[to];
+  x.q=x.u==='g'?Math.round(q):Math.round(q*10)/10;x.cal=Math.round(P[0]*x.q/10)/10;x.p=Math.round(P[1]*x.q/10)/10;x.c=Math.round(P[2]*x.q/10)/10;x.f=Math.round(P[3]*x.q/10)/10;x.st=to}
+// how much to buy: always the raw / dry amount
+const buyQ=x=>x.sk&&STATE[x.sk]&&x.st!==stNames(x.sk)[0]?x.q/STATE[x.sk].y:x.q;
 // typical label values, used only for "ideas"
 const IDEAS=[
   {n:'Fairlife protein shake',q:1,u:'bottle',cal:150,p:30,c:4,f:2.5},{n:'Greek yogurt',q:1,u:'container',cal:140,p:14,c:15,f:3},
@@ -665,6 +677,19 @@ if(!M||!Array.isArray(M.plans)||!M.plans.length){const p=plan1();M={plans:[p],ac
 M.days=M.days||{};M.plans.forEach(p=>{p.shop=p.shop||{days:7,done:{},extra:[]}});
 {const d=new Date(today);d.setDate(d.getDate()-90);const cut=iso(d);Object.keys(M.days).forEach(k=>{if(k<cut)delete M.days[k]})}
 const msave=()=>{try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
+if(!M.tidy1){const RN=[[/^dry oats$/i,'Rolled Oats',null,'dry'],[/^tillamook greek yogurt$/i,'Tillamook Greek Yogurt'],[/^frozen fruit$/i,'Frozen Mixed Fruit'],
+    [/^grandma sycamore'?s white bread$/i,"Grandma Sycamore's Home-Maid White Bread"],[/^heavy cream$/i,'Heavy Whipping Cream'],[/^85\/15 ground beef/i,'Ground Beef, 85% Lean / 15% Fat','beef','raw'],
+    [/^grandma sycamore'?s hamburger buns$/i,"Grandma Sycamore's Home-Maid Hamburger Buns"],[/^ketchup$/i,'Tomato Ketchup'],[/^mustard$/i,'Yellow Mustard'],
+    [/^fairlife nutrition plan chocolate$/i,'Fairlife Nutrition Plan Chocolate Protein Shake'],[/^bubba'?s blueberry bagel/i,"Bubba's Blueberry Bagel"],
+    [/^chicken breast,? raw$/i,'Chicken Breast, Boneless & Skinless','chicken','raw'],[/^rice,? dry/i,'Long-Grain White Rice','rice','dry'],[/^kinder'?s bbq sauce$/i,"Kinder's BBQ Sauce"]];
+  const small=new Set(['and','or','of','with','in','a','the','to']),title=t=>/[A-Z]/.test(t)?t:t.replace(/\b[a-z][a-z']*/g,(w,i)=>i&&small.has(w)?w:w[0].toUpperCase()+w.slice(1));
+  M.plans.forEach(pl=>{const ren={};
+    pl.meals.forEach(m=>{m.n=m.n.replace(/\s+[—–-]\s+.*$/,'');
+      m.items.forEach(x=>{const old=(x.n+'|'+x.u).toLowerCase(),r=RN.find(([re])=>re.test(x.n));
+        if(r){x.n=r[1];if(r[3])x.st=r[3];if(r[2]){x.sk=r[2];const P=STATE[r[2]][r[3]];['cal','p','c','f'].forEach((k,i)=>x[k]=Math.round(P[i]*x.q/10)/10)}}else x.n=title(x.n);
+        const nw=(x.n+'|'+x.u).toLowerCase();if(nw!==old)ren[old]=nw})});
+    const sh=pl.shop||{};[sh.wm,sh.done].forEach(o=>{if(!o)return;Object.keys(ren).forEach(k=>{if(o[k]!=null){o[ren[k]]=o[k];delete o[k]}})})});
+  M.tidy1=true;msave()}
 let mDate=todayIso,mSub='day',mEdit=false,delArm=false;
 const planById=id=>M.plans.find(p=>p.id===id);
 const curPlan=()=>{const r=M.days[mDate];return(r&&planById(r.plan))||planById(M.active)||M.plans[0]};
@@ -824,7 +849,7 @@ function dayHtml(p){
   h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items),all=done&&done===m.items.length;
     return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${done}/${m.items.length} · ${fmt(t.cal)} cal</span>${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>
     ${m.items.map(x=>{const k=r.eaten[x.id],f=F(x.id),sx={cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f},am=f===1?esc(amt(x)):`<s style="opacity:.6">${fmt(x.q)}</s> <b style="color:var(--org)">${f===0?'skip today':fmt(Math.round(x.q*f*10)/10)+' '+esc(unitLabel(x.u,x.q*f))}</b>`;
-      return`<div class="fi${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${am} · ${macLine(sx)}</small></div>${k?`<button class="por" data-act="por" aria-label="Portion eaten, ${por(k)} times">×${por(k)}</button>`:''}</div>`}).join('')}</div>`}).join('');
+      return`<div class="fi${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${am}${x.st?` <span class="stw">${x.st}</span>`:''} · ${macLine(sx)}</small>${x.sk&&STATE[x.sk]?`<span class="stt" role="group" aria-label="Weighed">${stNames(x.sk).map(k=>`<button data-act="state" data-st="${k}" aria-pressed="${x.st===k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</span>`:''}</div>${k?`<button class="por" data-act="por" aria-label="Portion eaten, ${por(k)} times">×${por(k)}</button>`:''}</div>`}).join('')}</div>`}).join('');
   h+=`<div class="meal"><div class="mh"><h3>➕ Other food</h3></div>${(r.extras||[]).map(x=>`<div class="fi on" data-x="${x.id}" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${x.amt?esc(x.amt)+' · ':''}${macLine(x)}</small></div><button class="ico" data-act="delx" aria-label="Remove ${esc(x.n)}">×</button></div>`).join('')}
     <div class="row" style="flex-wrap:nowrap;margin-top:6px"><button class="btn" style="flex:1" data-act="logfood">🔍 Search</button><button class="btn" style="flex:1" data-act="scanfood">▦ Scan</button><button class="btn" style="flex:1" data-act="quickadd">✎ Quick add</button></div></div>
     <p class="note">Tap a food when you eat it. Tap the ×1 next to it if you had more or less (½, 1½, 2).</p>`;
@@ -1067,7 +1092,7 @@ function wmRow(s,k,n){const l=wmOf(s)[k];
   return{tag:l?` · <span style="color:var(--ok)">Walmart ✓ ×${l.qty}</span>`:'',
     btns:`<a class="ico wmb" data-act="wmopen" href="${esc(wmUrl(n,l))}" target="_blank" rel="noopener" aria-label="${l?'Open':'Find'} ${esc(n)} at Walmart">🔍</a><button class="ico wmb${l?' on':''}${openWm===k?' open':''}" data-act="wmlink" data-k="${esc(k)}" aria-label="Link ${esc(n)} to a Walmart product">🔗</button>`,
     form:openWm===k?`<div class="wmf" data-k="${esc(k)}"><input class="txt" data-wm="url" placeholder="Paste the Walmart product link" aria-label="Walmart product link" value="${l?esc('https://www.walmart.com/ip/'+l.id):''}"><div class="row" style="margin-top:6px;flex-wrap:nowrap"><span class="note">How many</span><input class="txt" data-wm="qty" type="number" inputmode="numeric" min="1" aria-label="How many to buy" value="${l?l.qty:1}" style="width:68px;flex:none"><button class="btn sm pri" data-act="wmsave">Save</button>${l?'<button class="btn sm" data-act="wmdel">Unlink</button>':''}</div></div>`:''}}
-function shopList(p){const m=new Map();allItems(p).forEach(x=>{const key=(x.n+'|'+x.u).toLowerCase();const e=m.get(key)||{key,n:x.n,u:x.u,q:0};e.q+=+x.q||0;m.set(key,e)});return[...m.values()]}
+function shopList(p){const m=new Map();allItems(p).forEach(x=>{const key=(x.n+'|'+x.u).toLowerCase();const e=m.get(key)||{key,n:x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),u:x.u,q:0};e.q+=+buyQ(x)||0;m.set(key,e)});return[...m.values()]}
 function shopHtml(p){const s=p.shop,d=s.days;
   const qty=x=>{const t=x.q*d;if(x.u==='g'&&t>=454)return`${fmt(Math.round(t))} g (${fmt(t/453.6)} lb)`;return`${fmt(t)} ${unitLabel(x.u,t)}`.trim()};
   let h=`<div class="dnav"><button class="ico" data-act="dminus" aria-label="Fewer days">−</button><h2>${d} day${d===1?'':'s'} of ${esc(p.name)}</h2><button class="ico" data-act="dplus" aria-label="More days">+</button></div><div class="meal">`;
@@ -1080,7 +1105,7 @@ function shopHtml(p){const s=p.shop,d=s.days;
   h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${esc(qty(x))}${w.tag}</small></div>${w.btns}</div>${w.form}`}).join('');
   h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>Added by you${w.tag}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
   h+=`<form class="add" id="sForm"><input name="n" placeholder="Add an item" aria-label="Shopping item"><button class="btn pri">Add</button></form></div>
-    <button class="btn wide" data-act="shopreset">Uncheck everything</button><p class="note">Amounts are the plan's daily portions times the number of days. Meat, rice and oats are raw or dry weight.</p>`;
+    <button class="btn wide" data-act="shopreset">Uncheck everything</button><p class="note">Amounts are the plan's daily portions times the number of days. Meat, rice and oats are listed as raw or dry weight, even if you weigh them cooked.</p>`;
   return h;
 }
 function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carbs',f:'Fat'};
@@ -1113,6 +1138,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
   const r=['tog','por','mealall','addidea','delx'].includes(a)?rec():null;
   switch(a){
     case'tog':{const id=row.dataset.id;if(r.eaten[id]){delete r.eaten[id];if(r.fac)delete r.fac[id]}else{freeze(p,r,[id]);r.eaten[id]=1}break}
+    case'state':{const x=allItems(p).find(i=>i.id===row.dataset.id);if(x){setState(x,b.dataset.st);toast(`Weighing ${x.n.split(',')[0]} ${x.st}: ${fmt(x.q)} g`)}break}
     case'por':{const id=row.dataset.id,c=[1,1.5,2,0.5];r.eaten[id]=c[(c.indexOf(r.eaten[id])+1)%c.length];break}
     case'mealall':{const m=p.meals.find(x=>x.id===t.closest('[data-meal]').dataset.meal),all=m.items.every(x=>r.eaten[x.id]);if(all)m.items.forEach(x=>{delete r.eaten[x.id];if(r.fac)delete r.fac[x.id]});else{const ids=m.items.filter(x=>!r.eaten[x.id]).map(x=>x.id);freeze(p,r,ids);ids.forEach(id=>r.eaten[id]=1)}break}
     case'addidea':{const f=IDEAS.find(x=>x.n===b.dataset.n);if(f){r.extras.push({id:uid(),n:`${f.n} (${amt(f)})`,cal:f.cal,p:f.p,c:f.c,f:f.f});toast('Added '+f.n)}break}
