@@ -479,6 +479,11 @@ if(!(S.imports||[]).includes('thu-fri-v1')){
     G[day]={label,ex:T.filter(x=>!x[3]).map(x=>x[0])};if(S.visit&&S.visit.day===day)S.visit=null};
   load(THU,4,'Thu','Hamstrings & glutes');load(FRI,5,'Fri','Back emphasis');
   S.imports=[...(S.imports||[]),'thu-fri-v1'];save()}
+// consistent day names for the user's own split
+if(!(S.imports||[]).includes('labels-v1')){if(!S.fresh){const G=(S.style&&S.style!=='gym'&&S.plans&&S.plans.gym)?S.plans.gym:S.plan;
+  const L={Mon:'Legs (quad emphasis)',Tue:'Upper body (chest, triceps emphasis)',Thu:'Legs (hamstring emphasis)',Fri:'Upper body (back, biceps emphasis)'};
+  Object.keys(L).forEach(d=>{if(G[d]&&G[d].ex.length)G[d].label=L[d]})}
+  S.imports=[...(S.imports||[]),'labels-v1'];save()}
 if(!(S.imports||[]).includes('or-to-swap-v1')){Object.values(S.plan).forEach(d=>{d.ex=d.ex.filter(n=>{const e=S.lib[n];if(e&&e.alt&&S.lib[e.alt]){const m=S.lib[e.alt];m.alts=[...new Set([...(m.alts||[]),n])];delete e.alt;return false}return true})});
   S.imports=[...(S.imports||[]),'or-to-swap-v1'];save()}
 let sel=todayKey, editing=false;const openNotes=new Set();
@@ -539,7 +544,7 @@ function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'
   return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Hold the name to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
 function renderDays(){$('#styBtn').innerHTML=styLbl();
   $('#sub').textContent=today.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(S.plan[todayKey].label?` · ${S.plan[todayKey].label}`:'');
-  $('#days').innerHTML=ORDER.map(d=>`<button data-d="${d}" aria-pressed="${d===sel}" class="${d===todayKey?'today':''}">${d}<small>${esc(S.plan[d].label||(S.plan[d].ex.length?'':'Rest'))}</small></button>`).join('');
+  $('#days').innerHTML=ORDER.map(d=>`<button data-d="${d}" aria-pressed="${d===sel}" class="${d===todayKey?'today':''}">${d}<small>${esc((S.plan[d].label||'').replace(/\s*\(.*$/,'').replace(/ body$/i,'')||(S.plan[d].ex.length?'':'Rest'))}</small></button>`).join('');
 }
 function renderDay(){
   const p=S.plan[sel];
