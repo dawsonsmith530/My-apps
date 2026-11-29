@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lift Log">
+<meta name="theme-color" content="#d7262b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Lift Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -20,13 +27,13 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
 header{background:var(--red);color:#fff;position:sticky;top:0;z-index:5}
-.hin{max-width:720px;margin:0 auto;padding:14px max(4vw,16px) 0}
+.hin{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 0 max(4vw,16px,env(safe-area-inset-left))}
 header h1{margin:0;font-size:34px;line-height:1.05}
 header p{margin:2px 0 10px;opacity:.9;font-size:15px}
 nav{display:flex;gap:4px}
 nav button{flex:1;background:transparent;color:#fff;border:0;border-bottom:3px solid transparent;padding:10px 4px 9px;font:600 16px Barlow,sans-serif;min-height:44px;cursor:pointer;opacity:.8}
 nav button[aria-selected=true]{border-color:#fff;opacity:1}
-main{max-width:720px;margin:0 auto;padding:16px max(4vw,16px) 60px}
+main{max-width:720px;margin:0 auto;padding:16px max(4vw,16px) calc(60px + env(safe-area-inset-bottom))}
 section[hidden]{display:none}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
