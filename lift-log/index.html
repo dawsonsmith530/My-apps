@@ -86,6 +86,9 @@ button{font-family:inherit}
 .set.fix .sb{flex-wrap:wrap;row-gap:8px}.st{display:flex;flex-wrap:wrap;gap:6px}.set.fix .step{margin-left:auto}
 .lf{display:block;min-width:0}.lf small{display:block;font-size:11px;color:var(--mute);margin:0 2px 3px;white-space:nowrap}.lf input{width:100%}
 .stw{text-transform:lowercase;color:var(--ink);font-weight:600}.stt{display:inline-flex;margin-top:6px;border:1px solid var(--line);border-radius:999px;overflow:hidden}.stt button{border:0;background:transparent;color:var(--mute);font:600 12px/1 inherit;padding:6px 11px}.stt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lnk{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
+.fn small b{display:inline;text-decoration:none}
+.seg.g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}.seg.g2 button{white-space:nowrap}
 .why{display:none;margin:8px 2px 2px calc(1.6em + 8px);font-size:13px;line-height:1.4;color:var(--mute)}.set.fix .why{display:block}
 .tip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ok) 7%,transparent)}.tip p{margin:0;flex:1;font-size:14px;line-height:1.4}
 .ico.more{font-size:24px;font-weight:700;letter-spacing:1px}
@@ -233,6 +236,9 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
 .meter i{background:var(--ok)}.m-p .meter i{background:#ececef}.m-c .meter i{background:#4f8ff7}.m-f .meter i{background:#9b7bf5}
 .sug{border-color:#223428;background:linear-gradient(160deg,#152219,#17171b 60%)}
 @media (prefers-reduced-motion:reduce){.toast,.set{transition:none}}
+
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ok);outline-offset:2px}label.f:focus-within{border-color:var(--ok)}
+#pfRestore{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -258,7 +264,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
     <select id="exSel" aria-label="Exercise"></select>
     <div class="stats" id="pstats"></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Top set weight over time"></svg></div>
-    <p class="note">Each point is your heaviest set on a saved workout.</p>
+    <p class="note">Each point is your heaviest set from one session.</p>
   </section>
   <section id="v-body" hidden>
     <div class="stats" id="bstats"></div>
@@ -270,7 +276,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
     <ul class="hist" id="bwList"></ul>
   </section>
   <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
-    <span class="cap" style="margin:6px 0">Profile</span><button class="btn wide" id="setProf">Your profile</button>
+    <span class="cap" style="margin:6px 0">General</span><button class="btn wide" id="setProf">Your profile</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
     <button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
     <button class="btn wide" id="setTips">Show tips again</button>
@@ -278,8 +284,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
     <span class="cap" style="margin:16px 0 6px">Backup</span>
     <button class="btn wide" id="bkSave">Save backup file</button><button class="btn wide" id="bkLoad">Restore from file</button>
     <p class="note" id="bkNote">Saves everything (workouts, meals, weigh-ins) as a file. On iPhone choose “Save to Files” → iCloud Drive, so it survives deleting the app.</p>
-    <button class="btn wide" id="copy">Copy backup</button><button class="btn wide" id="restore">Restore backup</button>
-    <p class="note">Copy puts the same backup on your clipboard to paste into Notes.</p>
+    <p class="note" style="margin-top:4px">Or use the clipboard: <button class="lnk" id="copy">copy backup</button> · <button class="lnk" id="restore">paste backup</button></p>
     <div id="acct" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="acTitle"><div class="mh"><h3 id="acTitle">Sign in</h3><button class="ico" id="acClose" aria-label="Close">×</button></div><div id="acBody"></div></div></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
     <div id="sampleBox"><span class="cap" style="margin:16px 0 6px">Sample data</span>
@@ -352,6 +357,7 @@ if(!(S.imports||[]).includes('tue-chest-v1')){
     S.lib[n]={sets:sets.map(x=>({ow:x[0],or:x[1],cw:x[2],cr:x[3],adj:0})),log,sec,alt:alt||undefined,note:note||S.lib[n]?.note||'',real:true,db:undefined}});
   S.plan.Tue={label:'Chest emphasis',ex:T.map(x=>x[1]),note:'Keep reps slow and controlled. Prioritize clean form over heavier weight. Focus on controlled lowering and powerful lifting.'};
   S.imports=[...(S.imports||[]),'tue-chest-v1'];if(S.visit&&S.visit.day==='Tue')S.visit=null;save()}
+Object.entries(S.lib).forEach(([n,e])=>{if(/\(bodyweight\)/i.test(n)&&!e.bw)e.bw=true});
 // ---------- mascot: one pose image, different moves for different moods ----------
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const LINES={start:['You got this.','Let\'s get after it.','Time to work.','One rep at a time.','Earn it today.'],
@@ -364,7 +370,7 @@ const nm=()=>((S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]||'';
 // adds the user's first name to the mascot's line: "Good job, Dawson!"
 const withName=m=>{const n=nm();if(!n||m.includes(n))return m;const p=(m.match(/[.!?]$/)||['!'])[0];return m.replace(/[.!?]$/,'')+`, ${n}${p}`};
 const restLine=()=>withName(dayPick(LINES.rest,'rest'));
-const POSE={flex:'mascot.png',cheer:'mascot-cheer.png',nudge:'mascot-nudge.png',proud:'mascot-proud.png',fuel:'mascot-fuel.png'};
+const POSE={flex:'mascot.png',cheer:'mascot.png',nudge:'mascot.png',proud:'mascot.png',fuel:'mascot.png'};   // add mascot-cheer.png etc. here when those poses exist
 const poseImg=mood=>`<img class="masc-img" src="${POSE[mood]||'mascot.png'}" onerror="this.onerror=null;this.src='mascot.png'" alt="">`;
 const dayPick=(a,k)=>{let s=0;for(const c of todayIso+k)s=(s*31+c.charCodeAt(0))>>>0;return a[s%a.length]};
 const mascotCard=(msg,mood)=>`<div class="masc ${mood}">${poseImg(mood)}<div class="bubble sm">${esc(withName(msg))}</div></div>`;
@@ -423,8 +429,8 @@ const PROGRAMS={
   Tue:['Run: intervals',[['Treadmill Intervals',20,30,1,'c']]],
   Wed:['Upper body & core',[['Weighted Pull-Up',1,99,4,'','As many reps as you can each set.'],['Barbell Bench Press',5,8,4],['Push-Up',1,99,2,'b','As many reps as you can each set.'],['Pike Push-Up',10,10,3,'b'],['Single-Arm Dumbbell Row',10,15],['Dips',1,99,2,'b','As many reps as you can each set.']]],
   Thu:['Run: easy',[['Treadmill Easy Run',25,40,1,'c']]],
-  Fri:['Dynamic full body',[['Dumbbell Single-Arm Snatch',10,15,2],['Dumbbell Thruster',8,15],['Single-Arm Cable Row',12,15],['Alternating Dumbbell Clean',20,20,4],['Cable Pulldown',16,16,2]]],
-  Sat:['Long run',[['Long Run',35,60,1,'c']]]}},
+  Fri:['Full body (dynamic)',[['Dumbbell Single-Arm Snatch',10,15,2],['Dumbbell Thruster',8,15],['Single-Arm Cable Row',12,15],['Alternating Dumbbell Clean',20,20,4],['Cable Pulldown',16,16,2]]],
+  Sat:['Run: long',[['Long Run',35,60,1,'c']]]}},
  // Her own week of workouts, as shown in her video and written up by BarBend. Only change: belt squat -> hack squat (belt squat machines are rare).
  mcnamara:{n:'Marissa McNamara',sex:'f',by:'Her published week of workouts (Gymshark athlete, fitness coach)',d:'Toned and defined. Legs, push, pull, legs, upper, plus 20–30 min bike 2–3 times a week.',days:{
   Mon:['Legs (posterior)',[['Barbell Hip Thrust',8,10,4],['Romanian Deadlift',10,10],['Dumbbell Reverse Lunge',6,8],['Weighted Back Extension',12,12,4],['Lying Leg Curl',12,12,4],['Hanging Leg Raise',12,12,4,'b']]],
@@ -442,7 +448,7 @@ function sciHtml(i,N){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.
     fat:'Keep lifting heavy so the weight you lose is fat, not muscle, and add cardio. The calorie deficit comes from your meal plan.',health:'All major muscles twice a week with moderate weights, plus regular cardio.'}[sc.goal];
   const row=r=>`<li>${esc(r[0])} <span style="color:var(--mute)">· ${r[4]==='c'?`${r[1]}–${r[2]} min`:`${r[3]} × ${r[1]}–${r[2]}`}</span></li>`;
   return`<div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:10px"><button class="ico" data-hx="pprev" aria-label="Previous">‹</button><div style="flex:1;text-align:center"><b style="font-size:20px">Science-based plan</b><small style="display:block;color:var(--mute)">${i+1} of ${N} · built for you</small></div><button class="ico" data-hx="pnext" aria-label="Next">›</button></div>
-  <span class="cap" style="margin:4px 0 6px">Goal</span><div class="seg" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
+  <span class="cap" style="margin:4px 0 6px">Goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
   <span class="cap" style="margin:4px 0 6px">Days per week</span><div class="seg" style="margin:0 0 6px">${[2,3,4,5,6].map(d=>chip('sdays',d,d,sc.days===d)).join('')}</div>
   <p class="note" style="margin:0 2px 10px">${sc.days>=rec[0]&&sc.days<=rec[1]?'✓ ':''}Recommended for you: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${age>=60?' (2–3 days with rest days between suits most people over 60)':pr.exp==='new'?' while you learn the lifts':''}.</p>
   <div class="meal" style="margin:0 0 10px;padding:10px 12px"><b>Why this works</b><p class="note" style="margin:4px 0 6px">${why}</p>
@@ -516,7 +522,7 @@ function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){co
   if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});save()}
 function moveSkill(g,d){const v=S.visit,old=skillCur(g);if(v&&v.day===sel){commitEx(old);if(v.cur===old)v.cur=null}
   S.skill=S.skill||{};S.skill[g]=Math.min(3,Math.max(0,skillK(g)+d));const n=ensureSkill(g);if(v&&v.day===sel)v.snap[n]=vals(S.lib[n]);save();return n}
-const styLbl=()=>`${(S.style||'').startsWith('p:')?'Program':'Style'}: <b>${esc(styName(S.style))}</b> ▾`;
+const styLbl=()=>(!S.style||S.style==='gym')&&!Object.values(S.plan).some(d=>d.ex.length)?'<b>Choose a plan</b> ▾':`Plan: <b>${esc(styName(S.style))}</b> ▾`;
 const shownList=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(skillCur(n),day,date));
 const mainOf=n=>{const m=S.swap&&S.swap.date===todayIso&&S.swap.day===sel&&Object.keys(S.swap.map).find(k=>S.swap.map[k]===n);return m||null};
 // one-time: OR exercises become saved backups behind their main lift
@@ -677,9 +683,11 @@ const TIPS=[['log','Type the weight and reps you did today. When you move to the
   ['note','The page icon on each exercise holds your notes, like seat height or form cues.']];
 function tipHtml(shown){const seen=S.tips||{},t=TIPS.find(x=>!seen[x[0]]&&(!x[2]||x[2](shown)));if(!t)return'';
   return`<div class="tip"><p>💡 ${esc(t[1])}</p><button class="btn sm" data-tip="${t[0]}">Got it</button></div>`}
+const CHIPAB={shoulders:'Delts',conditioning:'Cardio',dynamic:'Full',hamstrings:'Hams',posterior:'Legs'};
+const chipName=l=>{let t=(l||'').replace(/\s*[(:+&].*$/,'').replace(/ body\b/i,'').replace(/ [A-C]$/,'').trim();if(t.length>6)t=t.split(' ')[0];const ab=CHIPAB[t.toLowerCase()];if(ab)return ab;return t.length>6?t.slice(0,5)+'.':t};
 function renderDays(){$('#styBtn').innerHTML=styLbl();
   $('#sub').textContent=today.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(S.plan[todayKey].label?` · ${S.plan[todayKey].label}`:'');
-  $('#days').innerHTML=ORDER.map(d=>`<button data-d="${d}" aria-pressed="${d===sel}" class="${d===todayKey?'today':''}">${d}<small>${esc((S.plan[d].label||'').replace(/\s*\(.*$/,'').replace(/ body$/i,'')||(S.plan[d].ex.length?'':'Rest'))}</small></button>`).join('');
+  $('#days').innerHTML=ORDER.map(d=>`<button data-d="${d}" aria-pressed="${d===sel}" class="${d===todayKey?'today':''}">${d}<small>${esc(chipName(S.plan[d].label)||(S.plan[d].ex.length?'':'Rest'))}</small></button>`).join('');
 }
 function renderDay(){
   const p=S.plan[sel];
@@ -963,7 +971,7 @@ function dayHtml(p){
   if(rem.cal<60)h+=mascotCard(dayPick(LINES.fuel,mDate),'fuel');
   else if(ids.length&&(!M.balance||gap.cal>=60))h+=`<div class="meal"><div class="mh"><h3>💡 Ideas ${M.balance?`to close the ${fmt(Math.round(gap.cal))} cal gap`:"for what's left"}</h3></div>${ids.map(x=>`<div class="fi" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${esc(amt(x))} · ${macLine(x)}</small></div><button class="btn sm" data-act="addidea" data-n="${esc(x.n)}">Add</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These use typical label numbers, so check your packages.</p></div>`;
   h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items),all=done&&done===m.items.length;
-    return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${done}/${m.items.length} · ${fmt(t.cal)} cal</span>${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>
+    return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${m.items.length?`${done}/${m.items.length} · ${fmt(t.cal)} cal`:'No foods yet'}</span>${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>
     ${m.items.map(x=>{const k=r.eaten[x.id],f=F(x.id),sx={cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f},am=f===1?esc(amt(x)):`<s style="opacity:.6">${fmt(x.q)}</s> <b style="color:var(--org)">${f===0?'skip today':fmt(Math.round(x.q*f*10)/10)+' '+esc(unitLabel(x.u,x.q*f))}</b>`;
       return`<div class="fi${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${am}${x.st?` <span class="stw">${x.st}</span>`:''} · ${macLine(sx)}</small>${x.sk&&STATE[x.sk]?`<span class="stt" role="group" aria-label="Weighed">${stNames(x.sk).map(k=>`<button data-act="state" data-st="${k}" aria-pressed="${x.st===k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</span>`:''}</div>${k?`<button class="por" data-act="por" aria-label="Portion eaten, ${por(k)} times">×${por(k)}</button>`:''}</div>`}).join('')}</div>`}).join('');
   h+=`<div class="meal"><div class="mh"><h3>➕ Other food</h3></div>${(r.extras||[]).map(x=>`<div class="fi on" data-x="${x.id}" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${x.amt?esc(x.amt)+' · ':''}${macLine(x)}</small></div><button class="ico" data-act="delx" aria-label="Remove ${esc(x.n)}">×</button></div>`).join('')}
@@ -1471,7 +1479,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='puse'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='progs'){HX.view='prog';HX.pi=0;hxRender();return}
   if(a==='sty'&&b.dataset.st==='p:sci'){HX.view='prog';HX.pi=0;HX.sci=null;hxRender();return}
-  if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`${styName(st)} plan on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
+  if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
@@ -1518,7 +1526,7 @@ function startWeight(n){const pr=S.profile;if(!pr||!pr.weight)return'';const s=n
   if(!lift)return'';const ex=S.lib[n],rr=recRange(ex,n),age=+pr.age||30,af=age<=35?1:Math.max(.6,1-.01*(age-35));
   const orm=pr.weight*NORM[lift][pr.exp||'lt1']*(pr.sex==='f'?FEM[lift]:1)*af,w=orm/(1+rr[0]/30)*.9;return Math.max(45,Math.round(w/5)*5)}
 const profDone=()=>!!(S.profile&&S.profile.age&&S.profile.weight);
-function profHtml(){const p=S.profile||{},seg=(k,opts,cur)=>`<div class="seg" style="margin:4px 0 10px">${Object.entries(opts).map(([v,l])=>`<button type="button" data-pf="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+function profHtml(){const p=S.profile||{},seg=(k,opts,cur)=>`<div class="seg${k==='goal'?' g2':''}" style="margin:4px 0 10px">${Object.entries(opts).map(([v,l])=>`<button type="button" data-pf="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
   const lastW=(()=>{const b=[...S.bw].sort((a,c)=>a.date<c.date?-1:1);return!S.sample&&b.length?b[b.length-1].w:''})();
   return`${S.fresh&&!S.profile?`<button class="btn wide pri" type="button" id="pfSignIn">Have an account? Sign in</button><button class="btn wide" type="button" id="pfRestore">Restore from a backup file</button>`:''}<p class="note" style="margin:0 0 10px">This sets your starting rep ranges and suggested weights. Once you log sets, the app learns from your own numbers instead.</p>
     <label class="lbl" for="pfName" style="margin-top:0">First name</label><input class="txt" id="pfName" maxlength="20" autocomplete="given-name" placeholder="So the coach knows what to call you" value="${esc(p.name||'')}" style="margin-bottom:10px">
@@ -1547,13 +1555,13 @@ $('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]')
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
 function renderProgress(){const s=$('#exSel'),names=Object.keys(S.lib).filter(n=>S.lib[n].log.length),cur=names.includes(s.value)?s.value:names[0]||'';
-  s.innerHTML=names.length?names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join(''):'<option>No saved workouts yet</option>';
+  s.innerHTML=names.length?names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join(''):'<option>No exercises logged yet</option>';
   const d=series(cur),st={n:S.lib[cur]?Math.max(...S.lib[cur].sets.map(x=>x.n||0)):0};
-  $('#pstats').innerHTML=d.length?[[`${d[d.length-1].w} lb`,'Current top set'],[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`],[`${st.n}×`,st.n>=3?'Most-stuck set':'Most-stuck set']].map(([b,x])=>`<div class="stat"><b>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
+  $('#pstats').innerHTML=d.length?[[`${d[d.length-1].w} lb`,'Current top set'],[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']].map(([b,x])=>`<div class="stat"><b>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
   draw()}
 const svg=$('#chart');
 function draw(){const d=series($('#exSel').value);const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
-  if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Save this workout twice to see a trend</text>`;return}
+  if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Log this exercise in two sessions to see a trend</text>`;return}
   const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),lo=Math.floor(Math.min(...ws)*0.95/5)*5,hi=Math.ceil(Math.max(...ws)*1.03/5)*5;
   const X=i=>p.l+i*(W-p.l-p.r)/(d.length-1),Y=v=>p.t+(hi-v)*(H-p.t-p.b)/((hi-lo)||1);
   svg.innerHTML=[lo,Math.round((lo+hi)/2),hi].map(t=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="currentColor" opacity=".12"/><text x="${p.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${t}</text>`).join('')+
@@ -1568,7 +1576,7 @@ let bRange='3m';
 function goalPath(){const b=bwSorted();if(!b.length)return null;const s=b[0],span=dayN(GOALDATE)-dayN(s.date);return{s,at:date=>s.w+(GOALW-s.w)*Math.min(1,Math.max(0,(dayN(date)-dayN(s.date))/span))}}
 function smooth(b){return b.map((x,i)=>{const w=b.slice(Math.max(0,i-6),i+1);return{date:x.date,w:w.reduce((a,y)=>a+y.w,0)/w.length}})}
 function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath(),wk=Math.max(0.1,dayN(GOALDATE)/7);
-  $('#bstats').innerHTML=[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,`Goal · ${goalDateTxt()}`],[A?`${fmt(GOALW-A)} lb`:'—',`To go · ${Math.round(wk)} weeks`]].map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
+  $('#bstats').innerHTML=[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,`Goal · ${goalDateTxt()}`],[A?(Math.abs(GOALW-A)<1?'✓':`${fmt(Math.abs(GOALW-A))} lb`):'—',A&&Math.abs(GOALW-A)<1?'At your goal':`${A&&GOALW<A?'To lose':'To go'} · ${Math.round(wk)} weeks`]].map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
   let t='';
   if(!A||!gp)t=`<div class="mh"><h3>Log your first weigh-in</h3></div><p class="note">Weigh in each morning after the bathroom, before eating. The chart and tips fill in from there.</p>`;
   else{$('#roadT').textContent=`Road to ${GOALW}`;const dir=Math.sign(GOALW-gp.s.w)||0,exp=gp.at(todayIso),raw=A-exp,diff=dir<0?-raw:raw,need=(GOALW-A)/wk,lr=longRate(),proj=lr==null?null:A+lr*wk;
@@ -1653,12 +1661,12 @@ $('#resetNo').addEventListener('click',()=>{$('#resetBox').hidden=true;$('#reset
 $('#resetKeep').addEventListener('click',()=>factoryReset(true));$('#resetAll').addEventListener('click',()=>factoryReset(false));
 // ---------- quick tour ----------
 const TOUR=[['Welcome to FORM','Your workouts, meals and body weight in one place. Here\'s a 1-minute tour.','flex'],
- ['Log your lifts','Pick a day at the top, then type your weight and reps. When you move to another exercise or day, that session saves itself. No save button.','flex'],
- ['Read the pills','<b style="color:var(--ok)">↑</b> you beat last time · <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions · <b style="color:#f0b45e">↓ off best</b> below your best · <b style="color:var(--ok)">Next</b> time to add weight.','cheer'],
- ['Press and hold an exercise','Hold its name to undo a mistake, fix your last session, swap in a backup when equipment is taken, or see the muscles it works.','nudge'],
+ ['Log your lifts','Pick a day at the top, then type the weight and reps you did. When you move to another exercise or day, it saves itself. There\'s no save button.','flex'],
+ ['Read the tags','<b style="color:var(--ok)">↑</b> you beat last time · <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions · <b style="color:#f0b45e">↓ off best</b> below your best · <b style="color:var(--ok)">Next</b> time to add weight. Tap any tag to see what it means.','cheer'],
+ ['Exercise options','Tap ⋯ on an exercise (or hold its name) to undo a mistake, fix your last session, or swap in a backup when equipment is taken.','nudge'],
  ['Meals','Tap foods as you eat them. Use Log food or Scan barcode for anything else, and the rest of your day re-portions to hit your macros.','fuel'],
  ['Body weight','Weigh in most mornings on the Weight tab. The chart shows how you\'re tracking toward your goal, with tips if you drift.','proud'],
- ['Settings','The gear at the top: your profile, this tour, backups and factory reset. That\'s it. Let\'s go!','cheer']];
+ ['Settings','The gear at the top: your profile, your account and backups, this tour, and factory reset. That\'s it. Let\'s go!','cheer']];
 document.body.insertAdjacentHTML('beforeend',`<div id="tour" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="tourT"><div id="tourB"></div></div></div>`);
 let tourI=0;function openTour(i){tourI=i;const [t,b,m]=TOUR[i];$('#tourB').innerHTML=`<div class="masc ${m}" style="justify-content:center">${poseImg(m)}</div>
   <h3 id="tourT" style="margin:6px 0 4px;font-size:22px">${t}</h3><p style="margin:0 0 14px;color:var(--mute);line-height:1.5">${b}</p>
