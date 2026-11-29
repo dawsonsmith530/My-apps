@@ -572,7 +572,7 @@ function renderDay(){
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
       return`${secH}<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
-      ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
+      ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · hold the name to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
       ${tgtHtml(ex,rr)}
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
@@ -1103,7 +1103,7 @@ function reopenLast(name){const ex=S.lib[name],L=ex.log.pop();if(!L)return;if(!S
   ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''});S.visit.reopen[name]=L.date;S.visit.snap[name]=vals(ex);save()}
 const isBarbell=n=>/barbell|deadlift|bench press|hip thrust|squat/i.test(n)&&!/dumbbell|machine|cable|smith|hack|leg press|db /i.test(n);
 const barBtn=n=>{const e=S.lib[n];if(!e||!isBarbell(n))return'';return`<button class="btn wide" data-hx="bar">${e.bar==='excl'?'Weights exclude the bar · tap to change':e.bar==='incl'?'Weights include the bar · tap to change':'Mark whether weights include the bar'}</button>`};
-const swapBtn=n=>{if(editing)return'';const m=mainOf(n);return m?`<button class="btn wide" data-hx="unswap">↩︎ Back to ${esc(m)}</button>`:`<button class="btn wide" data-hx="swap">⇄ Swap for today</button><p class="note" style="margin:4px 2px 10px">Equipment taken? Use a backup today. Next time it's back to normal.</p>`};
+const swapBtn=n=>{if(editing)return'';const m=mainOf(n);return m?`<button class="btn wide pri" data-hx="mkmain">★ Make ${esc(n)} my main exercise</button><p class="note" style="margin:4px 2px 10px">Replaces ${esc(m)} every week. ${esc(m)} becomes a backup you can swap to.</p><button class="btn wide" data-hx="unswap">↩︎ Back to ${esc(m)}</button><p class="note" style="margin:4px 2px 10px">Otherwise it goes back to ${esc(m)} automatically next time.</p>`:`<button class="btn wide" data-hx="swap">⇄ Swap for today</button><p class="note" style="margin:4px 2px 10px">Equipment taken? Use a backup today. Next time it's back to normal.</p>`};
 const MOVES=['squat','deadlift','press','curl','raise','row','thrust','bridge','fly','flye','crossover','pulldown','pull','chin','extension','pushdown','lunge','dip','shrug','kickback','crunch'],POS=['seated','standing','lying','incline','decline','prone','kneeling'];
 const SYM=['hammer','reverse','front','rear','incline','decline','preacher','rope','ez'];
 const MODS=['concentration','zottman','spider','drag','cross body','alternate','kneeling','front','rear','upright','reverse','hammer','close grip','wide grip','fly','flye','split','plie','sumo','side','one leg','one arm','single','jump','box','step','band','kettlebell','zercher','overhead','jefferson','frankenstein','pistol','sissy','rocking','alternating','renegade'];
@@ -1138,6 +1138,11 @@ function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n
 function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={sets:m.sets.map(()=>({ow:'',or:'',cw:'',cr:''})),log:[],db:id||undefined,sec:m.sec,real:true}}
   const m=S.lib[main];m.alts=[...new Set([...(m.alts||[]),name])];if(S.visit&&S.visit.day===sel){commitEx(main);if(S.visit.cur===main)S.visit.cur=null}
   if(!S.swap||S.swap.date!==todayIso||S.swap.day!==sel)S.swap={date:todayIso,day:sel,map:{}};S.swap.map[main]=name;if(S.visit&&S.visit.day===sel)S.visit.snap[name]=vals(S.lib[name]);save()}
+// keep a swap for good: the backup takes the main exercise's place on every day, and the old main becomes its backup
+function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],Mn=S.lib[m];
+  Object.values(S.plan).forEach(d=>{d.ex=d.ex.map(x=>x===m?alt:x)});
+  A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
+  if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
 function closeHow(){$('#howto').hidden=true;document.body.style.overflow=''}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
@@ -1183,6 +1188,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`${STYLES[st][0]} plan on`);return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
+  if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
   if(a==='unswap'){const m=mainOf(HX.name);undoSwap(HX.name);closeHow();renderDay();toast(`Back to ${m}`);return}
   if(a==='undo'){undoSession(HX.name);closeHow();renderDay();toast('Changes undone');return}
   if(a==='reopen'){reopenLast(HX.name);closeHow();renderDay();renderProgress();toast('Last session reopened');return}
