@@ -293,6 +293,28 @@ if(!S||!S.plan)S=sample();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1900)};
 
+// one-time load of the user's Tuesday chest-emphasis plan (stars = sessions stuck)
+if(!(S.imports||[]).includes('tue-chest-v1')){
+  const T=[
+   ['Chest','Barbell Bench Press',null,[[115,8,115,8,0],[175,3,155,8,0],[165,'',165,5,1],[155,'',155,6,1]]],
+   ['Chest','Flat Dumbbell Bench Press','Barbell Bench Press',[[60,8,65,12,0],[65,8,65,10,0],[70,7,65,8,2]]],
+   ['Chest','Incline Barbell Bench Press',null,[[105,8,125,8,0],[115,8,125,7,0],[115,6,125,5,0]]],
+   ['Chest','Incline Dumbbell Bench Press','Incline Barbell Bench Press',[[40,8,50,12,1],[45,9,55,7,3],[45,8,55,7,3]]],
+   ['Back','Pull-Up (Bodyweight)',null,[[0,8,0,18,0],[0,8,0,9,3],[0,5,0,8,3]]],
+   ['Back','Weighted Pull-Up','Pull-Up (Bodyweight)',[[35,9,35,9,0],[20,8,20,8,0],[20,6,20,6,0]]],
+   ['Back','Seated Cable Row',null,[[140,8,115,13,0],[120,8,110,12,0],[125,8,110,11,1]]],
+   ['Shoulders','Dumbbell Lateral Raise',null,[[5,10,20,18,0],[10,10,20,12,2],[15,10,15,17,0]],'Warm up with 10 lb dumbbells.'],
+   ['Chest isolation','High-to-Low Cable Fly',null,[[22.5,12,23,18,0],[27.5,13,25,15,0],[27.5,10,27,11,0]]],
+   ['Chest isolation','Cable Chest Fly',null,[[22.5,15,23,15,0],[22.5,13,25,13,0],[22.5,10,25,13,0]]],
+   ['Biceps','Cable Biceps Curl (EZ-Bar)',null,[[50,13,50,11,13],[35,10,46,12,0],[30,10,41,11,0],[25,8,36,11,0]],'Short-head emphasis. Keep the weight in front to avoid wrist discomfort. 3-second lowering phase; full extension.'],
+   ['Biceps','Standing Cable Rope Hammer Curl',null,[[30,15,41,12,0],[35,10,25,10,0],[35,10,25,11,0]],'Brachialis emphasis. Keep elbows pinned; slightly separate the rope at the top. Prioritize clean reps.'],
+   ['Triceps','Cable Triceps Pushdown',null,[[50,12,59,10,1],[57.5,6,59,8,0],[45,8,55,9,0]]]];
+  const last=new Date(today);last.setDate(last.getDate()-(((last.getDay()-2)+7)%7||7));   // most recent Tuesday before today
+  T.forEach(([sec,n,alt,sets,note])=>{const E=Math.max(...sets.map(x=>x[4]))+1,log=[];
+    for(let e=0;e<E;e++){const d=new Date(last);d.setDate(d.getDate()-7*(E-1-e));log.push({date:iso(d),w:sets.map(x=>e>=E-1-x[4]?x[2]:''),r:sets.map(x=>e>=E-1-x[4]?x[3]:'')})}
+    S.lib[n]={sets:sets.map(x=>({ow:x[0],or:x[1],cw:x[2],cr:x[3],adj:0})),log,sec,alt:alt||undefined,note:note||S.lib[n]?.note||'',real:true,db:undefined}});
+  S.plan.Tue={label:'Chest emphasis',ex:T.map(x=>x[1]),note:'Keep reps slow and controlled. Prioritize clean form over heavier weight. Focus on controlled lowering and powerful lifting.'};
+  S.imports=[...(S.imports||[]),'tue-chest-v1'];if(S.visit&&S.visit.day==='Tue')S.visit=null;save()}
 let sel=todayKey, editing=false;const openNotes=new Set();
 
 function stuckInfo(ex){const l=ex.log;if(!l.length)return null;const t=top(l[l.length-1]);let n=0;
@@ -331,7 +353,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
 const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
-    <span class="orig">${s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—'}</span>
+    <span class="orig">${s.ow!==''?`${+s.ow===0?'BW':esc(s.ow)}${s.or!==''?` × ${esc(s.or)}`:' lb'}`:'—'}</span>
     <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}" aria-label="Set ${j+1} current weight"><span>lb</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current reps"><span>reps</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div></div>`}
@@ -343,7 +365,7 @@ function renderDays(){
 }
 function renderDay(){
   const p=S.plan[sel];
-  let h=`<div class="dayhead"><h2>${FULL[sel]}${p.label?' · '+esc(p.label):''}</h2>${!editing&&!p.ex.length?`<button class="ico pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>`;
+  let h=`<div class="dayhead"><h2>${FULL[sel]}${p.label?' · '+esc(p.label):''}</h2>${!editing&&!p.ex.length?`<button class="ico pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
   if(editing){
     h+=`<label class="lbl" for="dayLabel">Day name</label><input class="txt" id="dayLabel" maxlength="24" placeholder="e.g. Legs, Push, Cardio" value="${esc(p.label)}">`;
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico" data-act="up" aria-label="Move up">↑</button><button class="ico" data-act="del" aria-label="Remove ${esc(n)} from ${FULL[sel]}">×</button></div>
@@ -386,9 +408,10 @@ function renderDay(){
   }else{
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];
       const nt=ex.note||'',op=openNotes.has(n);
-      const rr=repRange(exOf(n),n);
-      return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
+      const rr=repRange(exOf(n),n),secH=ex.sec&&(i===0||(S.lib[p.ex[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
+      return`${secH}<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
+      ${ex.alt?`<p class="meta" style="margin:2px 0 0;color:var(--ink)">OR — alternative to ${esc(ex.alt)}</p>`:''}
       <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
@@ -849,8 +872,8 @@ $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el
 // ---------- exercise library (free-exercise-db, public domain): how-to frames, muscles, rep targets ----------
 const ALIAS={'back squat':'Barbell_Full_Squat','squat':'Barbell_Full_Squat','front squat':'Front_Barbell_Squat','romanian deadlift':'Romanian_Deadlift','rdl':'Romanian_Deadlift','deadlift':'Barbell_Deadlift',
 'leg press':'Leg_Press','leg curl':'Lying_Leg_Curls','lying leg curl':'Lying_Leg_Curls','seated leg curl':'Seated_Leg_Curl','leg extension':'Leg_Extensions','calf raise':'Standing_Calf_Raises','seated calf raise':'Seated_Calf_Raise',
-'bench press':'Barbell_Bench_Press_-_Medium_Grip','incline bench press':'Barbell_Incline_Bench_Press_-_Medium_Grip','incline dumbbell press':'Incline_Dumbbell_Press','dumbbell bench press':'Dumbbell_Bench_Press',
-'cable fly':'Cable_Crossover','cable crossover':'Cable_Crossover','pec deck':'Butterfly','dumbbell fly':'Dumbbell_Flyes','lat pulldown':'Wide-Grip_Lat_Pulldown','pull up':'Pullups','pullup':'Pullups','chin up':'Chin-Up',
+'bench press':'Barbell_Bench_Press_-_Medium_Grip','incline bench press':'Barbell_Incline_Bench_Press_-_Medium_Grip','incline dumbbell press':'Incline_Dumbbell_Press','incline dumbbell bench press':'Incline_Dumbbell_Press','incline barbell bench press':'Barbell_Incline_Bench_Press_-_Medium_Grip','dumbbell bench press':'Dumbbell_Bench_Press',
+'cable fly':'Cable_Crossover','cable chest fly':'Cable_Crossover','high to low cable fly':'Cable_Crossover','cable crossover':'Cable_Crossover','pec deck':'Butterfly','dumbbell fly':'Dumbbell_Flyes','lat pulldown':'Wide-Grip_Lat_Pulldown','pull up':'Pullups','pullup':'Pullups','chin up':'Chin-Up',
 'overhead press':'Standing_Military_Press','shoulder press':'Dumbbell_Shoulder_Press','military press':'Standing_Military_Press','barbell row':'Bent_Over_Barbell_Row','dumbbell row':'One-Arm_Dumbbell_Row','seated cable row':'Seated_Cable_Rows','cable row':'Seated_Cable_Rows',
 'lateral raise':'Side_Lateral_Raise','rear delt fly':'Seated_Bent-Over_Rear_Delt_Raise','face pull':'Face_Pull','shrug':'Barbell_Shrug','bicep curl':'Barbell_Curl','barbell curl':'Barbell_Curl','dumbbell curl':'Dumbbell_Bicep_Curl','hammer curl':'Hammer_Curls','preacher curl':'Preacher_Curl',
 'tricep pushdown':'Triceps_Pushdown','triceps pushdown':'Triceps_Pushdown','skull crusher':'EZ-Bar_Skullcrusher','overhead tricep extension':'Cable_Rope_Overhead_Triceps_Extension','dip':'Dips_-_Triceps_Version','dips':'Dips_-_Triceps_Version',
@@ -1022,7 +1045,7 @@ const closeSet=()=>{$('#settings').hidden=true;document.body.style.overflow=''};
 $('#gear').addEventListener('click',openSet);$('#setClose').addEventListener('click',closeSet);$('#settings').addEventListener('click',e=>{if(e.target.id==='settings')closeSet()});
 $('#clearSample').addEventListener('click',()=>{$('#clearSample').hidden=true;$('#clearConfirm').hidden=false});
 $('#clearNo').addEventListener('click',()=>{$('#clearConfirm').hidden=true;$('#clearSample').hidden=false});
-$('#clearYes').addEventListener('click',()=>{Object.values(S.lib).forEach(x=>{x.sets=blankSets();x.log=[]});S.bw=[];S.sample=false;S.visit=null;save();closeSet();renderAll();toast('Cleared — your plan is kept')});
+$('#clearYes').addEventListener('click',()=>{Object.values(S.lib).forEach(x=>{if(x.real)return;x.sets=blankSets();x.log=[]});S.bw=[];S.sample=false;S.visit=null;save();closeSet();renderAll();toast('Cleared — your plan is kept')});
 $('#restore').addEventListener('click',async()=>{let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
   if(!txt||txt.trim()[0]!=='{')txt=prompt('Paste your FORM / Lift Log backup:')||'';if(!txt.trim())return;
   try{const d=JSON.parse(txt);if(!d.plan||!d.lib)throw 0;const meals=d.meals;delete d.meals;localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
