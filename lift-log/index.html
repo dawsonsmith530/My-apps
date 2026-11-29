@@ -196,6 +196,7 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
+.set .step{display:none}.set.fix .step{display:flex}.set:not(.fix) .sb:has(.st:empty){display:none}button.pill{border:0;cursor:pointer;font-family:inherit}.set .n{cursor:pointer}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .pill.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.stuck{background:color-mix(in srgb,var(--red) 18%,transparent);color:#ff7a84}
 .set .d{color:var(--mute);font-weight:500}
@@ -295,14 +296,14 @@ function setView(s){
   if(s.up)return{cls:'',style:'',cnt:0,pill:'up',text:'↑ Up'};
   return{cls:'',style:'',cnt:0,pill:'',text:''};
 }
-const pillHtml=v=>v.pill?`<span class="pill ${v.pill}">${esc(v.text)}</span>`:'';
+const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
 function setHtml(s,j){const v=setView(s),dw=s.ow!==''&&s.cw!==''?s.cw-s.ow:0;
-  return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n">${j+1}</span>
+  return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig">${s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—'}${dw>0?`<span class="d">+${+dw.toFixed(1)} lb</span>`:''}</span>
     <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}" aria-label="Set ${j+1} current weight"><span>lb</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current reps"><span>reps</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div></div>`}
-function updateSet(el,s){const v=setView(s);el.className='set '+v.cls;el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);
+function updateSet(el,s){const v=setView(s),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);
   const o=el.querySelector('.orig'),dw=s.ow!==''&&s.cw!==''?s.cw-s.ow:0;o.innerHTML=(s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—')+(dw>0?`<span class="d">+${+dw.toFixed(1)} lb</span>`:'')}
 
 function renderDays(){
@@ -386,6 +387,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       ex.log=ex.log.filter(x=>x.date!==todayIso);ex.log.push({date:todayIso,w,r});c++});
     if(!c){toast('Enter some weights first');return}save();renderDay();renderProgress();toast('Workout saved');return}
   const b=t.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
   if(b.dataset.act==='note'){const n=S.plan[sel].ex[+b.closest('.ex').dataset.i];if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
     if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
   if(b.dataset.act==='plus'||b.dataset.act==='minus'){const row=b.closest('[data-s]'),s=S.lib[S.plan[sel].ex[+b.closest('.ex').dataset.i]].sets[+row.dataset.s];
