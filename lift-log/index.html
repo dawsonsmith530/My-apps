@@ -196,7 +196,7 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
-.st{display:flex;gap:6px;flex-wrap:wrap}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
+.st{display:flex;gap:6px;flex-wrap:wrap}.mt{font-weight:700}.mt.perfect{color:var(--ok)}.mt.close{color:#c9cbd1}.mt.partial{color:#f0b45e}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
 .set .step{display:none}.set.fix .step{display:flex}.set:not(.fix) .sb:has(.st:empty){display:none}button.pill{border:0;cursor:pointer;font-family:inherit}.set .n{cursor:pointer}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .pill.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.stuck{background:color-mix(in srgb,var(--red) 18%,transparent);color:#ff7a84}
@@ -994,13 +994,28 @@ const sameMove=(a,b)=>{a=norm(a);b=norm(b);const mv=MOVES.map(norm).find(m=>a.in
   return pa.length===pb.length&&pa.every(x=>pb.includes(x))};
 const simSec=(a,b)=>{const A=a.sm||[],B=b.sm||[];if(!A.length&&!B.length)return true;const both=A.filter(m=>B.includes(m)).length;return both/Math.max(A.length,B.length)>=0.5};
 const EQR=e=>{const i=['dumbbell','machine','cable','barbell','body only','e-z curl bar'].indexOf(e);return i<0?9:i};
+// match quality is judged on muscles only: same main muscles + how much the supporting muscles overlap
+const musText=x=>`${x.pm.map(m=>MUS[m]||m).join(', ')}${x.sm&&x.sm.length?` · also ${x.sm.slice(0,3).map(m=>(MUS[m]||m).toLowerCase()).join(', ')}`:''}`;
+function matchTier(base,x,baseName,xName){if(!base||!x)return null;const P=a=>[...a].sort().join('|'),A=base.sm||[],B=x.sm||[],U=new Set([...A,...B]).size,jac=U?A.filter(m=>B.includes(m)).length/U:1;
+  let t=P(base.pm)===P(x.pm)?(jac>=0.6?3:2):x.pm.some(m=>base.pm.includes(m))?1:0;
+  const nb=norm(baseName+' '+base.n),nx=norm(xName+' '+x.n);if(t===3&&base.pm.includes('calves')&&(nb.includes('seated')!==nx.includes('seated')))t=2;  // seated vs standing hit different calf muscles
+  // the database lumps every delt together: front, side and rear heads (and rotator work) are different muscles
+  const head=s=>/rotation|rotator/.test(s)?'rot':/rear|reverse fl|face pull/.test(s)?'rear':/front/.test(s)?'front':/lateral|side|deltoid raise|upright/.test(s)?'side':/press|military|arnold/.test(s)?'press':null;
+  if(base.pm.includes('shoulders')&&x.pm.includes('shoulders')){const hb=head(nb),hx=head(nx);if(hx==='rot'&&hb!=='rot')t=Math.min(t,1);else if(hb&&hx&&hb!==hx)t=Math.min(t,1);else if(hb&&!hx)t=Math.min(t,2)}
+  {const g=s=>/hammer|reverse|zottman/.test(s);if(base.pm.includes('biceps')&&g(nb)!==g(nx))t=Math.min(t,2)}   // hammer curls shift work to the brachialis
+  return t}
+const TIER={3:['perfect','Perfect match'],2:['close','Close match'],1:['partial','Partial']};
+const tierTag=t=>t&&TIER[t]?` · <span class="mt ${TIER[t][0]}">${TIER[t][1]}</span>`:'';
 function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n]),base=exOf(main),q=norm(HX.q||'');
-  const savedHtml=saved.map(n=>{const e=S.lib[n],l=e.log[e.log.length-1];return`<div class="fi" data-hx="useswap" data-n="${esc(n)}"><div class="fn"><b>${esc(n)}</b><small>${l?`Last: ${l.w.map((w,j)=>w===''?'':`${+w===0?'BW':w}×${l.r[j]}`).filter(Boolean).join(', ')}`:'Saved backup'}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join('');
-  let sug=[];if(EXDB){const pm=base?base.pm:[];sug=EXDB.filter(x=>!['stretching','cardio'].includes(x.ct)&&x.id!==(base&&base.id)&&!saved.some(n=>S.lib[n].db===x.id)&&(q?norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(q):pm.length&&x.pm[0]===pm[0]&&x.pm.length===pm.length&&x.mc===base.mc&&x.eq!==base.eq&&simSec(base,x)&&sameMove(main+' '+base.n,x.n))).sort((a,b)=>EQR(a.eq)-EQR(b.eq)).slice(0,q?30:12)}
+  const savedHtml=saved.map(n=>{const e=S.lib[n],x=EXDB&&(e.db?EXDB.byId[e.db]:EXDB.byId[matchEx(n)]),l=e.log[e.log.length-1];
+    return`<div class="fi" data-hx="useswap" data-n="${esc(n)}"><div class="fn"><b>${esc(n)}</b><small>${x?esc(musText(x))+tierTag(matchTier(base,x,main,n)):'Saved backup'}${l?` · last ${l.w.map((w,j)=>w===''?'':`${+w===0?'BW':w}×${l.r[j]}`).filter(Boolean).join(', ')}`:''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join('');
+  let sug=[];if(EXDB){const pool=EXDB.filter(x=>!['stretching','cardio'].includes(x.ct)&&x.id!==(base&&base.id)&&!saved.some(n=>S.lib[n].db===x.id)).map(x=>({x,t:base?matchTier(base,x,main,x.n):0}));
+    if(q)sug=pool.filter(o=>norm(o.x.n+' '+o.x.pm.join(' ')+' '+o.x.eq).includes(q)).sort((a,b)=>b.t-a.t).slice(0,30);
+    else{const by=t=>pool.filter(o=>o.t===t).sort((a,b)=>EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
   return`${saved.length?`<span class="cap" style="margin:4px 0">Your backups</span>${savedHtml}`:''}
-    <span class="cap" style="margin:14px 0 4px">${base?`Close matches for ${esc((base.pm||[]).map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
+    <span class="cap" style="margin:14px 0 4px">${base?`Works the same muscles: ${esc(base.pm.map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
     <input id="swQ" class="txt" type="search" placeholder="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
-    ${sug.map(x=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${x.pm.map(m=>MUS[m]||m).join(', ')}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(EXDB?'<p class="note">No matches. Try searching.</p>':'<p class="note">Loading exercises…</p>')}
+    ${sug.map(({x,t})=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${esc(musText(x))}${tierTag(t)}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(EXDB?'<p class="note">No matches. Try searching.</p>':'<p class="note">Loading exercises…</p>')}
     <button class="btn wide" data-hx="backact" style="margin-top:10px">Cancel</button>`}
 function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={sets:m.sets.map(()=>({ow:'',or:'',cw:'',cr:''})),log:[],db:id||undefined,sec:m.sec,real:true}}
   const m=S.lib[main];m.alts=[...new Set([...(m.alts||[]),name])];if(S.visit&&S.visit.day===sel){commitEx(main);if(S.visit.cur===main)S.visit.cur=null}
@@ -1031,7 +1046,7 @@ function hxRender(){const b=$('#hxBody');let h='';
       <div class="chips">${[['','All'],['chest','Chest'],['back','Back'],['shoulders','Shoulders'],['biceps','Biceps'],['triceps','Triceps'],['quadriceps','Quads'],['hamstrings','Hamstrings'],['glutes','Glutes'],['calves','Calves'],['abdominals','Abs']].map(([m,l])=>`<button class="chip${HX.mus===m?' on':''}" data-hx="mus" data-m="${m}">${l}</button>`).join('')}</div>
       ${HX.err?`<p class="note">${esc(HX.err)}</p>`:''}
       ${HX.loading?'<p class="note">Searching…</p>':!HX.q.trim()&&!HX.mus?'<p class="note">Type an exercise or tap a muscle.</p>':HX.list.length?HX.list.map((x,i)=>{const [lo,hi]=repRange(x.src==='loc'?EXDB.byId[x.id]:null,x.n,x.tm);
-        return`<div class="fi" data-hx="preview" data-i="${i}">${media(x,'thumb')}<div class="fn"><b>${esc(x.n.replace(/^\w/,c=>c.toUpperCase()))}</b><small>${x.tm.map(musLabel).join(', ')}${x.eq?' · '+esc(x.eq):''} · ${lo}–${hi} reps</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join(''):'<p class="note">No exercises match.</p>'}`}
+        return`<div class="fi" data-hx="preview" data-i="${i}">${media(x,'thumb')}<div class="fn"><b>${esc(x.n.replace(/^\w/,c=>c.toUpperCase()))}</b><small>${esc(x.tm.map(musLabel).join(', '))}${x.sm&&x.sm.length?' · also '+esc(x.sm.slice(0,3).map(m=>musLabel(m).toLowerCase()).join(', ')):''}${x.eq?' · '+esc(x.eq):''} · ${lo}–${hi} reps</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join(''):'<p class="note">No exercises match.</p>'}`}
   else if(HX.view==='preview'){$('#hxTitle').textContent=HX.it.n.replace(/^\w/,c=>c.toUpperCase());h=`<button class="btn sm" data-hx="back">‹ Back</button><div style="height:8px"></div>`+howHtml(HX.it,'')+
     `<button class="btn pri wide" data-hx="${HX.pick?'usefor':'addex'}" style="margin-top:12px">${HX.pick?`Use this for ${esc(HX.pick)}`:`Add to ${FULL[HX.forDay]}`}</button>`}
   b.innerHTML=h}
