@@ -89,6 +89,10 @@ button{font-family:inherit}
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
 .fn small b{display:inline;text-decoration:none}
 .seg.g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}.seg.g2 button{white-space:nowrap}
+.days{display:none!important}
+.daypick{all:unset;cursor:pointer;display:block;font:inherit;-webkit-tap-highlight-color:transparent}.daypick small{display:block;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.02em;margin-bottom:2px}.daypick .car{font-size:18px;color:var(--mute);margin-left:6px;vertical-align:middle}
+.dayrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2,#1b1e23);border:1px solid var(--line);color:inherit;border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit}.dayrow[aria-pressed=true]{border-color:var(--ok)}.dayrow b{width:44px}.dayrow span{flex:1;color:var(--mute)}.dayrow em{font-style:normal;font-size:12px;font-weight:700;color:var(--ok)}
+.wk{margin:0 0 12px}.wk summary{cursor:pointer;color:var(--ink);font-weight:600;padding:8px 2px;list-style:none}.wk summary::before{content:'▸ ';color:var(--mute)}.wk[open] summary::before{content:'▾ '}
 .why{display:none;margin:8px 2px 2px calc(1.6em + 8px);font-size:13px;line-height:1.4;color:var(--mute)}.set.fix .why{display:block}
 .tip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ok) 7%,transparent)}.tip p{margin:0;flex:1;font-size:14px;line-height:1.4}
 .ico.more{font-size:24px;font-weight:700;letter-spacing:1px}
@@ -408,29 +412,6 @@ function buildStylePlan(st){const base=(S.plans&&S.plans.gym)||S.plan,train=ORDE
 // ---- starting programs: built from what each person or their trainer has shared publicly, adapted to a normal gym ----
 // row = [exercise, low reps, high reps, sets, kind]  kind: b = bodyweight (+lb), s = seconds hold, c = cardio (minutes), a = assisted machine
 const PROGRAMS={
- // Split confirmed by trainer Luke Zocchi (push/chest, pull/back, legs, shoulders, arms). Confirmed moves from Zocchi's Thor workout (5x10):
- // curl to press, walking planks, renegade row, bent-over rear fly, hammer curl + reverse lunge, hollow holds. The rest are standard picks.
- hemsworth:{n:'Chris Hemsworth',sex:'m',by:"Partly confirmed: his trainer's 5-day split and Thor workout moves; other exercises filled in",d:'Big, athletic and functional. Chest, back, legs, shoulders and arms days.',days:{
-  Mon:['Chest (push)',[['Barbell Bench Press',6,10,4],['Incline Dumbbell Bench Press',8,12],['Cable Chest Fly',12,15],['Dips',8,12,3,'b'],['Walking Plank',10,10,5,'b']]],
-  Tue:['Back (pull)',[['Pull-Up (Bodyweight)',6,12,3,'b'],['Bent-Over Barbell Row',6,10,4],['Dumbbell Renegade Row',10,10,5],['Wide-Grip Lat Pulldown',10,12],['Hollow Hold',20,40,3,'s']]],
-  Wed:['Legs',[['Barbell Back Squat',6,10,4],['Romanian Deadlift',8,10],['Dumbbell Reverse Lunge',10,10,5],['Lying Leg Curl',10,15],['Standing Calf Raise',10,15]]],
-  Thu:['Shoulders',[['Standing Barbell Overhead Press',6,10,4],['Seated Dumbbell Shoulder Press',8,12],['Dumbbell Lateral Raise',12,15],['Dumbbell Bent-Over Rear Fly',10,10,5],['Hanging Leg Raise',10,15,3,'b']]],
-  Fri:['Arms',[['Dumbbell Curl to Press',10,10,5],['Close-Grip Bench Press',8,10],['Dumbbell Hammer Curl',10,10,5],['Overhead Cable Triceps Extension',10,12],['EZ-Bar Curl',8,12]]]}},
- // From his own posts: squats, deadlifts, leg press, weighted planks, EZ-bar work, rowing machine, treadmill and kettlebells, heavy progressive overload.
- jackman:{n:'Hugh Jackman',sex:'m',by:'Partly confirmed: exercises from his own training posts; sets, reps and split filled in',d:'Lean and strong. Heavy compound lifts plus rower and treadmill work, 4 days.',days:{
-  Mon:['Lower (heavy)',[['Deadlift',3,5,4],['Barbell Back Squat',5,8],['Leg Press',10,12],['Weighted Plank',30,60,3,'s'],['Rowing Machine Intervals',8,12,1,'c']]],
-  Tue:['Upper (push)',[['Barbell Bench Press',4,6,4],['Standing Barbell Overhead Press',5,8],['Incline Dumbbell Bench Press',8,10],['EZ-Bar Skull Crusher',8,12],['Dips',8,12,3,'b']]],
-  Thu:['Lower + conditioning',[['Barbell Back Squat',4,6,4],['Romanian Deadlift',6,8],['Kettlebell Swing',15,20],['Standing Calf Raise',10,15],['Treadmill Intervals',10,15,1,'c']]],
-  Fri:['Upper (pull)',[['Weighted Pull-Up',4,6,4],['Bent-Over Barbell Row',6,8],['Single-Arm Dumbbell Row',8,10],['EZ-Bar Curl',8,10],['Weighted Plank',30,60,3,'s']]]}},
- // Hybrid strength + running is her published approach. Lifting days use the gym-friendly moves from a published write-up of her week;
- // sleds, landmine and rings were swapped for standard equipment.
- oceane:{n:'Natacha Océane',sex:'f',by:'Partly confirmed: her hybrid strength + running approach; lifts from a published write-up of her week',d:'Lean, strong and fit. 3 lifting days with runs in between.',days:{
-  Mon:['Lower body',[['Dumbbell Reverse Lunge',10,12,5],['Single-Leg Dumbbell Romanian Deadlift',10,15,2],['Dumbbell Walking Lunge',12,18,4],['Barbell Hip Thrust',14,20,4],['Leg Press',8,12]]],
-  Tue:['Run: intervals',[['Treadmill Intervals',20,30,1,'c']]],
-  Wed:['Upper body & core',[['Weighted Pull-Up',1,99,4,'','As many reps as you can each set.'],['Barbell Bench Press',5,8,4],['Push-Up',1,99,2,'b','As many reps as you can each set.'],['Pike Push-Up',10,10,3,'b'],['Single-Arm Dumbbell Row',10,15],['Dips',1,99,2,'b','As many reps as you can each set.']]],
-  Thu:['Run: easy',[['Treadmill Easy Run',25,40,1,'c']]],
-  Fri:['Full body (dynamic)',[['Dumbbell Single-Arm Snatch',10,15,2],['Dumbbell Thruster',8,15],['Single-Arm Cable Row',12,15],['Alternating Dumbbell Clean',20,20,4],['Cable Pulldown',16,16,2]]],
-  Sat:['Run: long',[['Long Run',35,60,1,'c']]]}},
  // Her own week of workouts, as shown in her video and written up by BarBend. Only change: belt squat -> hack squat (belt squat machines are rare).
  mcnamara:{n:'Marissa McNamara',sex:'f',by:'Her published week of workouts (Gymshark athlete, fitness coach)',d:'Toned and defined. Legs, push, pull, legs, upper, plus 20–30 min bike 2–3 times a week.',days:{
   Mon:['Legs (posterior)',[['Barbell Hip Thrust',8,10,4],['Romanian Deadlift',10,10],['Dumbbell Reverse Lunge',6,8],['Weighted Back Extension',12,12,4],['Lying Leg Curl',12,12,4],['Hanging Leg Raise',12,12,4,'b']]],
@@ -438,31 +419,35 @@ const PROGRAMS={
   Wed:['Pull',[['Pull-Up (Bodyweight)',1,99,3,'b','As many reps as you can each set.'],['Lat Pulldown',8,10,4],['Single-Arm Dumbbell Row',10,10],['Barbell Curl',6,8]]],
   Thu:['Legs (anterior)',[['Barbell Back Squat',5,5,4],['Hack Squat',8,10,3,'','She uses a belt squat. Hack squat is the closest common machine.'],['Leg Extension',12,12,4],['Goblet Squat',10,12],['Seated Calf Raise',15,15,4],['Stationary Bike',20,30,1,'c']]],
   Fri:['Upper',[['Dips',1,99,3,'b','As many reps as you can each set.'],['Close-Grip Lat Pulldown',8,10,4],['Dumbbell Lateral Raise',12,12],['Cable Triceps Pushdown',12,12],['Alternating Dumbbell Curl',10,10,4]]]}}};
-const FIT={hemsworth:['muscle','strength'],jackman:['strength','fat','muscle'],oceane:['fat','health'],mcnamara:['muscle','fat','health']};
+const FIT={mcnamara:['muscle','fat','health']};
 const FITTXT={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',health:'Overall health'};
-const progOrder=()=>{const sex=(S.profile&&S.profile.sex)||'m',g=(S.profile&&S.profile.goal)||'muscle',ks=Object.keys(PROGRAMS);
-  const score=k=>(PROGRAMS[k].sex===sex?0:10)+(FIT[k]&&FIT[k][0]===g?0:FIT[k]&&FIT[k].includes(g)?1:3);return ks.sort((a,b)=>score(a)-score(b))};
-function sciHtml(i,N){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),days:(S.sci&&S.sci.days)||sciRec(pr)[0]}),rec=sciRec(pr),days=genSci(sc.goal,sc.days,pr),sm=sciSummary(days);
+const progOrder=()=>{const sex=(S.profile&&S.profile.sex)||'m',g=(S.profile&&S.profile.goal)||'muscle';return Object.keys(PROGRAMS).filter(k=>PROGRAMS[k].sex===sex).sort((x,y)=>((FIT[x]||[]).includes(g)?0:1)-((FIT[y]||[]).includes(g)?0:1))};
+function sciHtml(){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),days:(S.sci&&S.sci.days)||sciRec(pr)[0]}),rec=sciRec(pr),days=genSci(sc.goal,sc.days,pr),sm=sciSummary(days);
   const chip=(a,v,t,on)=>`<button data-hx="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`,age=+pr.age||30;
   const why={muscle:'About 10+ hard sets per muscle each week, each muscle twice a week, mostly 6–15 reps close to failure.',strength:'Heavy main lifts for 3–6 reps with more rest, plus lighter accessory work for muscle.',
     fat:'Keep lifting heavy so the weight you lose is fat, not muscle, and add cardio. The calorie deficit comes from your meal plan.',health:'All major muscles twice a week with moderate weights, plus regular cardio.'}[sc.goal];
   const row=r=>`<li>${esc(r[0])} <span style="color:var(--mute)">· ${r[4]==='c'?`${r[1]}–${r[2]} min`:`${r[3]} × ${r[1]}–${r[2]}`}</span></li>`;
-  return`<div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:10px"><button class="ico" data-hx="pprev" aria-label="Previous">‹</button><div style="flex:1;text-align:center"><b style="font-size:20px">Science-based plan</b><small style="display:block;color:var(--mute)">${i+1} of ${N} · built for you</small></div><button class="ico" data-hx="pnext" aria-label="Next">›</button></div>
-  <span class="cap" style="margin:4px 0 6px">Goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
-  <span class="cap" style="margin:4px 0 6px">Days per week</span><div class="seg" style="margin:0 0 6px">${[2,3,4,5,6].map(d=>chip('sdays',d,d,sc.days===d)).join('')}</div>
+  return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:12px">‹ Back</button>
+  <span class="cap" style="margin:4px 0 6px">1. Your goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
+  <span class="cap" style="margin:10px 0 6px">2. Days per week</span><div class="seg" style="margin:0 0 6px">${[2,3,4,5,6].map(d=>chip('sdays',d,d,sc.days===d)).join('')}</div>
   <p class="note" style="margin:0 2px 10px">${sc.days>=rec[0]&&sc.days<=rec[1]?'✓ ':''}Recommended for you: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${age>=60?' (2–3 days with rest days between suits most people over 60)':pr.exp==='new'?' while you learn the lifts':''}.</p>
-  <div class="meal" style="margin:0 0 10px;padding:10px 12px"><b>Why this works</b><p class="note" style="margin:4px 0 6px">${why}</p>
+  <div class="meal" style="margin:0 0 10px;padding:10px 12px"><b>Why it works</b><p class="note" style="margin:4px 0 6px">${why}</p>
   <p class="note" style="margin:0">Each week: ${Object.entries(sm.v).map(([m,v])=>`${m} ${v} sets (${sm.f[m]}×)`).join(' · ')}${sm.cardio?` · Cardio ${sm.cardio}+ min`:''}</p></div>
-  ${Object.entries(days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:0 0 8px;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}
+  <details class="wk"><summary>See the full week (${Object.keys(days).map(d=>d).join(', ')})</summary>${Object.entries(days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:8px 0 0;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}</details>
   <button class="btn wide pri" data-hx="suse">Use this plan</button><p class="note" style="margin:6px 2px 0">Built from research on training frequency and weekly volume, and ACSM guidelines. Men and women respond about the same, so the science doesn't change by sex. Weights start from your profile and adjust as you log.</p>`}
-function progHtml(){const L=['sci',...progOrder()],i=((HX.pi||0)%L.length+L.length)%L.length;if(L[i]==='sci')return sciHtml(i,L.length);const k=L[i],P=PROGRAMS[k],g=(S.profile&&S.profile.goal)||'muscle',fit=(FIT[k]||[]).includes(g);
+function pathHtml(){const n=progOrder().length;
+  return`<p class="note" style="margin:0 2px 12px">How do you want to train? You can change this anytime.</p>
+  <button class="styopt" data-hx="mode" data-v="sci"><b>Science-based plan</b> <span style="color:var(--ok);font-size:12px;font-weight:700">RECOMMENDED</span><small>Pick your goal and how many days you can train. Built from training research and set to your age and experience.</small></button>
+  ${n?`<button class="styopt" data-hx="mode" data-v="models"><b>Follow a fitness model</b><small>Copy the real, published week of a fitness model. ${n} available.</small></button>`:''}
+  <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b><small>Add exercises yourself from the library.</small></button>`}
+function progHtml(){if(!HX.mode)return pathHtml();if(HX.mode==='sci')return sciHtml();const L=progOrder(),i=((HX.pi||0)%L.length+L.length)%L.length;const k=L[i],P=PROGRAMS[k],g=(S.profile&&S.profile.goal)||'muscle',fit=(FIT[k]||[]).includes(g);
   const row=r=>{const [n,lo,hi,sets=3,kd]=r,u=kd==='c'?'min':kd==='s'?'sec':'reps';return`<li>${esc(n)} <span style="color:var(--mute)">· ${hi>=99?`${sets} × max`:kd==='c'?`${lo}–${hi} min`:`${sets} × ${lo===hi?lo:lo+'–'+hi}${u==='reps'?'':' '+u}`}</span></li>`};
-  return`<div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:10px"><button class="ico" data-hx="pprev" aria-label="Previous routine">‹</button><div style="flex:1;text-align:center"><b style="font-size:20px">${esc(P.n)}</b><small style="display:block;color:var(--mute)">${i+1} of ${L.length} · ${P.sex==='f'?'Women':'Men'} · influencer</small></div><button class="ico" data-hx="pnext" aria-label="Next routine">›</button></div>
+  return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:10px">‹ Back</button><div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:10px">${L.length>1?'<button class="ico" data-hx="pprev" aria-label="Previous model">‹</button>':''}<div style="flex:1;text-align:center"><b style="font-size:20px">${esc(P.n)}</b><small style="display:block;color:var(--mute)">${L.length>1?`${i+1} of ${L.length} · `:''}${P.sex==='f'?'Women':'Men'}</small></div>${L.length>1?'<button class="ico" data-hx="pnext" aria-label="Next model">›</button>':''}</div>
   ${fit?`<p class="note" style="margin:0 2px 6px;color:var(--ok)">✓ Fits your goal: ${esc(FITTXT[g])}</p>`:`<p class="note" style="margin:0 2px 6px">Best for: ${(FIT[k]||[]).map(x=>FITTXT[x]).join(', ')}</p>`}
   <p class="note" style="margin:0 2px 4px">${esc(P.d)} ${Object.keys(P.days).length} days a week.</p><p class="note" style="margin:0 2px 10px;font-size:12px">${esc(P.by)}</p>
-  ${Object.entries(P.days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:0 0 8px;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}
+  <details class="wk"><summary>See the full week</summary>${Object.entries(P.days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:8px 0 0;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}</details>
   <button class="btn wide pri" data-hx="puse" data-st="p:${k}">Use ${esc(P.n.split(' ')[0])}'s routine</button><p class="note" style="margin:6px 2px 0">Weights start from your profile and adjust as you log. You can switch anytime from the chip above the days.</p>`}
-function openProgs(first){HX.view='prog';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
+function openProgs(first){HX.view='prog';HX.mode='';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 const CARDIO_U={'Treadmill Intervals':'mph','Treadmill Easy Run':'mph','Long Run':'mph','Rowing Machine Intervals':'lvl','Stationary Bike Intervals':'lvl','Stationary Bike':'lvl'};
 function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];
   if(!e){e=S.lib[n]={sets:Array.from({length:sets},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true};e.rr=[lo,hi]}
@@ -515,7 +500,7 @@ function sciSummary(days){const v={},f={};Object.values(days).forEach(([l,rows])
 function buildProgram(id){const plan={};ORDER.forEach(d=>plan[d]={label:'',ex:[]});
   if(id==='orig'){const T=S.tpl||{days:{}};Object.entries(T.lib||{}).forEach(([n,x])=>{if(!S.lib[n])S.lib[n]={sets:Array.from({length:x.n||3},()=>({ow:'',or:'',cw:'',cr:''})),log:[],real:true,db:undefined,rr:x.rr||undefined,alts:x.alts||undefined,sec:x.sec||undefined,bar:x.bar||undefined}});
     Object.entries(T.days).forEach(([d,x])=>plan[d]={label:x.label,ex:x.ex.filter(n=>S.lib[n])});return plan}
-  const P=id==='sci'?{days:genSci((S.sci||{}).goal||'muscle',(S.sci||{}).days||3,S.profile)}:PROGRAMS[id];Object.entries(P.days).forEach(([d,[label,rows]])=>plan[d]={label,ex:rows.map(ensureProg)});return plan}
+  const P=id==='sci'?{days:genSci((S.sci||{}).goal||'muscle',(S.sci||{}).days||3,S.profile)}:PROGRAMS[id];if(!P)return plan;Object.entries(P.days).forEach(([d,[label,rows]])=>plan[d]={label,ex:rows.map(ensureProg)});return plan}
 const styName=st=>st&&st.startsWith('p:')?(st==='p:orig'?'Original FORM split':st==='p:sci'?`Science-based · ${SCI_GOALS[(S.sci||{}).goal||'muscle']}`:PROGRAMS[st.slice(2)]?PROGRAMS[st.slice(2)].n:'Program'):STYLES[st||'gym'][0];
 function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
   S.plans=S.plans||{};S.plans[cur]=S.plan;S.plan=S.plans[st]||(st.startsWith('p:')?buildProgram(st.slice(2)):buildStylePlan(st));delete S.plans[st];S.style=st;S.swap=null;
@@ -674,9 +659,9 @@ function setHtml(s,j,ex){const v=setView(ex,j);
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p></div>`}
 function updateSet(el,s,ex,j){const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
 
-const tgtHtml=(ex,rr)=>ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
+const tgtHtml=(ex,rr)=>ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
-  return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
+  return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
 const TIPS=[['log','Type the weight and reps you did today. When you move to the next exercise, FORM saves it for you. No save button needed.'],
   ['menu','Tap ⋯ on an exercise to swap it when equipment is taken, undo a mistake, or fix a past session.'],
   ['pill','Colored tags show how a set is going. Tap one to see what it means.',sh=>sh.some(n=>S.lib[n].sets.some((x,j)=>{const v=setView(S.lib[n],j);return v.pill||v.next||v.down}))],
@@ -691,7 +676,7 @@ function renderDays(){$('#styBtn').innerHTML=styLbl();
 }
 function renderDay(){
   const p=S.plan[sel];
-  let h=`<div class="dayhead"><h2>${FULL[sel]}${p.label?' · '+esc(p.label):''}</h2>${!editing&&!p.ex.length?`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
+  let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
   if(editing){
     h+=`<label class="lbl" for="dayLabel">Day name</label><input class="txt" id="dayLabel" maxlength="24" placeholder="e.g. Legs, Push, Cardio" value="${esc(p.label)}">`;
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico" data-act="up" aria-label="Move up">↑</button><button class="ico" data-act="del" aria-label="Remove ${esc(n)} from ${FULL[sel]}">×</button></div>
@@ -706,7 +691,7 @@ function renderDay(){
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button><button class="btn wide" id="browseProgs" type="button">⭐ Use a ready-made routine instead</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length){
-    if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Pick a science-based plan for your goal, start from a fitness influencer's routine, or tap ✎ Add workout to build your own.</p><button class="btn wide pri" id="browseProgs">Choose a routine</button></div>`;
+    if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
     h+=`<div class="rest"><img class="masc-img rest-img" src="mascot-rest.png" alt="Mascot relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
     const shown=shownList();{const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
@@ -736,6 +721,8 @@ $('#day').addEventListener('input',e=>{const t=e.target;
 $('#day').addEventListener('focusin',e=>{const el=e.target.closest('.ex');if(el&&!editing&&e.target.matches('input'))touchEx(exAt(+el.dataset.i))});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
+  if(t.closest('#dayPick')){HX.view='days';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender();return}
+  if(t.id==='toToday'){const b=document.querySelector(`#days [data-d="${todayKey}"]`);if(b)b.click();return}
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
   if(t.id==='browseProgs'){openProgs(false);return}
   if(t.id==='browseEx'){openBrowse(sel);return}
@@ -1442,14 +1429,15 @@ function styleHtml(){const cur=S.style||'gym',opt=(k,t,d,x='')=>`<button class="
   const sex=(S.profile&&S.profile.sex)||'m',L=Object.entries(PROGRAMS),days=P=>Object.keys(P.days).length,po=([k,P])=>`<button class="styopt" data-hx="pview" data-k="${k}" aria-pressed="${'p:'+k===cur}"><b>${esc(P.n)}</b>${'p:'+k===cur?' ✓':''}<small style="color:var(--ok)">${esc(P.by)}</small><small>${esc(P.d)} ${days(P)} days/week. Tap to preview.</small></button>`;
   const lift=(S.profile&&S.profile.exp==='new')?'':'';
   return(HX.first?`<p class="note" style="margin:0 2px 12px">Pick a starting program. Weights and reps are set from your profile, then adjust as you log. You can switch anytime from the chip above the days.</p>`:'')+
-  (L.some(x=>x[1].sex===sex)||S.tpl?`<span class="cap" style="margin:4px 0 6px">Programs${L.some(x=>x[1].sex===sex)?` for ${sex==='f'?'women':'men'}`:''}</span>${L.filter(x=>x[1].sex===sex).map(po).join('')}`:'')+
+  (L.some(x=>x[1].sex===sex)||S.tpl?`<span class="cap" style="margin:4px 0 6px">${L.some(x=>x[1].sex===sex)?`Fitness models for ${sex==='f'?'women':'men'}`:'Plans'}</span>${L.filter(x=>x[1].sex===sex).map(po).join('')}`:'')+
   opt('p:sci','Science-based plan',S.sci?`${SCI_GOALS[S.sci.goal]}, ${S.sci.days} days a week. Tap to change.`:'Pick your goal and days per week. Built from training research.')+(S.tpl?opt('p:orig','Original FORM split','A 4-day split: chest emphasis, back emphasis and two leg days, with backups for busy equipment.'):'')+
   `<span class="cap" style="margin:14px 0 6px">Your own</span>${opt('gym',STYLES.gym[0],S.fresh&&!Object.values((S.plans&&S.plans.gym)||(S.style&&S.style!=='gym'?{}:S.plan)).some(d=>d.ex.length)?'Build your own plan from the exercise library.':STYLES.gym[1])}`+
   `<span class="cap" style="margin:14px 0 6px">Bodyweight</span>${['cal','adv'].map(k=>opt(k,STYLES[k][0],STYLES[k][1])).join('')}`+
-  (L.some(x=>x[1].sex!==sex)?`<span class="cap" style="margin:14px 0 6px">Programs for ${sex==='f'?'men':'women'}</span>${L.filter(x=>x[1].sex!==sex).map(po).join('')}`:'')+
+  
   `<p class="note" style="margin:10px 2px 0">Stays on until you switch. Each plan keeps its own setup, and exercises shared between plans keep one history. Programs are inspired by what each person or their trainer has shared publicly, adapted to standard gym equipment. They aren't official programs.</p>`}
 function hxRender(){const b=$('#hxBody');let h='';
-  if(HX.view==='prog'){$('#hxTitle').textContent='Choose a routine';h=progHtml()}
+  if(HX.view==='days'){$('#hxTitle').textContent='Pick a day';h=ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="pickday" data-d="${d}" aria-pressed="${d===sel}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span>${d===todayKey?'<em>TODAY</em>':''}</button>`}).join('')}
+  else if(HX.view==='prog'){$('#hxTitle').textContent=HX.mode==='sci'?'Science-based plan':HX.mode==='models'?'Fitness models':'Choose a plan';h=progHtml()}
   else if(HX.view==='style'){$('#hxTitle').textContent=HX.first?'Starting program':'Training plan';h=styleHtml()}
   else if(HX.view==='swap'){$('#hxTitle').textContent=`Swap ${HX.name}`;h=swapHtml(HX.name)}
   else if(HX.view==='actions'){$('#hxTitle').textContent=HX.name;const ex=S.lib[HX.name],v=S.visit,changed=v&&v.day===sel&&v.edited[HX.name],reo=v&&v.reopen[HX.name],last=ex&&ex.log[ex.log.length-1];
@@ -1472,13 +1460,15 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='swap'){HX.view='swap';HX.q='';hxRender();loadEx().then(()=>{if(HX.view==='swap')hxRender()}).catch(()=>{});return}
   if(a==='bar'){const e=S.lib[HX.name];e.bar=e.bar==='excl'?'incl':e.bar==='incl'?undefined:'excl';save();hxRender();renderDay();return}
   if(a==='backact'){HX.view='actions';hxRender();return}
+  if(a==='mode'){const v=b.dataset.v;if(v==='own'){closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
+  if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
   if(a==='sgoal'||a==='sdays'){HX.sci=HX.sci||{};HX.sci[a==='sgoal'?'goal':'days']=a==='sgoal'?b.dataset.v:+b.dataset.v;hxRender();return}
   if(a==='suse'){S.sci={...HX.sci};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Science-based plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
-  if(a==='pview'){HX.view='prog';HX.pi=progOrder().indexOf(b.dataset.k)+1;hxRender();$('#howto .sbox').scrollTop=0;return}
+  if(a==='pview'){HX.view='prog';HX.mode='models';HX.pi=progOrder().indexOf(b.dataset.k);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pprev'||a==='pnext'){HX.pi=(HX.pi||0)+(a==='pnext'?1:-1);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='puse'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
-  if(a==='progs'){HX.view='prog';HX.pi=0;hxRender();return}
-  if(a==='sty'&&b.dataset.st==='p:sci'){HX.view='prog';HX.pi=0;HX.sci=null;hxRender();return}
+  if(a==='progs'){HX.view='prog';HX.mode='';HX.pi=0;hxRender();return}
+  if(a==='sty'&&b.dataset.st==='p:sci'){HX.view='prog';HX.mode='sci';HX.sci=null;hxRender();return}
   if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
@@ -1661,7 +1651,7 @@ $('#resetNo').addEventListener('click',()=>{$('#resetBox').hidden=true;$('#reset
 $('#resetKeep').addEventListener('click',()=>factoryReset(true));$('#resetAll').addEventListener('click',()=>factoryReset(false));
 // ---------- quick tour ----------
 const TOUR=[['Welcome to FORM','Your workouts, meals and body weight in one place. Here\'s a 1-minute tour.','flex'],
- ['Log your lifts','Pick a day at the top, then type the weight and reps you did. When you move to another exercise or day, it saves itself. There\'s no save button.','flex'],
+ ['Log your lifts','Today\'s workout opens on its own. Tap the day\'s name to switch days. Type the weight and reps you did. When you move to another exercise or day, it saves itself. There\'s no save button.','flex'],
  ['Read the tags','<b style="color:var(--ok)">↑</b> you beat last time · <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions · <b style="color:#f0b45e">↓ off best</b> below your best · <b style="color:var(--ok)">Next</b> time to add weight. Tap any tag to see what it means.','cheer'],
  ['Exercise options','Tap ⋯ on an exercise (or hold its name) to undo a mistake, fix your last session, or swap in a backup when equipment is taken.','nudge'],
  ['Meals','Tap foods as you eat them. Use Log food or Scan barcode for anything else, and the rest of your day re-portions to hit your macros.','fuel'],
