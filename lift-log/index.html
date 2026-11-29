@@ -632,7 +632,7 @@ const vals=ex=>({w:ex.sets.map(s=>s.cw),r:ex.sets.map(s=>s.cr)});
 function startVisit(){S.visit={day:sel,date:todayIso,edited:{},snap:{},reopen:{}};shownList().forEach(n=>{if(S.lib[n])S.visit.snap[n]=vals(S.lib[n])});save()}
 // moving to a different exercise ends the previous exercise's session
 function commitEx(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||!(v.edited[n]||v.reopen[n]))return;const {w,r}=vals(ex);
-  if(w.some(x=>x!=='')){ex.log.push({date:v.reopen[n]||v.date,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}
+  if(w.some(x=>x!=='')){ex.log.push({date:v.reopen[n]||v.date,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}
   delete v.edited[n];delete v.reopen[n];v.snap[n]=vals(ex);v.done=v.done||{};v.done[n]=true;save()}
 function refreshEx(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el||editing)return;const ex=S.lib[n];
   el.querySelectorAll('.set[data-s]').forEach(row=>updateSet(row,ex.sets[+row.dataset.s],ex,+row.dataset.s))}
@@ -642,7 +642,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
   // OR pairs: only the one you used counts; if you used neither, the main exercise counts
   const skip=n=>{const ex=S.lib[n];if(ex&&ex.alt&&plan.includes(ex.alt)&&!used(n))return true;return plan.some(m=>m!==n&&(S.lib[m]||{}).alt===n&&used(m)&&!used(n))};
   plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
-    if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
+    if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
 // what a set's tags mean, shown when you tap a tag or the set number
 const whyHtml=v=>{const t=[];if(v.pill==='stuck')t.push(`No progress on this set for ${v.cnt} session${v.cnt===1?'':'s'}. Go for 1 more rep, or drop about 10% and build back up. Count wrong? Fix it with − and +.`);
@@ -657,12 +657,12 @@ function setHtml(s,j,ex){const v=setView(ex,j);
     <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:startWeight(nameOfEx(ex))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':ex.unit==='min'?'minutes':'reps'}"><span>${ex.unit||'reps'}</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p></div>`}
-function updateSet(el,s,ex,j){const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
+function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o)o.textContent=s.ow!==''?`${+s.ow===0?'BW':s.ow}${s.or!==''?` × ${s.or}`:' lb'}`:'—'}const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
 
 const tgtHtml=(ex,rr)=>ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
   return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
-const TIPS=[['log','Type the weight and reps you did today. When you move to the next exercise, FORM saves it for you. No save button needed.'],
+const TIPS=[['log','Type the weight and reps you did today. When you move to the next exercise, FORM saves it for you. Your first session becomes your Original numbers; after that, every session updates Current.'],
   ['menu','Tap ⋯ on an exercise to swap it when equipment is taken, undo a mistake, or fix a past session.'],
   ['pill','Colored tags show how a set is going. Tap one to see what it means.',sh=>sh.some(n=>S.lib[n].sets.some((x,j)=>{const v=setView(S.lib[n],j);return v.pill||v.next||v.down}))],
   ['note','The page icon on each exercise holds your notes, like seat height or form cues.']];
@@ -716,7 +716,10 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[exAt(+t.closest('.ex').dataset.i)],s=ex.sets[+row.dataset.s];
   if(!editing)touchEx(exAt(+t.closest('.ex').dataset.i));
-  s[t.dataset.k]=num(t.value);if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
+  s[t.dataset.k]=num(t.value);
+  // reps typed with the weight left on its suggestion: use the suggested weight (0 for bodyweight)
+  if(!editing&&t.dataset.k==='cr'&&s.cr!==''&&s.cw===''){const wi=row.querySelector('[data-k=cw]'),ph=wi&&wi.placeholder;const v=ph!==''&&ph!=null&&!isNaN(+ph)?+ph:(ex.bw?0:'');if(v!==''){s.cw=v;wi.value=v}}
+  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
     const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
 $('#day').addEventListener('focusin',e=>{const el=e.target.closest('.ex');if(el&&!editing&&e.target.matches('input'))touchEx(exAt(+el.dataset.i))});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
