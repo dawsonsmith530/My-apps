@@ -317,9 +317,16 @@ function setView(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1]
   return{cls:'',style:'',cnt:0,pill:'',text:''}}
 const vals=ex=>({w:ex.sets.map(s=>s.cw),r:ex.sets.map(s=>s.cr)});
 function startVisit(){S.visit={day:sel,date:todayIso,edited:{},snap:{},reopen:{}};S.plan[sel].ex.forEach(n=>{if(S.lib[n])S.visit.snap[n]=vals(S.lib[n])});save()}
+// moving to a different exercise ends the previous exercise's session
+function commitEx(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||!(v.edited[n]||v.reopen[n]))return;const {w,r}=vals(ex);
+  if(w.some(x=>x!=='')){ex.log.push({date:v.reopen[n]||v.date,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}
+  delete v.edited[n];delete v.reopen[n];v.snap[n]=vals(ex);v.done=v.done||{};v.done[n]=true;save()}
+function refreshEx(n){const i=S.plan[sel].ex.indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el||editing)return;const ex=S.lib[n];
+  el.querySelectorAll('.set[data-s]').forEach(row=>updateSet(row,ex.sets[+row.dataset.s],ex,+row.dataset.s))}
+function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;save()}
 function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.date+'T12:00').getDay()]===v.day;
   (S.plan[v.day]||{ex:[]}).ex.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;
-    if(v.edited[n]||v.reopen[n]||(sched&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
+    if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
 const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
 function setHtml(s,j,ex){const v=setView(ex,j);
@@ -393,8 +400,9 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[S.plan[sel].ex[+t.closest('.ex').dataset.i]],s=ex.sets[+row.dataset.s];
-  if(!editing&&(!S.visit||S.visit.day!==sel))startVisit();
+  if(!editing)touchEx(S.plan[sel].ex[+t.closest('.ex').dataset.i]);
   s[t.dataset.k]=num(t.value);if(!editing){S.visit.edited[S.plan[sel].ex[+t.closest('.ex').dataset.i]]=true;updateSet(row,s,ex,+row.dataset.s)}save()});
+$('#day').addEventListener('focusin',e=>{const el=e.target.closest('.ex');if(el&&!editing&&e.target.matches('input'))touchEx(S.plan[sel].ex[+el.dataset.i])});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
