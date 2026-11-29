@@ -429,6 +429,56 @@ if((S.imports||[]).includes('mon-legs-v1')&&!(S.imports||[]).includes('mon-calf-
   S.imports=[...S.imports,'mon-calf-v2'];save()}
 if(!(S.imports||[]).includes('reps-bar-v1')){Object.values(S.lib).forEach(e=>{delete e.rr});if(S.lib['Barbell Hip Thrust'])S.lib['Barbell Hip Thrust'].bar='excl';
   S.imports=[...(S.imports||[]),'reps-bar-v1'];save()}
+// one-time load of Thursday (hamstring/glute) and Friday (back) plans. Set = [orig w, orig r, cur w, cur r, sessions stuck, prev w, prev r]
+// exercises already on Monday/Tuesday keep one shared history: these sessions are merged in by date.
+if(!(S.imports||[]).includes('thu-fri-v1')&&S.fresh){S.imports=[...(S.imports||[]),'thu-fri-v1'];save()}   // family installs don't get these
+if(!(S.imports||[]).includes('thu-fri-v1')){
+  const FRI=[
+   ['Bent-Over Barbell Row','Back',[[90,8,145,12,0,145,13],[135,8,135,12,0,135,14],[115,8,135,10,1],[125,8,135,9,1]]],
+   ['Chest-Supported T-Bar Row','Back',[[75,13,75,13,0],[80,12,80,12,0],[80,10,80,10,0]],'Bent-Over Barbell Row'],
+   ['Wide-Grip Lat Pulldown','Back',[[100,8,150,13,1],[120,8,150,9,1,160,8],[160,6,150,7,1,150,8]]],
+   ['Close-Grip Lat Pulldown','Back',[[140,8,150,10,0,160,6],[160,6,150,9,0],[140,6,150,7,0]]],
+   ['Pull-Up (Bodyweight)','Back',[[0,8,0,13,0],[0,5,0,8,0],[0,3,0,7,0]],'Close-Grip Lat Pulldown'],
+   ['Reverse Pec Deck Fly','Rear delts',[[110,8,110,12,0],[120,8,120,8,3],[110,5,110,9,3,120,8]]],
+   ['Cable Chest Fly','Chest isolation',[[25,16,27,15,0],[25,11,27,11,1],[25,10,27,11,0]]],
+   ['Low-to-High Cable Fly','Chest isolation',[[18,13,18,13,0],[18,8,18,8,0,18,9],[16,9,18,8,1]]],
+   ['Machine Chest Fly','Chest isolation',[[115,8,120,10,0],[135,8,140,10,0],[145,8,150,8,0]],'Low-to-High Cable Fly'],
+   ['Seated Dumbbell Shoulder Press','Shoulders',[[55,5,55,9,0],[50,6,55,9,0],[50,6,55,6,0]]],
+   ['Dumbbell Lateral Raise','Shoulders',[[5,12,20,17,0],[10,8,20,13,0],[15,10,20,12,0]]],
+   ['Machine Lateral Raise','Shoulders',[[70,8,85,6,0],[90,8,90,6,0],[100,5,90,6,0]],'Dumbbell Lateral Raise'],
+   ['Incline Dumbbell Curl','Biceps',[[25,15,30,11,3],[25,8,25,10,2],[20,7,25,7,2],[10,15,20,10,1]]],
+   ['Bayesian Cable Curl','Biceps',[[22.5,8,22.5,8,0],[27.5,8,27.5,8,0],[22.5,6,22.5,8,0],[22.5,8,22.5,8,0]],'Incline Dumbbell Curl'],
+   ['Standing Cable Rope Hammer Curl','Biceps',[[42.5,8,32,11,0],[30,14,32,10,0],[30,14,32,12,1,35,12]]],
+   ['Overhead Cable Triceps Extension','Triceps',[[23,15,36,13,0],[27,10,36,11,0],[36,7,41,9,0]]],
+   ['Overhead Dumbbell Triceps Extension','Triceps',[[60,8,70,9,0],[75,5,70,8,1],[65,7,70,7,1]],'Overhead Cable Triceps Extension'],
+   ['Cable Triceps Pushdown','Triceps',[[50,12,57.5,11,0,57.5,12],[57.5,6,57.5,8,0,57.5,9],[45,8,50,8,0,50,9]],'Overhead Cable Triceps Extension']];
+  const THU=[
+   ['Romanian Deadlift',null,[[135,8,165,11,0],[235,8,'','',0],[205,8,265,8,1],[255,8,295,3,0,295,5],[285,6,275,7,0,285,4]]],
+   ['Seated Leg Curl',null,[[85,12,125,15,0],[95,9,125,11,0],[85,9,120,10,0]]],
+   ['Dumbbell Bulgarian Split Squat',null,[[0,8,0,8,0],[50,8,55,10,1],[50,8,55,10,0],[50,8,55,9,2]]],
+   ['Single-Leg Leg Extension',null,[[35,13,50,15,0],[40,12,50,15,1],[40,14,50,14,1]]],
+   ['Leg Extension',null,[[150,8,155,9,0],[180,8,185,8,0],[180,7,185,6,0,185,9]],'Single-Leg Leg Extension'],
+   ['Glute Kickback Machine',null,[[20,11,45,15,0],[25,12,50,11,0],[25,12,45,12,2]]],
+   ['Hip Thrust Machine',null,[[180,8,200,12,0],[220,8,250,9,1],[225,6,250,7,0]],'Glute Kickback Machine'],
+   ['Center-Loaded Seated Calf Raise',null,[[70,8,100,12,1],[80,7,100,10,1,105,9],[85,6,100,10,0,105,9]]],
+   ['Seated Calf Raise',null,[[70,8,80,9,0,80,10],[80,7,90,7,0],[85,6,100,7,0]],'Center-Loaded Seated Calf Raise'],
+   ['Standing Calf Raise',null,[[250,8,260,10,0],[270,6,270,8,0,275,9],[270,6,270,7,0,270,8]],'-']];   // stored only: not a match for seated
+  const G=(S.style&&S.style!=='gym'&&S.plans&&S.plans.gym)?S.plans.gym:S.plan;
+  const load=(T,dow,day,label)=>{const last=new Date(today);last.setDate(last.getDate()-(((last.getDay()-dow)+7)%7||7));
+    T.forEach(([n,sec,sets,altOf])=>{
+      const seq=sets.map(x=>x[2]===''?[]:[...(x[5]!=null?[{w:x[5],r:x[6],brk:false}]:[]),...Array.from({length:x[4]+1},(_,i)=>({w:x[2],r:x[3],brk:i===0&&x[5]!=null}))]);
+      const E=Math.max(...seq.map(q=>q.length)),log=[];
+      for(let e=0;e<E;e++){const d=new Date(last);d.setDate(d.getDate()-7*(E-1-e));const row=seq.map(q=>q[e-(E-q.length)]);
+        log.push({date:iso(d),w:row.map(c=>c?c.w:''),r:row.map(c=>c?c.r:''),brk:row.map(c=>!!(c&&c.brk))})}
+      const old=S.lib[n];
+      if(old&&old.log&&old.log.length&&old.sets.length===sets.length){   // same exercise as Mon/Tue: one history, newest session becomes current
+        old.log=[...old.log,...log].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);const L=old.log[old.log.length-1];
+        old.sets=old.sets.map((o,j)=>({ow:o.ow,or:o.or,cw:L.w[j],cr:L.r[j],adj:0}));if(!old.sec&&sec)old.sec=sec}
+      else S.lib[n]={...(old||{}),sets:sets.map(x=>({ow:x[0],or:x[1],cw:x[2],cr:x[3],adj:0})),log,sec:sec||undefined,note:(old&&old.note)||'',real:true,db:undefined};
+      if(altOf&&altOf!=='-'){const m=S.lib[altOf];m.alts=[...new Set([...(m.alts||[]),n])];if(sec&&!S.lib[n].sec)S.lib[n].sec=sec}});
+    G[day]={label,ex:T.filter(x=>!x[3]).map(x=>x[0])};if(S.visit&&S.visit.day===day)S.visit=null};
+  load(THU,4,'Thu','Hamstrings & glutes');load(FRI,5,'Fri','Back emphasis');
+  S.imports=[...(S.imports||[]),'thu-fri-v1'];save()}
 if(!(S.imports||[]).includes('or-to-swap-v1')){Object.values(S.plan).forEach(d=>{d.ex=d.ex.filter(n=>{const e=S.lib[n];if(e&&e.alt&&S.lib[e.alt]){const m=S.lib[e.alt];m.alts=[...new Set([...(m.alts||[]),n])];delete e.alt;return false}return true})});
   S.imports=[...(S.imports||[]),'or-to-swap-v1'];save()}
 let sel=todayKey, editing=false;const openNotes=new Set();
