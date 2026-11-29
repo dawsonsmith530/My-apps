@@ -459,10 +459,19 @@ function decide(t){if(t.rate==null)return null;const W=t.avg;
   if(t.rate<LOW)return{dc:30,why:`Gaining ${fmt(t.rate)} lb/week, under ${LOW}`};
   if(t.rate>HIGH)return{dc:-25,why:`Gaining ${fmt(t.rate)} lb/week, over ${HIGH}`};
   return{dc:0,why:`Gaining ${fmt(t.rate)} lb/week, right in the ${LOW}–${HIGH} range`}}
-function applyAdj(d){const W=trend().avg||curW(),before={},after={};
-  M.plans.forEach(p=>{before[p.id]={...p.goal};p.goal=mk(PRO,fatFor(W),Math.max(0,Math.round(p.goal.c+d.dc)));after[p.id]={...p.goal}});
-  if(d.maint)M.gain.maint=true;M.gain.last={date:todayIso};M.gain.hist.unshift({date:todayIso,dc:d.dc,why:d.why,maint:!!d.maint,before,after});M.gain.hist=M.gain.hist.slice(0,12);msave()}
-function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{if(h.before[p.id])p.goal={...h.before[p.id]}});if(h.maint)M.gain.maint=false;
+// portions: spread a carb (or fat) change evenly over foods weighed in g/oz/ml that are mostly that macro; skip condiments and count-based foods
+const COND=/ketchup|mustard|sauce|syrup|dressing|mayo|seasoning|spice|salt/i;
+function scalable(x,k){const cal=+x.cal||0;if(!cal||!['g','oz','ml'].includes(String(x.u).toLowerCase())||COND.test(x.n))return false;
+  return k==='c'?x.c*4/cal>=0.6&&x.c>=10:x.f*9/cal>=0.6&&x.p*4/cal<0.25&&x.f>=3}
+function portionChanges(p,dc,df){const out=[];[['c',dc],['f',df]].forEach(([k,d])=>{if(!d)return;const its=allItems(p).filter(x=>scalable(x,k));if(!its.length)return;const share=d/its.length;
+  its.forEach(x=>{const step=x.q>=50?5:1,nq=Math.max(step,Math.round(x.q*(x[k]+share)/x[k]/step)*step);if(nq!==x.q)out.push({id:x.id,n:x.n,u:x.u,from:x.q,to:nq,f:nq/x.q})})});return out}
+function scaleItems(p,ch){ch.forEach(c=>{const x=allItems(p).find(i=>i.id===c.id);if(!x)return;['cal','p','c','f'].forEach(k=>x[k]=Math.round(x[k]*c.f*10)/10);x.q=c.to;x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*c.f)} g cooked`)})}
+function applyAdj(d){const W=trend().avg||curW(),before={},after={},items={};
+  M.plans.forEach(p=>{before[p.id]={...p.goal};const ng=mk(PRO,fatFor(W),Math.max(0,Math.round(p.goal.c+d.dc)));
+    const ch=portionChanges(p,ng.c-p.goal.c,ng.f-p.goal.f);items[p.id]=ch.map(c=>({...allItems(p).find(i=>i.id===c.id)}));scaleItems(p,ch);
+    p.goal=ng;after[p.id]={...p.goal}});
+  if(d.maint)M.gain.maint=true;M.gain.last={date:todayIso};M.gain.hist.unshift({date:todayIso,dc:d.dc,why:d.why,maint:!!d.maint,before,after,items});M.gain.hist=M.gain.hist.slice(0,12);msave()}
+function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{if(h.before[p.id])p.goal={...h.before[p.id]};(h.items&&h.items[p.id]||[]).forEach(o=>{const x=allItems(p).find(i=>i.id===o.id);if(x)Object.assign(x,o)})});if(h.maint)M.gain.maint=false;
   M.gain.last=M.gain.hist[0]?{date:M.gain.hist[0].date}:null;msave()}
 const needsChange=(d,W)=>d&&(d.dc||d.maint||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO));
 function checkGain(){}  // changes are never applied automatically; see pending()
@@ -482,8 +491,9 @@ function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur
   const cell=(l,a,b,u='')=>`<div style="background:var(--bg)"><small>${l}</small><b>${fmt(b)}${u}</b><small>${a===b?'no change':`${sg(b-a)}${u} from ${fmt(a)}`}</small></div>`;
   return`<div class="meal sug"><div class="mh"><h3>${head}</h3></div><p class="note" style="margin:0 0 8px;color:var(--ink)">${body}</p>
     <div class="mac" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px">${cell('Calories',cur.cal,nw.cal)}${cell('Carbs',cur.c,nw.c,'g')}${cell('Protein',cur.p,nw.p,'g')}${cell('Fat',cur.f,nw.f,'g')}</div>
+    ${(()=>{const ch=portionChanges(p,nw.c-cur.c,nw.f-cur.f);return`<span class="cap" style="margin:4px 0">Portion changes${M.plans.length>1?` (${esc(p.name)})`:''}</span>`+(ch.length?`<ul style="margin:4px 0 10px;padding-left:18px;font-size:14px">${ch.map(c=>`<li style="margin:3px 0">${esc(c.n)}: ${fmt(c.from)} → <b>${fmt(c.to)} ${esc(c.u)}</b></li>`).join('')}</ul>`:`<p class="note" style="margin:4px 0 10px">No foods on this plan are easy to resize, so the change will show as macros left to fill.</p>`)})()}
     <div class="row" style="flex-wrap:nowrap"><button class="btn pri" style="flex:1" data-act="sok">Approve</button><button class="btn" style="flex:1" data-act="sno">Not now</button></div>
-    <p class="note" style="margin:8px 0 0">Approving updates all of your meal plans. Nothing changes until you tap Approve.</p></div>`}
+    <p class="note" style="margin:8px 0 0">Approving updates your targets and portions on all your meal plans, and the shopping list follows. Nothing changes until you tap Approve, and Undo puts everything back.</p></div>`}
 function approveSug(){const s=pending();if(!s)return;applyAdj(s);if(s.kind==='mile')M.gain.mile=s.mile;M.gain.snooze=null;msave();toast(s.dc>0?'Macros raised. Eat up!':'Macros updated')}
 function declineSug(){const s=pending();if(!s)return;if(s.kind==='mile')M.gain.mile=s.mile;else M.gain.snooze=todayIso;msave();toast("Okay, keeping your current macros")}
 function sugDot(){document.querySelectorAll('nav [data-v=meals],nav [data-v=body]').forEach(b=>b.classList.toggle('dot',!!pending()))}
