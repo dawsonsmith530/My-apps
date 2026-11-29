@@ -202,6 +202,17 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
 .set .d{color:var(--mute);font-weight:500}
 .pen{border:1px solid #2a2a31;border-radius:999px;color:var(--mute)}
 .rest{display:flex;align-items:center;gap:10px;margin:30px 0 10px}
+.masc{display:flex;align-items:center;gap:12px;margin:12px 0}.masc .bubble{flex:1}.bubble.sm{font-size:16px;padding:11px 13px}
+.masc-img{width:84px;height:auto;flex:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transform-origin:50% 90%}
+.rest-img{width:62%;max-width:300px;flex:none;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
+.mpop{position:fixed;left:12px;right:12px;bottom:96px;z-index:70;opacity:0;transform:translateY(30px);pointer-events:none;transition:opacity .3s,transform .3s}.mpop.on{opacity:1;transform:none}
+.mpop .masc{background:rgba(23,23,27,.96);border:1px solid #2a2a31;border-radius:24px;padding:8px 12px;margin:0 auto;max-width:440px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+@media (prefers-reduced-motion:no-preference){
+.flex .masc-img,.fuel .masc-img{animation:mflex 2.4s ease-in-out infinite}@keyframes mflex{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.cheer .masc-img{animation:mjump .8s ease-in-out 3}@keyframes mjump{0%,100%{transform:translateY(0)}40%{transform:translateY(-14px) rotate(-4deg)}}
+.nudge .masc-img{animation:mwig 1.8s ease-in-out infinite}@keyframes mwig{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-7deg)}80%{transform:rotate(7deg)}90%{transform:rotate(-3deg)}}
+.proud .masc-img{animation:mpop .6s cubic-bezier(.3,1.6,.5,1) both,mflex 2.4s .6s ease-in-out infinite}@keyframes mpop{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+.rest-img{animation:msway 4s ease-in-out infinite}@keyframes msway{0%,100%{transform:rotate(0)}50%{transform:rotate(-2deg) translateY(2px)}}}
 .eagle{width:58%;max-width:250px;flex:none;overflow:visible}
 .bubble{position:relative;flex:1;background:#fff;color:#16161a;border-radius:18px;padding:16px 14px;font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.25;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .bubble::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-10px;border:10px solid transparent;border-left:0;border-right-color:#fff}
@@ -315,6 +326,21 @@ if(!(S.imports||[]).includes('tue-chest-v1')){
     S.lib[n]={sets:sets.map(x=>({ow:x[0],or:x[1],cw:x[2],cr:x[3],adj:0})),log,sec,alt:alt||undefined,note:note||S.lib[n]?.note||'',real:true,db:undefined}});
   S.plan.Tue={label:'Chest emphasis',ex:T.map(x=>x[1]),note:'Keep reps slow and controlled. Prioritize clean form over heavier weight. Focus on controlled lowering and powerful lifting.'};
   S.imports=[...(S.imports||[]),'tue-chest-v1'];if(S.visit&&S.visit.day==='Tue')S.visit=null;save()}
+// ---------- mascot: one pose image, different moves for different moods ----------
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const LINES={start:['You got this.','Let\'s get after it.','Time to work.','One rep at a time.','Earn it today.'],
+  up:['Good job!','That\'s growth!','Stronger than last time!','Big gains!','Let\'s go!'],
+  stuck:['Grind out one more rep.','Plateaus break. Keep pushing.','One more rep beats last time.'],
+  done:['Great session!','Workout done. Good job!','That\'s how it\'s done!'],
+  fuel:['Fueled up. Good job!','Macros hit. Nice work!'],
+  rest:['Good job. Rest up.','Recovery builds muscle.','Rest day. You earned it.']};
+const restLine=()=>dayPick(LINES.rest,'rest');
+const POSE={flex:'mascot.png',cheer:'mascot-cheer.png',nudge:'mascot-nudge.png',proud:'mascot-proud.png',fuel:'mascot-fuel.png'};
+const poseImg=mood=>`<img class="masc-img" src="${POSE[mood]||'mascot.png'}" onerror="this.onerror=null;this.src='mascot.png'" alt="">`;
+const dayPick=(a,k)=>{let s=0;for(const c of todayIso+k)s=(s*31+c.charCodeAt(0))>>>0;return a[s%a.length]};
+const mascotCard=(msg,mood)=>`<div class="masc ${mood}">${poseImg(mood)}<div class="bubble sm">${esc(msg)}</div></div>`;
+let popT=null;function mascotPop(msg,mood){let el=$('#mpop');if(!el){document.body.insertAdjacentHTML('beforeend','<div id="mpop" class="mpop" aria-live="polite"></div>');el=$('#mpop')}
+  el.innerHTML=mascotCard(msg,mood);el.classList.add('on');clearTimeout(popT);popT=setTimeout(()=>el.classList.remove('on'),2600)}
 let sel=todayKey, editing=false;const openNotes=new Set();
 
 function stuckInfo(ex){const l=ex.log;if(!l.length)return null;const t=top(l[l.length-1]);let n=0;
@@ -383,32 +409,10 @@ function renderDay(){
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length){
-    h+=`<div class="rest"><svg class="eagle" viewBox="0 0 240 290" role="img" aria-label="Eagle mascot in American flag workout shorts, flexing">
-<defs><clipPath id="sh"><path d="M62 196H178L186 244Q160 254 126 244L120 226L114 244Q80 254 54 244Z"/></clipPath>
-<linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e6ec"/></linearGradient></defs>
-<ellipse cx="120" cy="278" rx="72" ry="8" fill="#000" opacity=".35"/>
-<path d="M88 246v18M80 268h18M100 268h-6M152 246v18M144 268h18M164 268h-6" stroke="#f5b82e" stroke-width="9" stroke-linecap="round"/>
-<path d="M66 140Q36 136 26 112Q20 94 34 86Q48 80 56 96Q60 110 74 118" fill="url(#bd)"/>
-<circle cx="36" cy="88" r="14" fill="#eef0f4"/><path d="M40 112Q48 100 60 106" stroke="#c9ccd4" stroke-width="3" fill="none" stroke-linecap="round"/>
-<ellipse cx="120" cy="172" rx="64" ry="72" fill="url(#bd)"/>
-<path d="M174 146Q206 166 196 194Q190 206 174 200" fill="url(#bd)"/>
-<ellipse cx="120" cy="178" rx="40" ry="44" fill="#f4f5f8"/>
-<path d="M96 150q10 8 24 0M120 150q14 8 24 0M100 172q20 10 40 0" stroke="#c9ccd4" stroke-width="3" fill="none" stroke-linecap="round"/>
-<g clip-path="url(#sh)"><rect x="40" y="190" width="160" height="70" fill="#fff"/>
-<g fill="#d7262b"><rect x="40" y="196" width="160" height="8"/><rect x="40" y="212" width="160" height="8"/><rect x="40" y="228" width="160" height="8"/><rect x="40" y="244" width="160" height="8"/></g>
-<rect x="40" y="190" width="80" height="34" fill="#1f3a8a"/>
-<g fill="#fff"><circle cx="62" cy="202" r="2.6"/><circle cx="78" cy="202" r="2.6"/><circle cx="94" cy="202" r="2.6"/><circle cx="110" cy="202" r="2.6"/><circle cx="70" cy="213" r="2.6"/><circle cx="86" cy="213" r="2.6"/><circle cx="102" cy="213" r="2.6"/></g></g>
-<path d="M62 196H178" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-<path d="M78 70Q84 30 120 34Q156 30 162 70Q176 76 172 98Q168 132 120 136Q72 132 68 98Q64 76 78 70Z" fill="#fff"/>
-<path d="M104 38Q112 22 124 34Q130 20 140 36" fill="#fff"/>
-<rect x="72" y="56" width="96" height="13" rx="6.5" fill="#d7262b"/><circle cx="96" cy="62.5" r="2.4" fill="#fff"/><circle cx="120" cy="62.5" r="2.4" fill="#fff"/><circle cx="144" cy="62.5" r="2.4" fill="#fff"/>
-<circle cx="101" cy="88" r="13" fill="#fff" stroke="#dcdcdc" stroke-width="2"/><circle cx="139" cy="88" r="13" fill="#fff" stroke="#dcdcdc" stroke-width="2"/>
-<path d="M95 89a6 6 0 0 0 12 0" stroke="#1a1a1a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M133 89a6 6 0 0 0 12 0" stroke="#1a1a1a" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path d="M107 102Q120 94 134 102Q134 120 118 128Q121 114 107 102Z" fill="#f5b82e"/><path d="M110 104Q120 99 131 104" stroke="#d9971a" stroke-width="2" fill="none"/>
-<ellipse cx="88" cy="106" rx="6" ry="3.5" fill="#f2a0a8" opacity=".7"/><ellipse cx="152" cy="106" rx="6" ry="3.5" fill="#f2a0a8" opacity=".7"/>
-<g fill="#9aa4ff" font-family="system-ui" font-weight="800"><text x="184" y="52" font-size="20">z</text><text x="200" y="34" font-size="15">z</text><text x="212" y="20" font-size="11">z</text></g>
-</svg><div class="bubble">Good job!<br>Rest up.</div></div>`;
+    h+=`<div class="rest"><img class="masc-img rest-img" src="mascot-rest.png" alt="Mascot relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
+    {const stuck=p.ex.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
+     h+=stuck?mascotCard(`${stuck[0]}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'nudge'):mascotCard(dayPick(LINES.start,sel),'flex')}
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=repRange(exOf(n),n),secH=ex.sec&&(i===0||(S.lib[p.ex[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
@@ -421,13 +425,14 @@ function renderDay(){
   }
   $('#day').innerHTML=h;
 }
-$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){commitVisit();sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
+$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,'proud');sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
 $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[S.plan[sel].ex[+t.closest('.ex').dataset.i]],s=ex.sets[+row.dataset.s];
   if(!editing)touchEx(S.plan[sel].ex[+t.closest('.ex').dataset.i]);
-  s[t.dataset.k]=num(t.value);if(!editing){S.visit.edited[S.plan[sel].ex[+t.closest('.ex').dataset.i]]=true;updateSet(row,s,ex,+row.dataset.s)}save()});
+  s[t.dataset.k]=num(t.value);if(!editing){const n=S.plan[sel].ex[+t.closest('.ex').dataset.i],j=+row.dataset.s;S.visit.edited[n]=true;updateSet(row,s,ex,j);
+    const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
 $('#day').addEventListener('focusin',e=>{const el=e.target.closest('.ex');if(el&&!editing&&e.target.matches('input'))touchEx(S.plan[sel].ex[+el.dataset.i])});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
@@ -628,7 +633,7 @@ function dayHtml(p){
   h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 2px"><p class="note" style="margin:0">${M.balance?(nAdj?`⚖️ ${nAdj} unchecked portion${nAdj===1?'':'s'} adjusted so today still hits your macros.`:'⚖️ Portions auto-adjust when you log off-plan food.'):'Auto-adjust portions is off.'}</p><button class="btn sm" data-act="balance" aria-pressed="${M.balance}">${M.balance?'On':'Off'}</button></div>`;
   h+=`<div class="row" style="flex-wrap:nowrap;margin:8px 0"><button class="btn pri" style="flex:1" data-act="logfood">🔍 Log food</button><button class="btn" style="flex:1" data-act="scanfood">▦ Scan barcode</button></div>`;
   const ids=ideas(M.balance?gap:rem);
-  if(rem.cal<60)h+=`<div class="empty" style="padding:14px">Calorie goal hit. Nice work.</div>`;
+  if(rem.cal<60)h+=mascotCard(dayPick(LINES.fuel,mDate),'fuel');
   else if(ids.length&&(!M.balance||gap.cal>=60))h+=`<div class="meal"><div class="mh"><h3>💡 Ideas ${M.balance?`to close the ${fmt(Math.round(gap.cal))} cal gap`:"for what's left"}</h3></div>${ids.map(x=>`<div class="fi" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${esc(amt(x))} · ${macLine(x)}</small></div><button class="btn sm" data-act="addidea" data-n="${esc(x.n)}">Add</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These use typical label numbers, so check your packages.</p></div>`;
   h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items),all=done&&done===m.items.length;
     return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${done}/${m.items.length} · ${fmt(t.cal)} cal</span>${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>
