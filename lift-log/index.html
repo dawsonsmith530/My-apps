@@ -196,6 +196,9 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
+.pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.pill.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.stuck{background:color-mix(in srgb,var(--red) 18%,transparent);color:#ff7a84}
+.set .d{color:var(--mute);font-weight:500}
 .pen{border:1px solid #2a2a31;border-radius:999px;color:var(--mute)}
 .rest{display:flex;align-items:center;gap:10px;margin:30px 0 10px}
 .eagle{width:58%;max-width:250px;flex:none;overflow:visible}
@@ -287,18 +290,19 @@ Object.values(S.lib).forEach(ex=>ex.sets.forEach((s,j)=>{if(s.n!=null)return;con
   if(s.n===0&&k>=0){const P=l[k];s.up=L.w[j]>P.w[j]||(L.w[j]===P.w[j]&&L.r[j]>P.r[j])}}));
 const liveUp=s=>s.rw!==''&&s.rw!=null&&s.cw!==''&&(s.cw>s.rw||(s.cw===s.rw&&s.cr!==''&&s.rr!==''&&s.cr>s.rr));
 function setView(s){
-  if(liveUp(s))return{cls:'up',style:'',cnt:0,text:'Increased — reset to ×0'};
-  if(s.n>=1){const p=Math.min(14+s.n*13,80);return{cls:'stuck'+(p>=45?' hot':''),style:`background:color-mix(in srgb,var(--red) ${p}%,var(--bg))`,cnt:s.n,text:`Stuck ×${s.n}`}}
-  if(s.up)return{cls:'up',style:'',cnt:0,text:'Increased last time'};
-  return{cls:'',style:'',cnt:0,text:s.rw===''||s.rw==null?'Not saved yet':'No change'};
+  if(liveUp(s)){const dw=s.cw-s.rw,dr=(+s.cr||0)-(+s.rr||0);return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}}
+  if(s.n>=1)return{cls:'',style:'',cnt:s.n,pill:'stuck',text:`Stuck ×${s.n}`};
+  if(s.up)return{cls:'',style:'',cnt:0,pill:'up',text:'↑ Up'};
+  return{cls:'',style:'',cnt:0,pill:'',text:''};
 }
+const pillHtml=v=>v.pill?`<span class="pill ${v.pill}">${esc(v.text)}</span>`:'';
 function setHtml(s,j){const v=setView(s),dw=s.ow!==''&&s.cw!==''?s.cw-s.ow:0;
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n">${j+1}</span>
     <span class="orig">${s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—'}${dw>0?`<span class="d">+${+dw.toFixed(1)} lb</span>`:''}</span>
     <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}" aria-label="Set ${j+1} current weight"><span>lb</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current reps"><span>reps</span></label></div>
-    <div class="sb"><span class="st">${esc(v.text)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div></div>`}
-function updateSet(el,s){const v=setView(s);el.className='set '+v.cls;el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').textContent=v.text;
+    <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div></div>`}
+function updateSet(el,s){const v=setView(s);el.className='set '+v.cls;el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);
   const o=el.querySelector('.orig'),dw=s.ow!==''&&s.cw!==''?s.cw-s.ow:0;o.innerHTML=(s.ow!==''?`${esc(s.ow)} × ${esc(s.or)}`:'—')+(dw>0?`<span class="d">+${+dw.toFixed(1)} lb</span>`:'')}
 
 function renderDays(){
@@ -348,16 +352,15 @@ function renderDay(){
 <g fill="#9aa4ff" font-family="system-ui" font-weight="800"><text x="184" y="52" font-size="20">z</text><text x="200" y="34" font-size="15">z</text><text x="212" y="20" font-size="11">z</text></g>
 </svg><div class="bubble">Good job!<br>Rest up.</div></div>`;
   }else{
-    h+=`<div class="legend"><span><i class="g"></i>Increased</span><span><i></i>No change</span><span><i class="r1"></i><i class="r2"></i><i class="r"></i>Stuck ×1, ×2, ×3…</span></div>`;
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=repRange(exOf(n),n);
       return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
-      <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps for growth${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''} · <span style="opacity:.7">hold name for muscles worked</span></p>
+      <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map(setHtml).join('')}</div>`}).join('');
-    h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button><p class="note">Each set is tracked on its own. Raising a set's weight or reps turns it green and resets it to ×0. Saving a set with the same numbers adds 1 and makes it redder. Use − and + to set any count yourself.</p>`;
+    h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button>`;
   }
   $('#day').innerHTML=h;
 }
