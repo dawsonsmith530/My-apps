@@ -173,6 +173,11 @@ label.f,.txt,.add input,select,.xg input,.eg input{background:#0f0f12!important;
 .ring b{font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .bignum{font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1.1;margin:4px 0 2px}
 hr{border-top-color:#222229!important}
+.nb{width:38px;height:38px;border-radius:12px;color:var(--mute);position:relative;display:flex;align-items:center;justify-content:center}
+.nb.open{background:#2a2a31;color:var(--ink)}
+.nb.has::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--org)}
+.ntxt{display:block;width:100%;margin:10px 0 4px;min-height:80px;resize:vertical;background:#0f0f12;color:var(--ink);border:1px solid #2a2a31;border-radius:14px;padding:10px 12px;font:16px/1.4 "Plus Jakarta Sans",system-ui,sans-serif}
+.ntxt:focus{outline:2px solid var(--org);outline-offset:1px}
 .pen{border:1px solid #2a2a31;border-radius:999px;color:var(--mute)}
 .rest{display:flex;align-items:center;gap:10px;margin:30px 0 10px}
 .eagle{width:58%;max-width:250px;flex:none;overflow:visible}
@@ -251,7 +256,7 @@ if(!S||!S.plan)S=sample();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1900)};
 
-let sel=todayKey, editing=false;
+let sel=todayKey, editing=false;const openNotes=new Set();
 
 function stuckInfo(ex){const l=ex.log;if(!l.length)return null;const t=top(l[l.length-1]);let n=0;
   for(let i=l.length-1;i>=0&&top(l[i])===t;i--)n++;return{w:t,n}}
@@ -324,7 +329,9 @@ function renderDay(){
   }else{
     h+=`<div class="legend"><span><i class="g"></i>Increased</span><span><i></i>No change</span><span><i class="r1"></i><i class="r2"></i><i class="r"></i>Stuck ×1, ×2, ×3…</span></div>`;
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];
-      return`<div class="ex" data-i="${i}"><div class="row"><h3>${esc(n)}</h3></div>
+      const nt=ex.note||'',op=openNotes.has(n);
+      return`<div class="ex" data-i="${i}"><div class="row"><h3>${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
+      ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map(setHtml).join('')}</div>`}).join('');
     h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button><p class="note">Each set is tracked on its own. Raising a set's weight or reps turns it green and resets it to ×0. Saving a set with the same numbers adds 1 and makes it redder. Use − and + to set any count yourself.</p>`;
@@ -333,6 +340,7 @@ function renderDay(){
 }
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;sel=b.dataset.d;editing=false;renderDays();renderDay()});
 $('#day').addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[S.plan[sel].ex[+t.closest('.ex').dataset.i]],s=ex.sets[+row.dataset.s];
   s[t.dataset.k]=num(t.value);if(!editing)updateSet(row,s);save()});
@@ -351,6 +359,8 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       ex.log=ex.log.filter(x=>x.date!==todayIso);ex.log.push({date:todayIso,w,r});c++});
     if(!c){toast('Enter some weights first');return}save();renderDay();renderProgress();toast('Workout saved');return}
   const b=t.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='note'){const n=S.plan[sel].ex[+b.closest('.ex').dataset.i];if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
+    if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
   if(b.dataset.act==='plus'||b.dataset.act==='minus'){const row=b.closest('[data-s]'),s=S.lib[S.plan[sel].ex[+b.closest('.ex').dataset.i]].sets[+row.dataset.s];
     s.n=Math.max(0,(liveUp(s)?0:s.n)+(b.dataset.act==='plus'?1:-1));s.up=false;s.base=null;if(liveUp(s)){s.rw=s.cw;s.rr=s.cr}save();updateSet(row,s);return}
   const ex=S.plan[sel].ex,i=+b.closest('.ex').dataset.i;
