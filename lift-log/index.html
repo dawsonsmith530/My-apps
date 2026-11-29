@@ -345,9 +345,12 @@ function commitEx(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||!(v.edited[n]||v.re
   delete v.edited[n];delete v.reopen[n];v.snap[n]=vals(ex);v.done=v.done||{};v.done[n]=true;save()}
 function refreshEx(n){const i=S.plan[sel].ex.indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el||editing)return;const ex=S.lib[n];
   el.querySelectorAll('.set[data-s]').forEach(row=>updateSet(row,ex.sets[+row.dataset.s],ex,+row.dataset.s))}
-function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;save()}
+function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
 function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.date+'T12:00').getDay()]===v.day;
-  (S.plan[v.day]||{ex:[]}).ex.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;
+  const plan=(S.plan[v.day]||{ex:[]}).ex,used=x=>!!(v.edited[x]||v.reopen[x]||(v.touched||{})[x]||(v.done||{})[x]);
+  // OR pairs: only the one you used counts; if you used neither, the main exercise counts
+  const skip=n=>{const ex=S.lib[n];if(ex&&ex.alt&&plan.includes(ex.alt)&&!used(n))return true;return plan.some(m=>m!==n&&(S.lib[m]||{}).alt===n&&used(m)&&!used(n))};
+  plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
     if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
 const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
