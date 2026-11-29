@@ -398,12 +398,32 @@ function buildStylePlan(st){const base=(S.plans&&S.plans.gym)||S.plan,train=ORDE
   days.forEach((d,i)=>{let t;if(legs.length)t=legs.includes(d)?'Lower':(ui++%2?'Upper B':'Upper A');else if(!train.length)t=['Lower','Upper A','Lower','Upper B'][i%4];else t=rot[i%3];
     const src=st==='cal'?CAL[t]:ADV[t];plan[d]={label:t,ex:src.map(x=>{if(Array.isArray(x)){ensureBW(x[0],x[1],x[2],x[3]);return x[0]}ensureSkill(x);return x})}});
   return plan}
+
+// ---- starting programs: built from what each person or their trainer has shared publicly, adapted to a normal gym ----
+// row = [exercise, low reps, high reps, sets, kind]  kind: b = bodyweight (+lb), s = seconds hold, c = cardio (minutes), a = assisted machine
+const PROGRAMS={
+ // Her own week of workouts, as shown in her video and written up by BarBend. Only change: belt squat -> hack squat (belt squat machines are rare).
+ mcnamara:{n:'Marissa McNamara',sex:'f',by:'Her published week of workouts (Gymshark athlete, fitness coach)',d:'Toned and defined. Legs, push, pull, legs, upper, plus 20–30 min bike 2–3 times a week.',days:{
+  Mon:['Legs (posterior)',[['Barbell Hip Thrust',8,10,4],['Romanian Deadlift',10,10],['Dumbbell Reverse Lunge',6,8],['Weighted Back Extension',12,12,4],['Lying Leg Curl',12,12,4],['Hanging Leg Raise',12,12,4,'b']]],
+  Tue:['Push',[['Barbell Bench Press',5,5,4],['Incline Dumbbell Bench Press',8,10],['Incline Cable Fly',12,12],['Seated Dumbbell Shoulder Press',8,10,4],['Dumbbell Lateral Raise',12,15],['Cable Triceps Pushdown',12,12],['Stationary Bike',20,30,1,'c']]],
+  Wed:['Pull',[['Pull-Up (Bodyweight)',1,99,3,'b','As many reps as you can each set.'],['Lat Pulldown',8,10,4],['Single-Arm Dumbbell Row',10,10],['Barbell Curl',6,8]]],
+  Thu:['Legs (anterior)',[['Barbell Back Squat',5,5,4],['Hack Squat',8,10,3,'','She uses a belt squat. Hack squat is the closest common machine.'],['Leg Extension',12,12,4],['Goblet Squat',10,12],['Seated Calf Raise',15,15,4],['Stationary Bike',20,30,1,'c']]],
+  Fri:['Upper',[['Dips',1,99,3,'b','As many reps as you can each set.'],['Close-Grip Lat Pulldown',8,10,4],['Dumbbell Lateral Raise',12,12],['Cable Triceps Pushdown',12,12],['Alternating Dumbbell Curl',10,10,4]]]}}};
+const CARDIO_U={'Rowing Machine Intervals':'lvl','Stationary Bike Intervals':'lvl','Stationary Bike':'lvl'};
+function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];
+  if(!e){e=S.lib[n]={sets:Array.from({length:sets},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true};e.rr=[lo,hi]}
+  if(r[5]&&!e.note)e.note=r[5];if(r[2]>=99){e.rr=undefined;e.amrap=true}if(k==='b')e.bw=true;if(k==='s')e.unit='sec';if(k==='c'){e.unit='min';e.wu=CARDIO_U[n]||'mph'}if(k==='a')e.wu='assist lb';return n}
+function buildProgram(id){const plan={};ORDER.forEach(d=>plan[d]={label:'',ex:[]});
+  if(id==='orig'){const T=S.tpl||{days:{}};Object.entries(T.lib||{}).forEach(([n,x])=>{if(!S.lib[n])S.lib[n]={sets:Array.from({length:x.n||3},()=>({ow:'',or:'',cw:'',cr:''})),log:[],real:true,db:undefined,rr:x.rr||undefined,alts:x.alts||undefined,sec:x.sec||undefined,bar:x.bar||undefined}});
+    Object.entries(T.days).forEach(([d,x])=>plan[d]={label:x.label,ex:x.ex.filter(n=>S.lib[n])});return plan}
+  const P=PROGRAMS[id];Object.entries(P.days).forEach(([d,[label,rows]])=>plan[d]={label,ex:rows.map(ensureProg)});return plan}
+const styName=st=>st&&st.startsWith('p:')?(st==='p:orig'?'Original FORM split':PROGRAMS[st.slice(2)]?PROGRAMS[st.slice(2)].n:'Program'):STYLES[st||'gym'][0];
 function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
-  S.plans=S.plans||{};S.plans[cur]=S.plan;S.plan=S.plans[st]||buildStylePlan(st);delete S.plans[st];S.style=st;S.swap=null;
+  S.plans=S.plans||{};S.plans[cur]=S.plan;S.plan=S.plans[st]||(st.startsWith('p:')?buildProgram(st.slice(2)):buildStylePlan(st));delete S.plans[st];S.style=st;S.swap=null;
   if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});save()}
 function moveSkill(g,d){const v=S.visit,old=skillCur(g);if(v&&v.day===sel){commitEx(old);if(v.cur===old)v.cur=null}
   S.skill=S.skill||{};S.skill[g]=Math.min(3,Math.max(0,skillK(g)+d));const n=ensureSkill(g);if(v&&v.day===sel)v.snap[n]=vals(S.lib[n]);save();return n}
-const styLbl=()=>`Style: <b>${STYLES[S.style||'gym'][0]}</b> ▾`;
+const styLbl=()=>`${(S.style||'').startsWith('p:')?'Program':'Style'}: <b>${esc(styName(S.style))}</b> ▾`;
 const shownList=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(skillCur(n),day,date));
 const mainOf=n=>{const m=S.swap&&S.swap.date===todayIso&&S.swap.day===sel&&Object.keys(S.swap.map).find(k=>S.swap.map[k]===n);return m||null};
 // one-time: OR exercises become saved backups behind their main lift
@@ -516,7 +536,8 @@ function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),bes
   const n=nameOfEx(ex);if(n&&cur&&!editing){const rr=ex.rr||recRange(ex,n);if(cur.r>=rr[1]){if(+cur.w===0)v.next=`Next time: add weight × ${rr[0]} reps`;else{const nw=Math.round((cur.w+stepFor(ex,n,j,cur.w))/2.5)*2.5;v.next=`Next time: ${nw} lb × ${rr[0]} reps`}}}
   if(ex.skill)delete v.next;else if(ex.bw&&v.next&&cur&&+cur.w===0)v.next=`Next time: harder or +weight × ${(ex.rr||recRange(ex,n))[0]} reps`;
   if(!v.next&&best&&cur&&isInc(cur,best)){const dw=+(best.w-cur.w).toFixed(1),dr=best.r-cur.r;v.down=dw>0?`↓ ${dw} lb off best`:`↓ ${dr} rep${dr===1?'':'s'} off best`;v.best=`${+best.w===0?'BW':best.w}×${best.r}`}
-  if(ex.unit==='sec'){for(const k of['text','next','down'])if(v[k])v[k]=v[k].replace(/ reps?\b/,' sec').replace(/× (\d+) reps$/,'× $1 sec')}return v}
+  if(ex.unit){for(const k of['text','next','down'])if(v[k])v[k]=v[k].replace(/ reps?\b/,' '+ex.unit).replace(/× (\d+) reps$/,'× $1 '+ex.unit)}
+  if(ex.wu){if(ex.wu.startsWith('assist'))delete v.next;for(const k of['text','next','down'])if(v[k])v[k]=v[k].replace(/ lb\b/,' '+ex.wu.replace('assist lb','lb assist'))}return v}
 function setView0(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
   const pill=(a,b)=>{s.adj=0;const dw=b.w-a.w,dr=b.r-a.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}};
   if(last&&live&&isInc(last,live))return pill(last,live);
@@ -549,12 +570,12 @@ const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-la
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig">${s.ow!==''?`${+s.ow===0?'BW':esc(s.ow)}${s.or!==''?` × ${esc(s.or)}`:' lb'}`:'—'}</span>
-    <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:startWeight(nameOfEx(ex))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.bw?'+lb':'lb'}</span></label>
-    <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':'reps'}"><span>${ex.unit==='sec'?'sec':'reps'}</span></label></div>
+    <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:startWeight(nameOfEx(ex))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>
+    <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':ex.unit==='min'?'minutes':'reps'}"><span>${ex.unit||'reps'}</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p></div>`}
 function updateSet(el,s,ex,j){const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
 
-const tgtHtml=(ex,rr)=>(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
+const tgtHtml=(ex,rr)=>ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
   return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
 const TIPS=[['log','Type the weight and reps you did today. When you move to the next exercise, FORM saves it for you. No save button needed.'],
@@ -1298,7 +1319,7 @@ function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],
   A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
   if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
-function closeHow(){$('#howto').hidden=true;document.body.style.overflow=''}
+function closeHow(){$('#howto').hidden=true;document.body.style.overflow='';if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
 async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];hxRender();return}const w=norm(q).split(' ').filter(Boolean);
   HX.list=(EXDB||[]).filter(x=>!['stretching','cardio'].includes(x.ct)&&(!m||x.pm.includes(m)||(m==='back'&&x.pm.some(t=>['lats','middle back','lower back','traps'].includes(t))))&&w.every(t=>norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(t))).slice(0,40).map(locItem);
@@ -1314,10 +1335,18 @@ function skillMenu(g){const k=skillK(g),P=SKILLS[g];
   return`${k<3?`<button class="btn wide pri" data-hx="skup">⬆ Move up to phase ${k+2}: ${esc(P[k+1][0])}</button>`:''}${k>0?`<button class="btn wide" data-hx="skdn">⬇ Back to phase ${k}: ${esc(P[k-1][0])}</button>`:''}
   <ol class="phl">${P.map((x,i)=>`<li class="${i===k?'on':''}">${i+1}. ${esc(x[0])} · ${x[1]}–${x[2]} ${x[3]==='sec'?'sec':'reps'}${i===k?' ← you are here':''}</li>`).join('')}</ol>
   <p class="note" style="margin:0 2px 10px">Move up once every set hits the top of the range. Each phase keeps its own history.</p>`}
-function styleHtml(){const cur=S.style||'gym';return Object.entries(STYLES).map(([k,[t,d]])=>`<button class="styopt" data-hx="sty" data-st="${k}" aria-pressed="${k===cur}"><b>${t}</b>${k===cur?' ✓':''}<small>${d}</small></button>`).join('')+
-  `<p class="note" style="margin:6px 2px 0">Stays on until you switch back. Your Gym plan and its history aren't touched, and each style keeps its own plan.</p>`}
+function styleHtml(){const cur=S.style||'gym',opt=(k,t,d,x='')=>`<button class="styopt" data-hx="sty" data-st="${k}" aria-pressed="${k===cur}"><b>${esc(t)}</b>${k===cur?' ✓':''}${x?`<small style="color:var(--ok)">${esc(x)}</small>`:''}<small>${esc(d)}</small></button>`;
+  const sex=(S.profile&&S.profile.sex)||'m',L=Object.entries(PROGRAMS),days=P=>Object.keys(P.days).length,po=([k,P])=>opt('p:'+k,P.n,`${P.d} ${days(P)} days/week.`,P.by);
+  const lift=(S.profile&&S.profile.exp==='new')?'':'';
+  return(HX.first?`<p class="note" style="margin:0 2px 12px">Pick a starting program. Weights and reps are set from your profile, then adjust as you log. You can switch anytime from the chip above the days.</p>`:'')+
+  (L.some(x=>x[1].sex===sex)||S.tpl?`<span class="cap" style="margin:4px 0 6px">Programs${L.some(x=>x[1].sex===sex)?` for ${sex==='f'?'women':'men'}`:''}</span>${L.filter(x=>x[1].sex===sex).map(po).join('')}`:'')+
+  (S.tpl?opt('p:orig','Original FORM split','A 4-day split: chest emphasis, back emphasis and two leg days, with backups for busy equipment.'):'')+
+  `<span class="cap" style="margin:14px 0 6px">Your own</span>${opt('gym',STYLES.gym[0],S.fresh&&!Object.values((S.plans&&S.plans.gym)||(S.style&&S.style!=='gym'?{}:S.plan)).some(d=>d.ex.length)?'Build your own plan from the exercise library.':STYLES.gym[1])}`+
+  `<span class="cap" style="margin:14px 0 6px">Bodyweight</span>${['cal','adv'].map(k=>opt(k,STYLES[k][0],STYLES[k][1])).join('')}`+
+  (L.some(x=>x[1].sex!==sex)?`<span class="cap" style="margin:14px 0 6px">Programs for ${sex==='f'?'men':'women'}</span>${L.filter(x=>x[1].sex!==sex).map(po).join('')}`:'')+
+  `<p class="note" style="margin:10px 2px 0">Stays on until you switch. Each plan keeps its own setup, and exercises shared between plans keep one history. Programs are inspired by what each person or their trainer has shared publicly, adapted to standard gym equipment. They aren't official programs.</p>`}
 function hxRender(){const b=$('#hxBody');let h='';
-  if(HX.view==='style'){$('#hxTitle').textContent='Training style';h=styleHtml()}
+  if(HX.view==='style'){$('#hxTitle').textContent=HX.first?'Starting program':'Training plan';h=styleHtml()}
   else if(HX.view==='swap'){$('#hxTitle').textContent=`Swap ${HX.name}`;h=swapHtml(HX.name)}
   else if(HX.view==='actions'){$('#hxTitle').textContent=HX.name;const ex=S.lib[HX.name],v=S.visit,changed=v&&v.day===sel&&v.edited[HX.name],reo=v&&v.reopen[HX.name],last=ex&&ex.log[ex.log.length-1];
     h=(changed?`<button class="btn wide" data-hx="undo">↩︎ Undo this session's changes</button><p class="note" style="margin:4px 2px 10px">Puts the numbers back to what they were when you opened this workout.</p>`:'')+
@@ -1339,7 +1368,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='swap'){HX.view='swap';HX.q='';hxRender();loadEx().then(()=>{if(HX.view==='swap')hxRender()}).catch(()=>{});return}
   if(a==='bar'){const e=S.lib[HX.name];e.bar=e.bar==='excl'?'incl':e.bar==='incl'?undefined:'excl';save();hxRender();renderDay();return}
   if(a==='backact'){HX.view='actions';hxRender();return}
-  if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`${STYLES[st][0]} plan on`);return}
+  if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`${styName(st)} plan on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
@@ -1410,7 +1439,7 @@ $('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]')
     S.profile={...old,name:($('#pfName').value||'').trim().slice(0,20),age,weight:w,ft:+$('#pfFt').value||'',inch:+$('#pfIn').value||'',sex:pick('sex')||'m',exp:pick('exp')||'lt1',goal:pick('goal')||'muscle',goalW:gw||(S.fresh?'':old.goalW),goalDate:gd||(S.fresh?(()=>{const d=new Date(today);d.setFullYear(d.getFullYear()+1);return iso(d)})():old.goalDate)};
     if(S.fresh){const t=estTargets(S.profile);S.profile.pro=t.p;if(!S.profile.goalW)S.profile.goalW=w;M.plans.forEach(pl=>{pl.goal=t});msave()}
     applyGoals();save();const first=!!S.needTour;
-    $('#profile').hidden=true;document.body.style.overflow='';renderAll();toast('Profile saved');if(first)setTimeout(()=>openTour(0),350)}});
+    $('#profile').hidden=true;document.body.style.overflow='';renderAll();toast('Profile saved');if(first)setTimeout(()=>{HX.view='style';HX.name='';HX.first=true;$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()},350)}});
 
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
@@ -1502,6 +1531,10 @@ function renderAll(){renderDays();renderDay();renderMeals();renderProgress();ren
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 // ---------- factory reset ----------
 function factoryReset(keep){localStorage.removeItem('form-acct');const imports=S.imports||[];
+  {const G=(S.style&&S.style!=='gym'&&S.plans&&S.plans.gym)?S.plans.gym:S.plan,names=new Set();Object.values(G).forEach(d=>d.ex.forEach(n=>{names.add(n);((S.lib[n]||{}).alts||[]).forEach(a=>names.add(a))}));
+   if(names.size){const lib={};names.forEach(n=>{const e=S.lib[n];if(e)lib[n]={n:e.sets.length,rr:e.rr,alts:(e.alts||[]).filter(a=>names.has(a)),sec:e.sec,bar:e.bar}});
+     S.tpl={days:Object.fromEntries(Object.entries(G).filter(([d,x])=>x.ex.length).map(([d,x])=>[d,{label:x.label,ex:x.ex.slice()}])),lib}}}
+  if(S.style&&S.style!=='gym'&&S.plans&&S.plans.gym)S.plan=S.plans.gym;delete S.style;delete S.plans;delete S.skill;
   if(keep){Object.values(S.lib).forEach(e=>{e.sets=e.sets.map(()=>({ow:'',or:'',cw:'',cr:''}));e.log=[];delete e.rr;delete e.edb;e.real=true})}
   else{Object.keys(S.plan).forEach(d=>S.plan[d]={label:'',ex:[]});S.lib={}}
   Object.assign(S,{bw:[],sample:false,fresh:true,needTour:true,imports});delete S.profile;delete S.visit;delete S.swap;delete S.tips;save();
