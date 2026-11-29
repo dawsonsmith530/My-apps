@@ -372,6 +372,13 @@ if(!(S.imports||[]).includes('mon-legs-v1')){
     if(altOf){const m=S.lib[altOf];m.alts=[...new Set([...(m.alts||[]),n])]}});
   S.plan.Mon={label:'Legs',ex:T.filter(x=>!x[3]).map(x=>x[0])};
   S.imports=[...(S.imports||[]),'mon-legs-v1'];if(S.visit&&S.visit.day==='Mon')S.visit=null;save()}
+// center-loaded seated calf raise is the main calf lift; plate-loaded seated is its only backup (same muscle, same position)
+if((S.imports||[]).includes('mon-legs-v1')&&!(S.imports||[]).includes('mon-calf-v2')){const C='Center-Loaded Seated Calf Raise',SC='Seated Calf Raise';
+  if(S.lib[C]&&S.lib[SC]){S.plan.Mon.ex=S.plan.Mon.ex.map(n=>n===SC?C:n);S.lib[C].alts=[SC];S.lib[C].rr=S.lib[C].rr||[10,20];S.lib[SC].alts=[];
+    if(S.swap&&S.swap.map){delete S.swap.map[SC]}}
+  S.imports=[...S.imports,'mon-calf-v2'];save()}
+if(!(S.imports||[]).includes('reps-bar-v1')){Object.values(S.lib).forEach(e=>{delete e.rr});if(S.lib['Barbell Hip Thrust'])S.lib['Barbell Hip Thrust'].bar='excl';
+  S.imports=[...(S.imports||[]),'reps-bar-v1'];save()}
 if(!(S.imports||[]).includes('or-to-swap-v1')){Object.values(S.plan).forEach(d=>{d.ex=d.ex.filter(n=>{const e=S.lib[n];if(e&&e.alt&&S.lib[e.alt]){const m=S.lib[e.alt];m.alts=[...new Set([...(m.alts||[]),n])];delete e.alt;return false}return true})});
   S.imports=[...(S.imports||[]),'or-to-swap-v1'];save()}
 let sel=todayKey, editing=false;const openNotes=new Set();
@@ -392,7 +399,7 @@ function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j
   let n=0;for(let i=L.length-1;i>=1&&!L[i].brk&&!isInc(L[i-1],L[i]);i--)n++;return{L,n}}
 function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.reduce((b,x)=>!b||isInc(b,x)?x:b,null),
     cur=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:L[L.length-1];
-  if(best&&cur&&isInc(cur,best))v.down=`↓ ${+best.w===0?'BW':best.w}×${best.r}`;return v}
+  if(best&&cur&&isInc(cur,best)){const dw=+(best.w-cur.w).toFixed(1),dr=best.r-cur.r;v.down=dw>0?`↓ ${dw} lb off best`:`↓ ${dr} rep${dr===1?'':'s'} off best`;v.best=`${+best.w===0?'BW':best.w}×${best.r}`}return v}
 function setView0(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
   const pill=(a,b)=>{s.adj=0;const dw=b.w-a.w,dr=b.r-a.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}};
   if(last&&live&&isInc(last,live))return pill(last,live);
@@ -415,7 +422,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
   plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
     if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
-const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.down?`<span class="pill down" aria-label="Below your best of ${esc(v.down.slice(2))}">${esc(v.down)}</span>`:'');
+const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.down?`<span class="pill down" title="Best: ${esc(v.best)}" aria-label="${esc(v.down.slice(2))}. Best is ${esc(v.best)}">${esc(v.down)}</span>`:'');
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig">${s.ow!==''?`${+s.ow===0?'BW':esc(s.ow)}${s.or!==''?` × ${esc(s.or)}`:' lb'}`:'—'}</span>
@@ -454,7 +461,7 @@ function renderDay(){
       const rr=ex.rr||repRange(exOf(n),n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
       return`${secH}<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
-      ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today</p>`:''}
+      ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
       <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
@@ -976,13 +983,22 @@ function openActions(name){HX.view='actions';HX.name=name;HX.it=null;$('#howto')
 function undoSession(name){const v=S.visit,ex=S.lib[name];if(!v||!v.snap[name])return;ex.sets.forEach((s,j)=>{s.cw=v.snap[name].w[j];s.cr=v.snap[name].r[j]});delete v.edited[name];save()}
 function reopenLast(name){const ex=S.lib[name],L=ex.log.pop();if(!L)return;if(!S.visit||S.visit.day!==sel)startVisit();
   ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''});S.visit.reopen[name]=L.date;S.visit.snap[name]=vals(ex);save()}
+const isBarbell=n=>/barbell|deadlift|bench press|hip thrust|squat/i.test(n)&&!/dumbbell|machine|cable|smith|hack|leg press|db /i.test(n);
+const barBtn=n=>{const e=S.lib[n];if(!e||!isBarbell(n))return'';return`<button class="btn wide" data-hx="bar">${e.bar==='excl'?'Weights exclude the bar · tap to change':e.bar==='incl'?'Weights include the bar · tap to change':'Mark whether weights include the bar'}</button>`};
 const swapBtn=n=>{if(editing)return'';const m=mainOf(n);return m?`<button class="btn wide" data-hx="unswap">↩︎ Back to ${esc(m)}</button>`:`<button class="btn wide" data-hx="swap">⇄ Swap for today</button><p class="note" style="margin:4px 2px 10px">Equipment taken? Use a backup today. Next time it's back to normal.</p>`};
+const MOVES=['squat','deadlift','press','curl','raise','row','thrust','bridge','fly','flye','crossover','pulldown','pull','chin','extension','pushdown','lunge','dip','shrug','kickback','crunch'],POS=['seated','standing','lying','incline','decline','prone','kneeling'];
+const SYM=['hammer','reverse','front','rear','incline','decline','preacher','rope','ez'];
+const MODS=['concentration','zottman','spider','drag','cross body','alternate','kneeling','front','rear','upright','reverse','hammer','close grip','wide grip','fly','flye','split','plie','sumo','side','one leg','one arm','single','jump','box','step','band','kettlebell','zercher','overhead','jefferson','frankenstein','pistol','sissy','rocking','alternating','renegade'];
+const sameMove=(a,b)=>{a=norm(a);b=norm(b);const mv=MOVES.map(norm).find(m=>a.includes(m));if(mv&&!b.includes(mv))return false;if(MODS.map(norm).some(m=>b.includes(m)&&!a.includes(m)))return false;const pa=POS.filter(x=>a.includes(x)),pb=POS.filter(x=>b.includes(x));
+  if(SYM.map(norm).some(m=>a.includes(m)!==b.includes(m)))return false;
+  return pa.length===pb.length&&pa.every(x=>pb.includes(x))};
+const simSec=(a,b)=>{const A=a.sm||[],B=b.sm||[];if(!A.length&&!B.length)return true;const both=A.filter(m=>B.includes(m)).length;return both/Math.max(A.length,B.length)>=0.5};
 const EQR=e=>{const i=['dumbbell','machine','cable','barbell','body only','e-z curl bar'].indexOf(e);return i<0?9:i};
 function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n]),base=exOf(main),q=norm(HX.q||'');
   const savedHtml=saved.map(n=>{const e=S.lib[n],l=e.log[e.log.length-1];return`<div class="fi" data-hx="useswap" data-n="${esc(n)}"><div class="fn"><b>${esc(n)}</b><small>${l?`Last: ${l.w.map((w,j)=>w===''?'':`${+w===0?'BW':w}×${l.r[j]}`).filter(Boolean).join(', ')}`:'Saved backup'}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join('');
-  let sug=[];if(EXDB){const pm=base?base.pm:[];sug=EXDB.filter(x=>!['stretching','cardio'].includes(x.ct)&&x.id!==(base&&base.id)&&!saved.some(n=>S.lib[n].db===x.id)&&(q?norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(q):pm.length&&x.pm[0]===pm[0]&&x.eq!==base.eq)).sort((a,b)=>EQR(a.eq)-EQR(b.eq)).slice(0,q?30:12)}
+  let sug=[];if(EXDB){const pm=base?base.pm:[];sug=EXDB.filter(x=>!['stretching','cardio'].includes(x.ct)&&x.id!==(base&&base.id)&&!saved.some(n=>S.lib[n].db===x.id)&&(q?norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(q):pm.length&&x.pm[0]===pm[0]&&x.pm.length===pm.length&&x.mc===base.mc&&x.eq!==base.eq&&simSec(base,x)&&sameMove(main+' '+base.n,x.n))).sort((a,b)=>EQR(a.eq)-EQR(b.eq)).slice(0,q?30:12)}
   return`${saved.length?`<span class="cap" style="margin:4px 0">Your backups</span>${savedHtml}`:''}
-    <span class="cap" style="margin:14px 0 4px">${base?`Also works ${esc((base.pm||[]).map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
+    <span class="cap" style="margin:14px 0 4px">${base?`Close matches for ${esc((base.pm||[]).map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
     <input id="swQ" class="txt" type="search" placeholder="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
     ${sug.map(x=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${x.pm.map(m=>MUS[m]||m).join(', ')}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(EXDB?'<p class="note">No matches. Try searching.</p>':'<p class="note">Loading exercises…</p>')}
     <button class="btn wide" data-hx="backact" style="margin-top:10px">Cancel</button>`}
@@ -1008,7 +1024,7 @@ function hxRender(){const b=$('#hxBody');let h='';
     h=(changed?`<button class="btn wide" data-hx="undo">↩︎ Undo this session's changes</button><p class="note" style="margin:4px 2px 10px">Puts the numbers back to what they were when you opened this workout.</p>`:'')+
       (reo?`<p class="note" style="margin:4px 2px 10px">Fixing your ${nice(reo)} session. Correct the numbers, then switch workouts to record it again.</p>`:
        last&&!changed?`<button class="btn wide" data-hx="reopen">✎ Fix last session (${nice(last.date)})</button><p class="note" style="margin:4px 2px 10px">Takes back the last recorded session so you can correct it. Only the corrected numbers count toward progress.</p>`:'')+
-      (!changed&&!reo&&!last?`<p class="note">Nothing to undo yet.</p>`:'')+swapBtn(HX.name)+`<div style="height:6px"></div>`+howHtml(HX.it,HX.name)}
+      (!changed&&!reo&&!last?`<p class="note">Nothing to undo yet.</p>`:'')+swapBtn(HX.name)+barBtn(HX.name)+`<div style="height:6px"></div>`+howHtml(HX.it,HX.name)}
   else if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong exercise? Pick a different one</button>`}
   else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Match ${HX.pick}`:`Add to ${FULL[HX.forDay]}`;
     h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" value="${esc(HX.q)}" autocomplete="off">
@@ -1022,6 +1038,7 @@ function hxRender(){const b=$('#hxBody');let h='';
 document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
   if(a==='swap'){HX.view='swap';HX.q='';hxRender();loadEx().then(()=>{if(HX.view==='swap')hxRender()}).catch(()=>{});return}
+  if(a==='bar'){const e=S.lib[HX.name];e.bar=e.bar==='excl'?'incl':e.bar==='incl'?undefined:'excl';save();hxRender();renderDay();return}
   if(a==='backact'){HX.view='actions';hxRender();return}
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='unswap'){const m=mainOf(HX.name);undoSwap(HX.name);closeHow();renderDay();toast(`Back to ${m}`);return}
@@ -1121,7 +1138,7 @@ function renderAll(){renderDays();renderDay();renderMeals();renderProgress();ren
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 checkGain();
 renderAll();
-window.LL={loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
+window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>
 </body>
