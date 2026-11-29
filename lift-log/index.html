@@ -196,7 +196,7 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
-.st{display:flex;gap:6px;flex-wrap:wrap}.mt{font-weight:700}.pill.next{background:transparent;border:1px solid var(--ok);color:var(--ok)}#profile .seg button{font-size:13px}.mt.perfect{color:var(--ok)}.mt.close{color:#c9cbd1}.mt.partial{color:#f0b45e}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
+.st{display:flex;gap:6px;flex-wrap:wrap}.mt{font-weight:700}#tour .masc-img{width:120px}.pill.next{background:transparent;border:1px solid var(--ok);color:var(--ok)}#profile .seg button{font-size:13px}.mt.perfect{color:var(--ok)}.mt.close{color:#c9cbd1}.mt.partial{color:#f0b45e}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
 .set .step{display:none}.set.fix .step{display:flex}.set:not(.fix) .sb:has(.st:empty){display:none}button.pill{border:0;cursor:pointer;font-family:inherit}.set .n{cursor:pointer}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .pill.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.stuck{background:color-mix(in srgb,var(--red) 18%,transparent);color:#ff7a84}
@@ -253,7 +253,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
   </section>
   <section id="v-body" hidden>
     <div class="stats" id="bstats"></div>
-    <div class="meal" style="padding:12px"><div class="mh" style="padding:0 0 6px"><h3>Road to 185</h3><div class="seg" style="margin:0;flex:none"><button data-r="3m" aria-pressed="true">3 mo</button><button data-r="all" aria-pressed="false">To goal</button></div></div>
+    <div class="meal" style="padding:12px"><div class="mh" style="padding:0 0 6px"><h3 id="roadT">Road to your goal</h3><div class="seg" style="margin:0;flex:none"><button data-r="3m" aria-pressed="true">3 mo</button><button data-r="all" aria-pressed="false">To goal</button></div></div>
       <div class="fig" style="min-height:220px;border:0;background:transparent"><svg id="bchart" role="img" aria-label="Body weight versus goal path to 185 pounds"></svg></div>
       <div class="legend" style="margin:6px 2px 0"><span><i style="background:var(--org)"></i>7-day average</span><span><i style="background:#8d8d98;opacity:.6"></i>Weigh-ins</span><span><i style="background:#8d8d98"></i>Goal path</span></div></div>
     <div id="bsug"></div><div class="meal" id="btips"></div>
@@ -262,6 +262,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
   </section>
   <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
     <span class="cap" style="margin:6px 0">Profile</span><button class="btn wide" id="setProf">Your profile</button>
+    <button class="btn wide" id="setTour">How to use FORM</button>
     <span class="cap" style="margin:16px 0 6px">Backup</span>
     <button class="btn wide" id="copy">Copy backup</button><button class="btn wide" id="restore">Restore backup</button>
     <p class="note">Copy saves all your workouts, meals and weigh-ins to your clipboard. Paste it into Notes to keep it safe.</p>
@@ -270,6 +271,13 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
       <button class="btn wide" id="clearSample" style="color:#ff7a84">Clear sample numbers</button>
       <div id="clearConfirm" hidden><p style="margin:10px 2px 8px;font-weight:700">Are you sure?</p><p class="note" style="margin:0 2px 10px">This deletes the sample weights, history and weigh-ins. Your workout plan is kept. This can't be undone.</p>
         <div class="row" style="flex-wrap:nowrap"><button class="btn" style="flex:1" id="clearNo">Cancel</button><button class="btn pri" style="flex:1;background:#ff5a64;border-color:#ff5a64;color:#fff" id="clearYes">Yes, clear</button></div></div></div>
+    <span class="cap" style="margin:20px 0 6px">Factory reset</span>
+    <button class="btn wide" id="resetBtn" style="color:#ff7a84">Factory reset…</button>
+    <div id="resetBox" hidden><p style="margin:10px 2px 6px;font-weight:700">Start FORM over as a new app?</p>
+      <p class="note" style="margin:0 2px 10px">This deletes your weights, reps, history, weigh-ins, meal plans, food logs and profile. Copy a backup first if you might want it back. This can't be undone.</p>
+      <button class="btn wide" id="resetKeep">Reset, but keep my workouts</button><p class="note" style="margin:2px 2px 10px">Keeps your workout days, exercises, notes and backups, with all numbers cleared.</p>
+      <button class="btn pri wide" id="resetAll" style="background:#ff5a64;border-color:#ff5a64;color:#fff">Reset everything</button>
+      <button class="btn wide" id="resetNo">Cancel</button></div>
   </div></div>
 </main>
 <div class="toast" id="toast"></div>
@@ -546,7 +554,13 @@ function ideas(rem){if(rem.cal<60)return[];const R={p:Math.max(rem.p,0),c:Math.m
 // weight-gain coach (your rules): protein 200 g, fat ~0.5 g/lb (+5 g every 10 lb), carbs get the rest.
 // Checked every 2 weeks: 0.4–0.6 lb/wk no change, slower +30 g carbs, faster −25 g carbs, waist >1 in per 10 lb −25 g carbs.
 // At 185 lb: −250 cal (mostly carbs) and hold weight.
-const GOALW=185,GOALDATE='2027-11-15',PRO=200,LOW=0.4,HIGH=0.6;
+let GOALW=185,GOALDATE='2027-11-15',PRO=200;const LOW=0.4,HIGH=0.6;
+// your original setup keeps its goal (185 lb by Nov 15, 2027, 200 g protein); anyone after a factory reset uses their own profile
+if(S.profile&&!S.fresh&&S.profile.goalW==null){Object.assign(S.profile,{goalW:185,goalDate:'2027-11-15',pro:200});save()}
+function applyGoals(){const p=S.profile||{};if(S.fresh){GOALW=+p.goalW||+p.weight||GOALW;GOALDATE=p.goalDate||GOALDATE;PRO=+p.pro||PRO}else{GOALW=+p.goalW||185;GOALDATE=p.goalDate||'2027-11-15';PRO=+p.pro||200}}
+applyGoals();
+const coachOn=()=>!S.fresh||!!(S.profile&&S.profile.goal==='muscle'&&+S.profile.goalW>+S.profile.weight);
+const goalDateTxt=()=>new Date(GOALDATE+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 const TABLE=[[160,3150,80,410],[165,3250,80,435],[170,3350,85,445],[175,3450,85,470],[180,3550,90,485],[185,3650,90,510]];
 const fatFor=W=>Math.max(80,Math.floor(W*0.5/5)*5);
 const mk=(p,f,c)=>({cal:Math.round(p*4+f*9+c*4),p,c,f});
@@ -610,7 +624,7 @@ function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{
 const needsChange=(d,W)=>d&&(d.dc||d.maint||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO));
 function checkGain(){}  // changes are never applied automatically; see pending()
 // a suggested change waiting for approval: 185 reached > new 5-lb milestone (+100 cal) > 2-week rate check
-function pending(){if(S.sample)return null;const t=trend(),W=t.avg,g=M.gain;if(W==null)return null;
+function pending(){if(S.sample||!coachOn())return null;const t=trend(),W=t.avg,g=M.gain;if(W==null)return null;
   if(g.snooze&&dayN(g.snooze)>-14)return null;
   if(!g.maint&&W>=GOALW)return{kind:'goal',dc:-60,maint:true,why:`You reached ${GOALW} lb. Dropped about 250 calories, mostly carbs, to hold your weight`};
   if(g.mile==null){g.mile=Math.floor(W/5)*5;msave()}
@@ -673,7 +687,7 @@ function dayHtml(p){
     <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small></div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
   h+=`<div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['p','Protein'],['c','Carbs'],['f','Fat']].map(([k,l])=>{const left=rem[k],over=left<-0.05,pct=g[k]?Math.min(100,ate[k]/g[k]*100):0;
     return`<div class="m-${k}${over?' over':''}"><span class="cap">${l}</span><b>${fmt(Math.round(Math.abs(left)))}g</b><small>${over?'over':'left'}</small><div class="meter"><i class="${pct>=99.5?'done':''}" style="width:${pct}%"></i></div><small>${fmt(Math.round(ate[k]))} / ${fmt(g[k])}g</small></div>`}).join('')}</div>`;
-  if(mDate===todayIso)h+=gainHtml(p);
+  if(mDate===todayIso&&coachOn())h+=gainHtml(p);
   const live=dayFactors(p,r,g),fac=r.fac||{},F=id=>r.eaten[id]?(fac[id]??1):(live[id]??1),logged=Object.keys(r.eaten).length||(r.extras||[]).length;
   const proj=addUp([...allItems(p).map(x=>({...x,k:(r.eaten[x.id]||1)*F(x.id)})),...(r.extras||[])]),gap={cal:g.cal-proj.cal,p:g.p-proj.p,c:g.c-proj.c,f:g.f-proj.f};
   const nAdj=Object.keys(live).length;
@@ -1111,6 +1125,8 @@ function profHtml(){const p=S.profile||{},seg=(k,opts,cur)=>`<div class="seg" st
     <span class="cap" style="margin:8px 0 0">Sex</span>${seg('sex',{m:'Male',f:'Female'},p.sex||'m')}
     <span class="cap">Lifting experience</span>${seg('exp',EXP,p.exp||'lt1')}
     <span class="cap">Main goal</span>${seg('goal',GOALS,p.goal||'muscle')}
+    <div class="eg"><label class="w2"><small>Goal weight (lb)</small><input id="pfGW" type="number" inputmode="decimal" value="${esc(p.goalW||'')}" placeholder="optional"></label>
+    <label class="w2"><small>Goal date</small><input id="pfGD" type="date" value="${esc(p.goalDate||'')}"></label></div>
     <button class="btn pri wide" id="pfSave">Save profile</button>`}
 function openProfile(){const el=$('#profile');$('#pfBody').innerHTML=profHtml();el.hidden=false;document.body.style.overflow='hidden'}
 document.body.insertAdjacentHTML('beforeend',`<div id="profile" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="pfTitle"><div class="mh"><h3 id="pfTitle">Your profile</h3><button class="ico" id="pfClose" aria-label="Close">×</button></div><div id="pfBody"></div></div></div>`);
@@ -1118,8 +1134,11 @@ $('#pfClose').addEventListener('click',()=>{$('#profile').hidden=true;document.b
 $('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
   if(e.target.id==='pfSave'){const pick=k=>($(`#profile [data-pf=${k}][aria-pressed=true]`)||{}).dataset?.v,age=+$('#pfAge').value,w=+$('#pfW').value;
     if(!(age>=13&&age<=100)||!(w>=60&&w<=600)){toast('Enter your age and weight');return}
-    S.profile={age,weight:w,ft:+$('#pfFt').value||'',inch:+$('#pfIn').value||'',sex:pick('sex')||'m',exp:pick('exp')||'lt1',goal:pick('goal')||'muscle'};save();
-    $('#profile').hidden=true;document.body.style.overflow='';renderDay();toast('Profile saved')}});
+    const old=S.profile||{},gd=$('#pfGD').value,gw=+$('#pfGW').value||'';
+    S.profile={...old,age,weight:w,ft:+$('#pfFt').value||'',inch:+$('#pfIn').value||'',sex:pick('sex')||'m',exp:pick('exp')||'lt1',goal:pick('goal')||'muscle',goalW:gw||(S.fresh?'':old.goalW),goalDate:gd||(S.fresh?(()=>{const d=new Date(today);d.setFullYear(d.getFullYear()+1);return iso(d)})():old.goalDate)};
+    if(S.fresh){const t=estTargets(S.profile);S.profile.pro=t.p;if(!S.profile.goalW)S.profile.goalW=w;M.plans.forEach(pl=>{pl.goal=t});msave()}
+    applyGoals();save();const first=!!S.needTour;
+    $('#profile').hidden=true;document.body.style.overflow='';renderAll();toast('Profile saved');if(first)setTimeout(()=>openTour(0),350)}});
 
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
@@ -1145,15 +1164,17 @@ let bRange='3m';
 function goalPath(){const b=bwSorted();if(!b.length)return null;const s=b[0],span=dayN(GOALDATE)-dayN(s.date);return{s,at:date=>s.w+(GOALW-s.w)*Math.min(1,Math.max(0,(dayN(date)-dayN(s.date))/span))}}
 function smooth(b){return b.map((x,i)=>{const w=b.slice(Math.max(0,i-6),i+1);return{date:x.date,w:w.reduce((a,y)=>a+y.w,0)/w.length}})}
 function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath(),wk=Math.max(0.1,dayN(GOALDATE)/7);
-  $('#bstats').innerHTML=[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,'Goal · Nov 15, 2027'],[A?`${fmt(GOALW-A)} lb`:'—',`To go · ${Math.round(wk)} weeks`]].map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
+  $('#bstats').innerHTML=[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,`Goal · ${goalDateTxt()}`],[A?`${fmt(GOALW-A)} lb`:'—',`To go · ${Math.round(wk)} weeks`]].map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
   let t='';
   if(!A||!gp)t=`<div class="mh"><h3>Log your first weigh-in</h3></div><p class="note">Weigh in each morning after the bathroom, before eating. The chart and tips fill in from there.</p>`;
-  else{const exp=gp.at(todayIso),diff=A-exp,need=(GOALW-A)/wk,lr=longRate(),proj=lr==null?null:A+lr*wk;
-    const tips=diff< -1.5?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Weigh in at the same time each morning so the trend stays honest.`,`Aim for 7–9 hours of sleep. Recovery drives growth.`,`If you stay under 0.4 lb/week, the next 2-week check will suggest +30 g of carbs for you to approve.`]
+  else{$('#roadT').textContent=`Road to ${GOALW}`;const dir=Math.sign(GOALW-gp.s.w)||0,exp=gp.at(todayIso),raw=A-exp,diff=dir<0?-raw:raw,need=(GOALW-A)/wk,lr=longRate(),proj=lr==null?null:A+lr*wk;
+    const lossTips=diff< -1.5?['Log everything you eat, including drinks and sauces. Untracked bites are the usual culprit.','Fill up on lean protein and vegetables so the deficit feels easier.','Add a daily walk; steps add up without hurting recovery.']
+      :diff>1.5?['Losing faster than planned can cost muscle. Keep protein high and keep lifting heavy.','Eat a little more on training days so workouts stay strong.']:['Right on track. Keep logging meals and weigh-ins.'];
+    const tips=dir<0?lossTips:dir===0?['Hold steady: keep training and eating around your targets.']:diff< -1.5?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Weigh in at the same time each morning so the trend stays honest.`,`Aim for 7–9 hours of sleep. Recovery drives growth.`,`If you stay under 0.4 lb/week, the next 2-week check will suggest +30 g of carbs for you to approve.`]
       :diff>1.5?[`Gaining ahead of schedule usually means extra fat. Log your waist every 2 weeks.`,`Check portions on sauces, butter, and extras that aren't on the plan.`,`Keep training intensity high so the surplus goes to muscle.`,`If you stay over 0.6 lb/week, the next 2-week check will suggest −25 g of carbs for you to approve.`]
       :[`You're right on the line. Keep eating the plan and logging your weight.`,`Log your waist every 2 weeks so the coach can catch fat gain early.`];
-    t=`<div class="mh"><h3>${diff< -1.5?'🟠 Behind the goal path':diff>1.5?'🟡 Ahead of the goal path':'🟢 On track'}</h3></div>
-      <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly on':`${fmt(Math.abs(diff))} lb ${diff<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). To reach ${GOALW} lb by Nov 15, 2027, you need ${need>0?'+':''}${fmt(Math.round(need*100)/100)} lb/week from here.${proj==null?'':` At your current pace (${lr>=0?'+':''}${fmt(Math.round(lr*100)/100)} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}</p>
+    t=`<div class="mh"><h3>${Math.abs(raw)<=1.5?'🟢 On track':diff< -1.5?'🟠 Behind the goal path':'🟡 Ahead of the goal path'}</h3></div>
+      <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly on':`${fmt(Math.abs(raw))} lb ${raw<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). To reach ${GOALW} lb by ${goalDateTxt()}, you need ${need>0?'+':''}${fmt(Math.round(need*100)/100)} lb/week from here.${proj==null?'':` At your current pace (${lr>=0?'+':''}${fmt(Math.round(lr*100)/100)} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}</p>
       <ul style="margin:0;padding-left:18px;color:var(--mute);font-size:14px">${tips.map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>`;
     if(S.sample)t+=`<p class="note">These are sample weights. Clear them below to start tracking for real.</p>`}
   $('#btips').innerHTML=t;$('#bsug').innerHTML=suggestHtml(curPlan());sugDot();drawBody();
@@ -1172,7 +1193,7 @@ function drawBody(){const W=bsvg.clientWidth,H=bsvg.clientHeight;if(!W||!H)retur
     `<line x1="${X(todayIso)}" x2="${X(todayIso)}" y1="${p.t}" y2="${H-p.b}" stroke="currentColor" opacity=".18"/>`+
     pts.map(x=>`<circle cx="${X(x.date).toFixed(1)}" cy="${Y(x.w).toFixed(1)}" r="2.6" fill="#8d8d98" opacity=".7"><title>${esc(nice(x.date))}: ${esc(x.w)} lb</title></circle>`).join('')+
     (sm.length>1?`<polyline points="${sm.map(x=>`${X(x.date).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#5fd38a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`:'')+
-    `<text x="${p.l}" y="${H-6}" font-size="11" fill="currentColor" opacity=".55">${esc(nice(d0))}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${esc(d1===GOALDATE?'Nov 15, 2027':nice(d1))}</text>`}
+    `<text x="${p.l}" y="${H-6}" font-size="11" fill="currentColor" opacity=".55">${esc(nice(d0))}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${esc(d1===GOALDATE?goalDateTxt():nice(d1))}</text>`}
 new ResizeObserver(drawBody).observe(bsvg);
 $('#v-body').addEventListener('click',e=>{const sb=e.target.closest('[data-act=sok],[data-act=sno]');if(sb){sb.dataset.act==='sok'?approveSug():declineSug();renderBody();renderMeals();return}
   const r=e.target.closest('[data-r]');if(!r)return;bRange=r.dataset.r;document.querySelectorAll('#v-body [data-r]').forEach(x=>x.setAttribute('aria-pressed',x===r));drawBody()});
@@ -1197,9 +1218,41 @@ $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stri
 {const hr=new Date().getHours();$('#greet').textContent=`good ${hr<12?'morning':hr<17?'afternoon':'evening'}.`}
 function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();sampleUI()}
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
+// ---------- factory reset ----------
+function factoryReset(keep){const imports=S.imports||[];
+  if(keep){Object.values(S.lib).forEach(e=>{e.sets=e.sets.map(()=>({ow:'',or:'',cw:'',cr:''}));e.log=[];delete e.rr;delete e.edb;e.real=true})}
+  else{Object.keys(S.plan).forEach(d=>S.plan[d]={label:'',ex:[]});S.lib={}}
+  Object.assign(S,{bw:[],sample:false,fresh:true,needTour:true,imports});delete S.profile;delete S.visit;delete S.swap;save();
+  const pid=uid();localStorage.setItem('liftlog-meals-v1',JSON.stringify({plans:[{id:pid,name:'Plan 1',goal:{cal:2400,p:150,c:270,f:75},shop:{days:7,done:{},extra:[]},
+    meals:['🍳 Breakfast','🥪 Lunch','🍽 Dinner','🍎 Snacks'].map(n=>({id:uid(),n,items:[]}))}],active:pid,days:{},recent:[],balance:true,gain:{v:3,auto:false,last:null,hist:[],waist:[],cycle:false,maint:false}}));
+  location.reload()}
+// estimated daily targets: Mifflin-St Jeor resting burn x moderately active, adjusted for the goal
+function estTargets(p){const kg=p.weight/2.2046,cm=p.ft?(p.ft*12+(+p.inch||0))*2.54:(p.sex==='f'?163:177),bmr=10*kg+6.25*cm-5*p.age+(p.sex==='f'?-161:5);
+  const cal=Math.round((bmr*1.55+({muscle:300,strength:200,fat:-500,health:0}[p.goal]||0))/10)*10,pr=Math.round((p.goal==='fat'&&+p.goalW&&+p.goalW<p.weight?+p.goalW:p.weight)*(p.goal==='health'?0.7:1)),fat=Math.round(p.weight*0.35);
+  return{cal,p:pr,f:fat,c:Math.max(50,Math.round((cal-pr*4-fat*9)/4))}}
+$('#resetBtn').addEventListener('click',()=>{$('#resetBtn').hidden=true;$('#resetBox').hidden=false});
+$('#resetNo').addEventListener('click',()=>{$('#resetBox').hidden=true;$('#resetBtn').hidden=false});
+$('#resetKeep').addEventListener('click',()=>factoryReset(true));$('#resetAll').addEventListener('click',()=>factoryReset(false));
+// ---------- quick tour ----------
+const TOUR=[['Welcome to FORM','Your workouts, meals and body weight in one place. Here\'s a 1-minute tour.','flex'],
+ ['Log your lifts','Pick a day at the top, then type your weight and reps. When you move to another exercise or day, that session saves itself. No save button.','flex'],
+ ['Read the pills','<b style="color:var(--ok)">↑</b> you beat last time · <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions · <b style="color:#f0b45e">↓ off best</b> below your best · <b style="color:var(--ok)">Next</b> time to add weight.','cheer'],
+ ['Press and hold an exercise','Hold its name to undo a mistake, fix your last session, swap in a backup when equipment is taken, or see the muscles it works.','nudge'],
+ ['Meals','Tap foods as you eat them. Use Log food or Scan barcode for anything else, and the rest of your day re-portions to hit your macros.','fuel'],
+ ['Body weight','Weigh in most mornings on the Weight tab. The chart shows how you\'re tracking toward your goal, with tips if you drift.','proud'],
+ ['Settings','The gear at the top: your profile, this tour, backups and factory reset. That\'s it. Let\'s go!','cheer']];
+document.body.insertAdjacentHTML('beforeend',`<div id="tour" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="tourT"><div id="tourB"></div></div></div>`);
+let tourI=0;function openTour(i){tourI=i;const [t,b,m]=TOUR[i];$('#tourB').innerHTML=`<div class="masc ${m}" style="justify-content:center">${poseImg(m)}</div>
+  <h3 id="tourT" style="margin:6px 0 4px;font-size:22px">${t}</h3><p style="margin:0 0 14px;color:var(--mute);line-height:1.5">${b}</p>
+  <div style="display:flex;gap:6px;justify-content:center;margin:0 0 12px">${TOUR.map((_,k)=>`<i style="width:7px;height:7px;border-radius:50%;background:${k===i?'#fff':'#3a3a42'}"></i>`).join('')}</div>
+  <div class="row" style="flex-wrap:nowrap">${i?'<button class="btn" style="flex:1" data-tr="back">Back</button>':'<button class="btn" style="flex:1" data-tr="skip">Skip</button>'}<button class="btn pri" style="flex:1" data-tr="next">${i===TOUR.length-1?'Get started':'Next'}</button></div>`;
+  $('#tour').hidden=false;document.body.style.overflow='hidden'}
+function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S.needTour){delete S.needTour;save()}}
+$('#tour').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
+$('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(0)});
 checkGain();
 renderAll();
-$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())setTimeout(openProfile,400);
+$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())setTimeout(openProfile,400);else if(S.needTour)setTimeout(()=>openTour(0),400);
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>
