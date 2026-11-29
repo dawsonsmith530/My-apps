@@ -554,7 +554,7 @@ function updateSet(el,s,ex,j){const v=setView(ex,j),fx=el.classList.contains('fi
 
 const tgtHtml=(ex,rr)=>(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
-  return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Hold the name to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
+  return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
 const TIPS=[['log','Type the weight and reps you did today. When you move to the next exercise, FORM saves it for you. No save button needed.'],
   ['menu','Tap ⋯ on an exercise to swap it when equipment is taken, undo a mistake, or fix a past session.'],
   ['pill','Colored tags show how a set is going. Tap one to see what it means.',sh=>sh.some(n=>S.lib[n].sets.some((x,j)=>{const v=setView(S.lib[n],j);return v.pill||v.next||v.down}))],
@@ -592,7 +592,7 @@ function renderDay(){
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
       return`${secH}<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}: swap, undo, fix">⋯</button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
-      ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · hold the name to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
+      ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · tap ⋯ to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
       ${tgtHtml(ex,rr)}
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
