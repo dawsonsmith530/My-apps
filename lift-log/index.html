@@ -320,7 +320,7 @@ function renderDay(){
     h+=`<form class="add" id="addEx"><input id="exName" list="libList" placeholder="Add a workout, e.g. Incline press" aria-label="Workout name" autocomplete="off"><button class="btn pri">Add</button></form>
       <datalist id="libList">${opts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button>
-      <p class="note">Search 1,500 animated exercises by name or muscle, each with a how-to demo and rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
+      <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length){
     h+=`<div class="rest"><svg class="eagle" viewBox="0 0 240 290" role="img" aria-label="Eagle mascot in American flag workout shorts, flexing">
 <defs><clipPath id="sh"><path d="M62 196H178L186 244Q160 254 126 244L120 226L114 244Q80 254 54 244Z"/></clipPath>
@@ -354,7 +354,7 @@ function renderDay(){
       const rr=repRange(exOf(n),n);
       return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
-      <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps for growth${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''} · <span style="opacity:.7">hold name for how-to</span></p>
+      <p class="meta" style="margin:2px 0 0">🎯 ${rr[0]}–${rr[1]} reps for growth${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''} · <span style="opacity:.7">hold name for muscles worked</span></p>
       <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
       ${ex.sets.map(setHtml).join('')}</div>`}).join('');
     h+=`<button class="btn pri wide" id="saveW">Save ${FULL[sel]}'s workout</button><p class="note">Each set is tracked on its own. Raising a set's weight or reps turns it green and resets it to ×0. Saving a set with the same numbers adds 1 and makes it redder. Use − and + to set any count yourself.</p>`;
@@ -872,43 +872,38 @@ const musLabel=m=>MUS2[m]||MUS[m]||String(m).replace(/\b\w/g,c=>c.toUpperCase())
 const HX={view:'howto',it:null,name:'',q:'',mus:'',forDay:null,pick:false,list:[],loading:false,err:''};
 let hxTimer=null;
 function openHow(name){HX.view='howto';HX.name=name;HX.pick=false;HX.it=null;$('#howto').hidden=false;document.body.style.overflow='hidden';$('#hxTitle').textContent=name;
-  $('#hxBody').innerHTML='<p class="note">Loading demo…</p>';
-  Promise.all([loadEx().catch(()=>null),edbFor(name).catch(()=>null)]).then(([db,ed])=>{if(HX.view!=='howto'||HX.name!==name)return;HX.it=ed||locItem(exOf(name));hxRender()})}
+  $('#hxBody').innerHTML='<p class="note">Loading…</p>';
+  loadEx().catch(()=>null).then(()=>{if(HX.view!=='howto'||HX.name!==name)return;HX.it=locItem(exOf(name));hxRender()})}
 function openBrowse(day,pickFor){HX.view='browse';HX.forDay=day;HX.pick=pickFor||false;HX.name=pickFor||'';HX.q=pickFor||HX.q||'';HX.list=[];$('#howto').hidden=false;document.body.style.overflow='hidden';
   loadEx().catch(()=>null).then(()=>{hxRender();runBrowse();setTimeout(()=>{const i=$('#hxQ');i&&!pickFor&&i.focus()},50)})}
 function closeHow(){$('#howto').hidden=true;document.body.style.overflow=''}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
-async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];HX.loading=false;hxRender();return}HX.loading=true;HX.err='';hxRender();
-  let L=[];try{if(q)L=await edbSearch(q,25);else{try{L=await edbGet(`/muscles/${encodeURIComponent(EMUS[m])}/exercises?limit=25`)}catch(e){L=await edbGet(`/exercises?name=${encodeURIComponent(EMUS[m])}&limit=25`)}}
-    if(q&&m)L=L.filter(x=>x.tm.concat(x.sm).some(t=>t===EMUS[m]||(m==='back'&&['lats','upper back','traps','spine'].includes(t))))}catch(e){L=null}
-  if(L===null||!L.length){const w=norm(q).split(' ').filter(Boolean);const loc=(EXDB||[]).filter(x=>!['stretching','cardio'].includes(x.ct)&&(!m||x.pm.includes(m)||(m==='back'&&x.pm.some(t=>['lats','middle back','lower back','traps'].includes(t))))&&w.every(t=>norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(t))).slice(0,30).map(locItem);
-    if(L===null&&loc.length)HX.err="Animated library unavailable right now, showing photo demos.";L=loc}
-  if(HX.q.trim()===q&&HX.mus===m){HX.list=L;HX.loading=false;if(HX.view==='browse')hxRender()}}
-const media=(it,cls)=>it.src==='edb'?`<img class="${cls||'gifx'}" loading="lazy" src="${esc(it.gif)}" alt="${esc(it.n)} demo">`
-  :`<div class="frames${cls==='thumb'?' tf':''}"><img src="${imgUrl(it.im[0])}" onerror="this.onerror=null;this.src='${imgAlt(it.im[0])}'" alt="${esc(it.n)} start"><img class="f2" src="${imgUrl(it.im[1]||it.im[0])}" onerror="this.onerror=null;this.src='${imgAlt(it.im[1]||it.im[0])}'" alt="${esc(it.n)} end"></div>`;
+async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];hxRender();return}const w=norm(q).split(' ').filter(Boolean);
+  HX.list=(EXDB||[]).filter(x=>!['stretching','cardio'].includes(x.ct)&&(!m||x.pm.includes(m)||(m==='back'&&x.pm.some(t=>['lats','middle back','lower back','traps'].includes(t))))&&w.every(t=>norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(t))).slice(0,40).map(locItem);
+  HX.loading=false;HX.err=EXDB?'':"Couldn't load the exercise library. Check your connection.";if(HX.view==='browse')hxRender()}
+const media=()=>'';
 function howHtml(it,name){const loc=it&&it.src==='loc'?EXDB&&EXDB.byId[it.id]:exOf(name)||(EXDB&&it?EXDB.byId[matchEx(it.n)]:null),[lo,hi]=repRange(loc,(name||'')+' '+(it?it.n:''),it?it.tm:[]);
-  if(!it)return`<p class="note">No demo is linked to this exercise yet.</p><button class="btn pri wide" data-hx="pick">Find it in the library</button><div class="stat" style="margin:12px 0"><small>Suggested for max growth</small><b>${lo}–${hi} reps</b></div>`;
-  return media(it)+`<div class="row" style="margin:10px 0 4px;gap:6px">${it.tm.map(m=>`<span class="chip on">${esc(musLabel(m))}</span>`).join('')}${it.sm.map(m=>`<span class="chip">${esc(musLabel(m))}</span>`).join('')}</div>
+  if(!it)return`<p class="note">This exercise isn't linked to the library yet, so its muscles aren't known.</p><button class="btn pri wide" data-hx="pick">Find it in the library</button><div class="stat" style="margin:12px 0"><small>Suggested for max growth</small><b>${lo}–${hi} reps</b></div>`;
+  return`<div class="row" style="margin:4px 0 4px;gap:6px">${it.tm.map(m=>`<span class="chip on">${esc(musLabel(m))}</span>`).join('')}${it.sm.map(m=>`<span class="chip">${esc(musLabel(m))}</span>`).join('')}</div>
     <p class="note" style="margin:2px 0 10px">Main muscle${it.tm.length>1?'s':''} highlighted${it.eq?` · ${esc(it.eq)}`:''}</p>
     <div class="stat" style="margin:0 0 12px"><small>Suggested for max growth</small><b>${lo}–${hi} reps</b><small>Stop 1–2 reps short of failure. When every set hits ${hi}, add weight.</small></div>
-    <span class="cap" style="margin:4px 0">How to do it</span><ol class="steps">${it.in.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
-    <p class="note" style="font-size:12px">${it.src==='edb'?'Animation: ExerciseDB by AscendAPI':'Photos: Free Exercise DB (public domain)'}</p>`}
+`}
 function hxRender(){const b=$('#hxBody');let h='';
-  if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong demo? Pick a different one</button>`}
-  else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Demo for ${HX.pick}`:`Add to ${FULL[HX.forDay]}`;
+  if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong exercise? Pick a different one</button>`}
+  else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Match ${HX.pick}`:`Add to ${FULL[HX.forDay]}`;
     h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" value="${esc(HX.q)}" autocomplete="off">
       <div class="chips">${[['','All'],['chest','Chest'],['back','Back'],['shoulders','Shoulders'],['biceps','Biceps'],['triceps','Triceps'],['quadriceps','Quads'],['hamstrings','Hamstrings'],['glutes','Glutes'],['calves','Calves'],['abdominals','Abs']].map(([m,l])=>`<button class="chip${HX.mus===m?' on':''}" data-hx="mus" data-m="${m}">${l}</button>`).join('')}</div>
       ${HX.err?`<p class="note">${esc(HX.err)}</p>`:''}
       ${HX.loading?'<p class="note">Searching…</p>':!HX.q.trim()&&!HX.mus?'<p class="note">Type an exercise or tap a muscle.</p>':HX.list.length?HX.list.map((x,i)=>{const [lo,hi]=repRange(x.src==='loc'?EXDB.byId[x.id]:null,x.n,x.tm);
         return`<div class="fi" data-hx="preview" data-i="${i}">${media(x,'thumb')}<div class="fn"><b>${esc(x.n.replace(/^\w/,c=>c.toUpperCase()))}</b><small>${x.tm.map(musLabel).join(', ')}${x.eq?' · '+esc(x.eq):''} · ${lo}–${hi} reps</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join(''):'<p class="note">No exercises match.</p>'}`}
   else if(HX.view==='preview'){$('#hxTitle').textContent=HX.it.n.replace(/^\w/,c=>c.toUpperCase());h=`<button class="btn sm" data-hx="back">‹ Back</button><div style="height:8px"></div>`+howHtml(HX.it,'')+
-    `<button class="btn pri wide" data-hx="${HX.pick?'usefor':'addex'}" style="margin-top:12px">${HX.pick?`Use this demo for ${esc(HX.pick)}`:`Add to ${FULL[HX.forDay]}`}</button>`}
+    `<button class="btn pri wide" data-hx="${HX.pick?'usefor':'addex'}" style="margin-top:12px">${HX.pick?`Use this for ${esc(HX.pick)}`:`Add to ${FULL[HX.forDay]}`}</button>`}
   b.innerHTML=h}
 document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
   if(a==='close')closeHow();else if(a==='pick'){openBrowse(sel,HX.name)}else if(a==='mus'){HX.mus=HX.mus===b.dataset.m?'':b.dataset.m;runBrowse()}
   else if(a==='preview'){HX.it=HX.list[+b.dataset.i];HX.view='preview';hxRender();$('#howto .sbox').scrollTop=0}else if(a==='back'){HX.view='browse';hxRender()}
-  else if(a==='usefor'){const e2=S.lib[HX.pick];if(HX.it.src==='edb')e2.edb=HX.it;else{e2.db=HX.it.id;e2.edb=null}save();HX.name=HX.pick;HX.view='howto';hxRender();renderDay();toast('Demo updated')}
+  else if(a==='usefor'){const e2=S.lib[HX.pick];e2.db=HX.it.id;e2.edb=null;save();HX.name=HX.pick;HX.view='howto';hxRender();renderDay();toast('Exercise updated')}
   else if(a==='addex'){const x=HX.it,nm=x.n.replace(/\b\w/g,c=>c.toUpperCase()),n=Object.keys(S.lib).find(k=>k.toLowerCase()===nm.toLowerCase())||nm;if(S.plan[HX.forDay].ex.includes(n)){toast('Already on this day');return}
     if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();closeHow();renderDays();renderDay();toast(`Added ${nm}`)}});
 $('#howto').addEventListener('input',e=>{if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
