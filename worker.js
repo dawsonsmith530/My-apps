@@ -65,6 +65,28 @@ export default {
           return json({ ok: true });
         }
       }
+      // read a Nutrition Facts label from a photo
+      if (url.pathname === '/api/label' && req.method === 'POST') {
+        if (!env.AI) return json({ error: 'Label reading is not set up' }, 503);
+        const { image } = await req.json();
+        if (typeof image !== 'string' || !image.startsWith('data:image/') || image.length > 4e6) return json({ error: 'Bad photo' }, 400);
+        const ask = 'Read this Nutrition Facts label. Reply with JSON only, no other text: {"name":string|null,"serving_text":string|null,"serving_size_g":number|null,"calories":number|null,"protein_g":number|null,"carbs_g":number|null,"fat_g":number|null,"readable":boolean}. Use the per-serving column (the first column if there are two). serving_size_g is the gram (or ml) amount shown in parentheses next to the serving size. Use null for anything you cannot read clearly. Set readable to false if this is not a nutrition label.';
+        const messages = [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: image } }] }];
+        let out = null;
+        for (const model of ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct']) {
+          try {
+            const r = await env.AI.run(model, { messages, max_tokens: 300, temperature: 0 });
+            let t = r && (r.response ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
+            if (t && typeof t === 'object') out = t;
+            else if (typeof t === 'string') { const m = t.match(/\{[\s\S]*\}/); if (m) out = JSON.parse(m[0]); }
+            if (out) break;
+          } catch (e) {}
+        }
+        if (!out) return json({ error: "Couldn't read the label" }, 422);
+        const n = x => (x == null || x === '' || isNaN(+x)) ? null : Math.max(0, Math.min(5000, +x));
+        return json({ name: out.name ? String(out.name).slice(0, 80) : null, serving: out.serving_text ? String(out.serving_text).slice(0, 40) : null, g: n(out.serving_size_g),
+          cal: n(out.calories), p: n(out.protein_g), c: n(out.carbs_g), f: n(out.fat_g), readable: out.readable !== false });
+      }
       // USDA FoodData Central search, for phones that can't call it directly
       if (url.pathname === '/api/fdc' && req.method === 'GET') {
         const q = new URLSearchParams(url.search);

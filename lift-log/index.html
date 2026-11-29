@@ -84,6 +84,7 @@ button{font-family:inherit}
 .btn.wide{width:100%;margin-top:6px}
 .stylebar{display:flex;justify-content:flex-end;margin:-4px 0 6px}.stychip{background:none;border:1px solid var(--line,#2a2d33);color:var(--mut,#9aa0a8);border-radius:999px;font:600 12px/1 inherit;padding:6px 11px;letter-spacing:.02em}.stychip b{color:var(--tx,#fff);font-weight:700}.styopt{display:block;width:100%;text-align:left;background:var(--card2,#1b1e23);border:1px solid var(--line,#2a2d33);color:inherit;border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit}.styopt[aria-pressed=true]{border-color:var(--ok,#5ad19a)}.styopt small{display:block;color:var(--mut,#9aa0a8);margin-top:3px;font-size:13px;line-height:1.35}.phl{margin:4px 2px 10px;padding:0;list-style:none;font-size:14px}.phl li{padding:5px 0;color:var(--mut,#9aa0a8)}.phl li.on{color:var(--tx,#fff);font-weight:700}
 .set.fix .sb{flex-wrap:wrap;row-gap:8px}.st{display:flex;flex-wrap:wrap;gap:6px}.set.fix .step{margin-left:auto}
+.lf{display:block;min-width:0}.lf small{display:block;font-size:11px;color:var(--mute);margin:0 2px 3px;white-space:nowrap}.lf input{width:100%}
 .why{display:none;margin:8px 2px 2px calc(1.6em + 8px);font-size:13px;line-height:1.4;color:var(--mute)}.set.fix .why{display:block}
 .tip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ok) 7%,transparent)}.tip p{margin:0;flex:1;font-size:14px;line-height:1.4}
 .ico.more{font-size:24px;font-weight:700;letter-spacing:1px}
@@ -985,21 +986,22 @@ function shRender(){const b=$('#shBody');let h='';
     h=`<div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><input id="shQ" class="txt" type="search" enterkeyhint="search" placeholder="Search foods or brands" value="${esc(SH.q)}" autocomplete="off"><button class="btn pri" data-sh="scan" aria-label="Scan a barcode">▦ Scan</button></div>
       <span class="cap" style="margin:10px 0 2px">${SH.q.trim()?'Your foods & common foods':'Recent'}</span>${loc.length?loc.map((f,i)=>rowHtml(f,i,'loc')).join(''):`<p class="note">${SH.q.trim()?'No matches in your foods.':'Foods you log show up here for quick re-logging.'}</p>`}`;
     if(SH.q.trim().length>=3){h+=`<span class="cap" style="margin:14px 0 2px">Food database</span>`+(SH.loading?`<p class="note">Searching…</p>`:SH.err?`<p class="note">${esc(SH.err)}</p>`:SH.remote.length?SH.remote.map((f,i)=>rowHtml(f,i,'rem')).join(''):`<p class="note">No database results. Try a brand name, or scan the barcode.</p>`)}
-    h+=`<button class="btn wide" data-sh="manual" style="margin-top:12px">Enter calories & macros yourself</button>`}
+    h+=`<button class="btn wide" data-sh="label" style="margin-top:12px">📷 Photo of Nutrition Facts</button><button class="btn wide" data-sh="manual">Enter calories & macros yourself</button>`}
   else if(SH.view==='scan'){h=`<div class="scanbox"><video id="shVid" playsinline muted></video><i></i></div><p class="note" id="shScanMsg">${esc(SH.msg||'Hold the barcode flat and sideways in the box, about 6 inches away.')}</p>
       <div class="row" style="flex-wrap:nowrap"><label class="btn" style="flex:1;display:flex;align-items:center;justify-content:center">📷 Photo<input id="shPhoto" type="file" accept="image/*" capture="environment" hidden></label><button class="btn" style="flex:1" data-sh="typecode">Type number</button></div>
       <form id="shCode" class="add" hidden><input name="code" class="txt" inputmode="numeric" placeholder="Barcode number"><button class="btn pri">Look up</button></form>
-      <button class="btn wide" data-sh="back">Back to search</button>`}
+      <button class="btn wide" data-sh="label">No barcode? Photo the Nutrition Facts</button><button class="btn wide" data-sh="back">Back to search</button>`}
   else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),units=[...(f.per?['g','oz']:[]),...(f.sv?['serving']:[])];
     h=`<button class="btn sm" data-sh="back">‹ Back</button><h3 style="margin:12px 0 2px;font-size:22px">${esc(f.n)}</h3><p class="note" style="margin:0 0 10px">${esc(f.brand||'')}${f.sv?`${f.brand?' · ':''}1 serving = ${esc(f.sv.label)}`:''}</p>
       <div class="row" style="flex-wrap:nowrap"><input id="shAmt" class="txt" type="number" inputmode="decimal" step="any" value="${esc(SH.amt)}" style="width:92px;flex:none" aria-label="Amount">
       <div class="seg" style="margin:0;flex:1">${units.map(u=>`<button data-sh="unit" data-u="${u}" aria-pressed="${SH.unit===u}">${u==='serving'?'servings':u}</button>`).join('')}</div></div>
       <div class="mac" id="shMac" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0">${shMacHtml(m)}</div>
       <button class="btn pri wide" data-sh="add">Add to ${mDate===todayIso?'today':nice(mDate)}</button>${f.src==='off'?`<p class="note">From Open Food Facts. Double-check against the package label.</p>`:f.src==='fdc'?`<p class="note">From USDA FoodData Central${f.code?' (brand label data)':''}.</p>`:f.src==='fam'||f.src==='label'?`<p class="note">Added from the package label.</p>`:f.src==='base'?`<p class="note">Typical values for this food.</p>`:''}`}
-  else if(SH.view==='label'){h=`<button class="btn sm" data-sh="back">‹ Back</button><p class="note" style="margin:10px 2px">Barcode ${esc(SH.code)} isn't in the databases yet. Copy it from the Nutrition Facts label once and it's saved${typeof AC!=='undefined'&&AC&&AC.token?' for your whole family':''} for next time.</p>
-      <form id="shLab"><input class="txt" name="n" placeholder="Food name" required><input class="txt" name="b" placeholder="Brand (optional)" style="margin-top:8px">
-      <div class="xg">${[['g','Serving size (g)'],['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}"${k==='cal'?' required':''}>`).join('')}</div>
-      <button class="btn pri wide">Save food</button></form>`}
+  else if(SH.view==='label'){const L=SH.lab||{},val=k=>L[k]!=null?` value="${esc(L[k])}"`:'';h=`<button class="btn sm" data-sh="back">‹ Back</button>${L.read?`<p class="note" style="margin:10px 2px;color:var(--ok)">Read from your photo. Check the numbers against the label, then save.</p>`:SH.code?`<p class="note" style="margin:10px 2px">Barcode ${esc(SH.code)} isn't in the databases yet. Snap the Nutrition Facts label, or type it in once. It's saved${typeof AC!=='undefined'&&AC&&AC.token?' for your whole family':''} for next time.</p>`:`<p class="note" style="margin:10px 2px">Snap the Nutrition Facts label and FORM fills this in for you.</p>`}
+      <label class="btn wide pri" style="display:flex;align-items:center;justify-content:center;margin-bottom:10px">${SH.reading?'Reading the label…':'📷 Photo of Nutrition Facts'}<input id="shLabPhoto" type="file" accept="image/*" capture="environment" hidden></label>
+      <form id="shLab"><input class="txt" name="n" placeholder="Food name" required${val('n')}><input class="txt" name="b" placeholder="Brand (optional)" style="margin-top:8px"${val('b')}>
+      <div class="xg">${[['g','Serving (g)'],['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label class="lf"><small>${l}</small><input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}"${k==='cal'?' required':''}${val(k)}></label>`).join('')}</div>
+      <button class="btn wide">Save food</button></form>`}
   else if(SH.view==='manual'){h=`<button class="btn sm" data-sh="back">‹ Back</button><form id="shMan" style="margin-top:10px"><input class="txt" name="n" placeholder="Food name" value="${esc(SH.q)}" required>
       <div class="xg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}">`).join('')}</div>
       <button class="btn pri wide">Add to ${mDate===todayIso?'today':nice(mDate)}</button></form><p class="note">It's saved to your recent foods for next time.</p>`}
@@ -1022,8 +1024,9 @@ function addFood(f,m){const r=rec();const label=SH.unit==='serving'?`${fmt(SH.am
   M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);msave();closeSheet();renderMeals();toast('Logged '+f.n)}
 document.body.insertAdjacentHTML('beforeend',`<div id="sheet" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="mh"><h3 id="shTitle">Log food</h3><button class="ico" data-sh="close" aria-label="Close">×</button></div><div id="shBody"></div></div></div>`);
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();return}const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
-  if(a==='close')closeSheet();else if(a==='scan'){SH.view='scan';shRender();startScan()}else if(a==='back'){stopScan();SH.view='search';shRender()}
-  else if(a==='manual'){SH.view='manual';shRender()}else if(a==='typecode'){const f=$('#shCode');f.hidden=false;f.code.focus()}
+  if(a==='close')closeSheet();else if(a==='scan'){SH.view='scan';shRender();startScan()}else if(a==='back'){stopScan();SH.view='search';SH.lab=null;SH.code='';shRender()}
+  else if(a==='manual'){SH.view='manual';shRender()}
+  else if(a==='label'){stopScan();if(SH.view!=='scan')SH.code='';SH.lab=null;SH.view='label';shRender()}else if(a==='typecode'){const f=$('#shCode');f.hidden=false;f.code.focus()}
   else if(a==='pick'){const L=b.dataset.src==='loc'?SH._loc:SH.remote;pickFood(L[+b.dataset.i])}
   else if(a==='unit'){const f=SH.food,old=SH.unit,u=b.dataset.u;if(u===old)return;const g=foodMac(f,SH.amt,old).g;
     SH.amt=u==='serving'?(g&&f.sv&&f.sv.g?Math.round(g/f.sv.g*100)/100:1):u==='oz'?(g?Math.round(g/28.35*10)/10:3.5):(g?Math.round(g):100);SH.unit=u;shRender()}
@@ -1032,16 +1035,26 @@ $('#sheet').addEventListener('input',e=>{const t=e.target;if(t.id==='shQ'){SH.q=
     const pos=t.selectionStart;shRender();const n=$('#shQ');n.focus();n.setSelectionRange(pos,pos);if(SH.q.trim().length>=3)shTimer=setTimeout(runSearch,900)}
   if(t.id==='shAmt'){SH.amt=t.value;$('#shMac').innerHTML=shMacHtml(foodMac(SH.food,SH.amt,SH.unit))}});
 $('#sheet').addEventListener('keydown',e=>{if(e.target.id==='shQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(shTimer);runSearch();e.target.blur()}});
-$('#sheet').addEventListener('change',async e=>{if(e.target.id!=='shPhoto'||!e.target.files[0])return;SH.msg='Reading barcode…';$('#shScanMsg').textContent=SH.msg;
+async function readLabel(file){SH.reading=true;shRender();
+  try{const bmp=await createImageBitmap(file),k=Math.min(1,1400/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const image=c.toDataURL('image/jpeg',.85);
+    const r=await fetch('/api/label',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image})});const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'read');if(!d.readable||d.cal==null){toast("That doesn't look like a Nutrition Facts label. Try again, closer and flat.");SH.reading=false;shRender();return}
+    const f=document.querySelector('#shLab'),cur=k=>f&&f[k]&&f[k].value;
+    SH.lab={n:cur('n')||d.name||'',b:cur('b')||'',g:d.g,cal:d.cal,p:d.p,c:d.c,f:d.f,read:true}}
+  catch(err){toast("Couldn't read that photo. Try again with the label flat and in focus, or type it in.")}
+  SH.reading=false;shRender()}
+$('#sheet').addEventListener('change',async e=>{if(e.target.id==='shLabPhoto'&&e.target.files[0]){readLabel(e.target.files[0]);return}
+  if(e.target.id!=='shPhoto'||!e.target.files[0])return;SH.msg='Reading barcode…';$('#shScanMsg').textContent=SH.msg;
   try{const det=SH._det||await detector(),bmp=await createImageBitmap(e.target.files[0]),c=await det.detect(bmp,true);if(c.length)lookupCode(c[0].rawValue);else{$('#shScanMsg').textContent="Couldn't find a barcode in that photo. Try again closer, or type the number."}}
   catch(err){$('#shScanMsg').textContent="Couldn't read that photo. Type the number instead."}});
 $('#sheet').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='shCode')lookupCode(f.code.value);
   if(f.id==='shLab'){const v=k=>+f[k].value||0,g=v('g'),n=f.n.value.trim(),b=f.b.value.trim(),code=strip0(SH.code);if(!n)return;
     const sv={g:g||null,label:g?`${fmt(g)} g`:'1 serving',cal:v('cal'),p:v('p'),c:v('c'),f:v('f')},per=g?{cal:sv.cal/g*100,p:sv.p/g*100,c:sv.c/g*100,f:sv.f/g*100}:null;
-    const food={key:'upc:'+code,code,n,brand:b,per,sv,src:'label'};
+    const food={key:code?'upc:'+code:'lab:'+n.toLowerCase(),code,n,brand:b,per,sv,src:'label'};SH.lab=null;
     M.recent=[food,...M.recent.filter(x=>x.key!==food.key)].slice(0,30);msave();
-    if(typeof AC!=='undefined'&&AC&&AC.token)fetch('/api/food/'+code,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify({n,brand:b,per,sv,code})}).catch(()=>{});
+    if(code&&typeof AC!=='undefined'&&AC&&AC.token)fetch('/api/food/'+code,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify({n,brand:b,per,sv,code})}).catch(()=>{});
     pickFood(food);return}
   if(f.id==='shMan'){const n=f.n.value.trim();if(!n)return;const v=k=>+f[k].value||0,food={key:'man:'+n.toLowerCase(),n,brand:'',per:null,sv:{g:null,label:'1 serving',cal:v('cal'),p:v('p'),c:v('c'),f:v('f')},src:'man'};
     SH.unit='serving';SH.amt=1;addFood(food,foodMac(food,1,'serving'))}});

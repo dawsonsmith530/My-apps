@@ -4,5 +4,6 @@
   "workers_dev": true,
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./", "binding": "ASSETS" },
+  "ai": { "binding": "AI" },
   "kv_namespaces": [{ "binding": "FORM_KV", "id": "82841adf77fc48ac920c1c6eeb082158" }]
 }
