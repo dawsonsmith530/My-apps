@@ -514,7 +514,9 @@ function regress(b){const xs=b.map(x=>dayN(x.date)),ys=b.map(x=>x.w),mx=xs.reduc
 const avgW=()=>{const r7=bwSorted().slice(-7);return r7.length?r7.reduce((a,x)=>a+x.w,0)/r7.length:null};
 const curW=()=>(!S.sample&&avgW())||160;
 // one-time switch to the weight table
-if(M.gain.v!==2){const row=tableRow(curW());M.plans.forEach(p=>{p.goal=mk(PRO,row[2],row[3])});M.gain.v=2;M.gain.hist=[];M.gain.last=null;msave()}
+if(M.gain.v!==2&&M.gain.v!==3){M.gain.v=2;M.gain.hist=[];M.gain.last=null;msave()}
+// your targets follow your meal plan's own totals; only plans still on the table's starting numbers are reset, approved changes are left alone
+if(M.gain.v<3){M.plans.forEach(p=>{const t=addUp(allItems(p)),g=p.goal;if(!M.gain.hist.length&&g.p===PRO&&[80,85,90].includes(g.f))p.goal={cal:Math.round(t.cal),p:Math.round(t.p),c:Math.round(t.c),f:Math.round(t.f)}});M.gain.v=3;msave()}
 function trend(){const g=M.gain,d=new Date(today);d.setDate(d.getDate()-21);let start=iso(d);if(g.last&&g.last.date>start)start=g.last.date;
   const b=bwSorted().filter(x=>x.date>=start&&x.date<=todayIso),r={n:b.length,span:0,rate:null,avg:avgW()};
   if(b.length>1)r.span=dayN(b[b.length-1].date)-dayN(b[0].date);
