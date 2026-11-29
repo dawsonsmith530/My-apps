@@ -218,8 +218,10 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
   </section>
   <section id="v-body" hidden>
     <div class="stats" id="bstats"></div>
-    <div class="meter"><i id="bmeter"></i></div>
-    <p class="note" id="bnote"></p>
+    <div class="meal" style="padding:12px"><div class="mh" style="padding:0 0 6px"><h3>Road to 185</h3><div class="seg" style="margin:0;flex:none"><button data-r="3m" aria-pressed="true">3 mo</button><button data-r="all" aria-pressed="false">To goal</button></div></div>
+      <div class="fig" style="min-height:220px;border:0;background:transparent"><svg id="bchart" role="img" aria-label="Body weight versus goal path to 185 pounds"></svg></div>
+      <div class="legend" style="margin:6px 2px 0"><span><i style="background:var(--org)"></i>7-day average</span><span><i style="background:#8d8d98;opacity:.6"></i>Weigh-ins</span><span><i style="background:var(--ok)"></i>Goal path</span></div></div>
+    <div class="meal" id="btips"></div>
     <form class="add" id="bwForm"><input id="bwIn" type="number" step="0.1" inputmode="decimal" placeholder="Today's weight (lb)" aria-label="Body weight in pounds"><button class="btn pri">Log</button></form>
     <ul class="hist" id="bwList"></ul>
   </section>
@@ -230,7 +232,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 <div class="toast" id="toast"></div>
 <script>
 {
-const KEY='liftlog-v2', GOAL=175;
+const KEY='liftlog-v2';
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], ORDER=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const FULL={Sun:'Sunday',Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday'};
 const $=s=>document.querySelector(s);
@@ -422,53 +424,77 @@ function ideas(rem){if(rem.cal<60)return[];const R={p:Math.max(rem.p,0),c:Math.m
   return IDEAS.filter(x=>x.cal<=rem.cal+60).map(x=>{const use=8*Math.min(x.p,R.p)+4*Math.min(x.c,R.c)+9*Math.min(x.f,R.f),over=4*Math.max(0,x.p-R.p)+4*Math.max(0,x.c-R.c)+9*Math.max(0,x.f-R.f);return{x,s:use-1.5*over}})
     .filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,4).map(o=>o.x)}
 
-// weight-gain coach: trend from weigh-ins since the last goal change (max 21 days), nudges calories every ~2 weeks
-M.gain=Object.assign({target:0.5,auto:true,last:null,hist:[]},M.gain||{});
+// weight-gain coach (your rules): protein 200 g, fat ~0.5 g/lb (+5 g every 10 lb), carbs get the rest.
+// Checked every 2 weeks: 0.4–0.6 lb/wk no change, slower +30 g carbs, faster −25 g carbs, waist >1 in per 10 lb −25 g carbs.
+// At 185 lb: −250 cal (mostly carbs) and hold weight.
+const GOALW=185,GOALDATE='2027-11-15',PRO=200,LOW=0.4,HIGH=0.6;
+const TABLE=[[160,3150,80,410],[165,3250,80,435],[170,3350,85,445],[175,3450,85,470],[180,3550,90,485],[185,3650,90,510]];
+const fatFor=W=>Math.max(80,Math.floor(W*0.5/5)*5);
+const mk=(p,f,c)=>({cal:Math.round(p*4+f*9+c*4),p,c,f});
+const tableRow=W=>{let r=TABLE[0];TABLE.forEach(x=>{if(W>=x[0])r=x});return r};
+M.gain=Object.assign({auto:true,last:null,hist:[],waist:[],cycle:true,maint:false},M.gain||{});M.gain.waist=M.gain.waist||[];
 const dayN=s=>Math.round((new Date(s+'T12:00')-new Date(todayIso+'T12:00'))/864e5);
 const bwSorted=()=>[...S.bw].sort((a,c)=>a.date<c.date?-1:1);
+function regress(b){const xs=b.map(x=>dayN(x.date)),ys=b.map(x=>x.w),mx=xs.reduce((a,x)=>a+x,0)/xs.length,my=ys.reduce((a,x)=>a+x,0)/ys.length;
+  let nu=0,de=0;xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my);de+=(x-mx)**2});return de?nu/de*7:null}
+const avgW=()=>{const r7=bwSorted().slice(-7);return r7.length?r7.reduce((a,x)=>a+x.w,0)/r7.length:null};
+const curW=()=>(!S.sample&&avgW())||160;
+// one-time switch to the weight table
+if(M.gain.v!==2){const row=tableRow(curW());M.plans.forEach(p=>{p.goal=mk(PRO,row[2],row[3])});M.gain.v=2;M.gain.hist=[];M.gain.last=null;msave()}
 function trend(){const g=M.gain,d=new Date(today);d.setDate(d.getDate()-21);let start=iso(d);if(g.last&&g.last.date>start)start=g.last.date;
-  const all=bwSorted(),b=all.filter(x=>x.date>=start&&x.date<=todayIso),r7=all.slice(-7);
-  const r={n:b.length,span:0,rate:null,avg:r7.length?r7.reduce((a,x)=>a+x.w,0)/r7.length:null};
-  if(b.length<2)return r;const xs=b.map(x=>dayN(x.date)),ys=b.map(x=>x.w);r.span=xs[xs.length-1]-xs[0];
-  if(b.length<5||r.span<10)return r;const mx=xs.reduce((a,x)=>a+x,0)/xs.length,my=ys.reduce((a,x)=>a+x,0)/ys.length;
-  let nu=0,de=0;xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my);de+=(x-mx)**2});r.rate=de?nu/de*7:null;return r}
-function suggest(t){if(t.rate==null)return 0;const g=M.gain.target;if(t.rate<=g-0.5)return 200;if(t.rate<g-0.2)return 150;if(t.rate>g+0.3)return -100;return 0}
-// protein: at least 1 g per lb of body weight; fat: keeps its current share of calories (never under 0.3 g/lb); carbs: the rest
-function shifted(goal,D,W){const cal=Math.max(1200,Math.round(goal.cal+D)),share=goal.cal?goal.f*9/goal.cal:0.25;
-  const p=Math.max(Math.round(goal.p),W?Math.round(W):0),f=Math.max(Math.round(cal*share/9),W?Math.round(W*0.3):0);
-  return{cal,p,c:Math.max(0,Math.round((cal-p*4-f*9)/4)),f}}
-function applyAdj(D){const W=trend().avg,before={},after={};
-  M.plans.forEach(p=>{before[p.id]={...p.goal};p.goal=shifted(p.goal,D,W);after[p.id]={...p.goal}});
-  M.gain.last={date:todayIso};M.gain.hist.unshift({date:todayIso,D,before,after});M.gain.hist=M.gain.hist.slice(0,10);msave()}
-function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{if(h.before[p.id])p.goal={...h.before[p.id]}});
+  const b=bwSorted().filter(x=>x.date>=start&&x.date<=todayIso),r={n:b.length,span:0,rate:null,avg:avgW()};
+  if(b.length>1)r.span=dayN(b[b.length-1].date)-dayN(b[0].date);
+  if(b.length>=5&&r.span>=13)r.rate=regress(b);return r}
+function longRate(){const d=new Date(today);d.setDate(d.getDate()-28);const b=bwSorted().filter(x=>x.date>=iso(d));return b.length>=5&&dayN(b[b.length-1].date)-dayN(b[0].date)>=10?regress(b):null}
+const wAt=date=>{const b=bwSorted();if(!b.length)return null;return b.reduce((a,x)=>Math.abs(dayN(x.date)-dayN(date))<Math.abs(dayN(a.date)-dayN(date))?x:a).w};
+function waistFlag(){const w=[...M.gain.waist].sort((a,c)=>a.date<c.date?-1:1);if(w.length<2)return null;const L=w[w.length-1];
+  if(M.gain.last&&L.date<=M.gain.last.date)return null;const d=new Date(today);d.setDate(d.getDate()-56);const F=w.find(x=>x.date>=iso(d)&&x!==L)||w[w.length-2];
+  const dW=(wAt(L.date)||0)-(wAt(F.date)||0),dIn=L.in-F.in;return dW>=3&&dIn/dW*10>1?{dIn,dW}:null}
+function decide(t){if(t.rate==null)return null;const W=t.avg;
+  if(!M.gain.maint&&W>=GOALW)return{dc:-60,maint:true,why:`You reached ${GOALW} lb. Dropped about 250 calories, mostly carbs, to hold your weight.`};
+  if(M.gain.maint){if(t.rate>0.2)return{dc:-25,why:'Weight creeping up at maintenance'};if(t.rate<-0.2)return{dc:25,why:'Weight slipping at maintenance'};return{dc:0,why:'Holding steady'}}
+  const wf=waistFlag();if(wf)return{dc:-25,why:`Waist up ${fmt(wf.dIn)} in over ${fmt(wf.dW)} lb, more than 1 in per 10 lb`};
+  if(t.rate<LOW)return{dc:30,why:`Gaining ${fmt(t.rate)} lb/week, under ${LOW}`};
+  if(t.rate>HIGH)return{dc:-25,why:`Gaining ${fmt(t.rate)} lb/week, over ${HIGH}`};
+  return{dc:0,why:`Gaining ${fmt(t.rate)} lb/week, right in the ${LOW}–${HIGH} range`}}
+function applyAdj(d){const W=trend().avg||curW(),before={},after={};
+  M.plans.forEach(p=>{before[p.id]={...p.goal};p.goal=mk(PRO,fatFor(W),Math.max(0,Math.round(p.goal.c+d.dc)));after[p.id]={...p.goal}});
+  if(d.maint)M.gain.maint=true;M.gain.last={date:todayIso};M.gain.hist.unshift({date:todayIso,dc:d.dc,why:d.why,maint:!!d.maint,before,after});M.gain.hist=M.gain.hist.slice(0,12);msave()}
+function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{if(h.before[p.id])p.goal={...h.before[p.id]}});if(h.maint)M.gain.maint=false;
   M.gain.last=M.gain.hist[0]?{date:M.gain.hist[0].date}:null;msave()}
-function checkGain(){if(S.sample||!M.gain.auto||(M.gain.last&&M.gain.last.date===todayIso))return;const D=suggest(trend());
-  if(D){applyAdj(D);toast(`Calories ${D>0?'raised':'lowered'} by ${Math.abs(D)}`)}}
-function gainHtml(p){const g=M.gain,t=trend(),D=suggest(t),last=g.hist[0],sg=x=>(x>=0?'+':'')+fmt(x);
+const needsChange=(d,W)=>d&&(d.dc||d.maint||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO));
+function checkGain(){if(S.sample||!M.gain.auto||(M.gain.last&&M.gain.last.date===todayIso))return;const t=trend(),d=decide(t);
+  if(needsChange(d,t.avg)){if(!d.dc&&!d.maint)d.why='Fat stepped up with your body weight';applyAdj(d);toast(d.dc?`Carbs ${d.dc>0?'+':'−'}${Math.abs(d.dc)} g`:'Macros updated')}}
+// carb cycling: rest days −50 g carbs, training days get it back so the weekly average holds
+function dayGoal(p,date){const g={...p.goal},wd=DAYS[new Date(date+'T12:00').getDay()],R=ORDER.filter(k=>!S.plan[k].ex.length).length,T=7-R;
+  if(!M.gain.cycle||!R||!T)return{g,tag:''};const rest=!S.plan[wd].ex.length,dc=rest?-50:Math.round(50*R/T);g.c+=dc;g.cal+=dc*4;
+  const lo=Math.round(g.c*0.4/5)*5,hi=Math.round(g.c*0.5/5)*5;
+  return{g,tag:rest?`Rest day: carbs −50 g. Training days make it up, so your weekly average stays on target.`:`Training day: carbs +${dc} g. Put about ${lo}–${hi} g of carbs in the meals right before and after your workout.`}}
+function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(x>=0?'+':'')+fmt(x),wl=[...g.waist].sort((a,c)=>a.date<c.date?-1:1).pop();
   let st,act='';
-  if(t.rate==null)st=`Weigh in most mornings. Your trend shows up after 5 weigh-ins over 10+ days${g.last?' since the last calorie change':''} (${t.n} so far).`;
-  else if(D>0)st=`Gaining slower than your goal. Adding ${D} calories a day should close the gap.`;
-  else if(D<0)st=`Gaining faster than your goal, so more of it is likely fat. Dropping ${-D} calories a day should slow it down.`;
-  else st=`On track. Keep eating the plan as it is.`;
-  if(S.sample)st+=` These are sample weights. Clear the sample numbers below to start for real, and automatic changes will switch on.`;
-  else if(D&&!g.auto)act=`<button class="btn sm" data-act="gapply">Apply ${D>0?'+':'−'}${Math.abs(D)} cal</button>`;
-  let h=`<div class="meal"><div class="mh"><h3>📈 Weight gain</h3><button class="btn sm" data-act="gauto" aria-pressed="${g.auto}">Auto adjust: ${g.auto?'On':'Off'}</button></div>
+  if(t.rate==null)st=`Weigh in most mornings. The 2-week check needs 5 weigh-ins over 13+ days${g.last?' since the last change':''} (${t.n} so far).`;
+  else st=d.why+'. '+(d.dc>0?`Next step: +${d.dc} g carbs.`:d.dc<0?`Next step: −${-d.dc} g carbs.`:'No change needed.');
+  if(S.sample)st+=` These are sample weights. Clear the sample numbers below and automatic changes switch on.`;
+  else if(needsChange(d,t.avg)&&!g.auto)act=`<button class="btn sm" data-act="gapply">Apply change</button>`;
+  let h=`<div class="meal"><div class="mh"><h3>📈 Weight gain</h3><button class="btn sm" data-act="gauto" aria-pressed="${g.auto}">Auto: ${g.auto?'On':'Off'}</button></div>
     <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 6px">
-      <div style="background:var(--bg)"><small>Gaining</small><b>${t.rate==null?'—':sg(t.rate)+' lb'}</b><small>per week${t.rate==null?'':`, ${t.span}-day trend`}</small></div>
-      <div style="background:var(--bg)"><small>Goal</small><b>${sg(g.target)} lb</b><div class="row" style="gap:2px;flex-wrap:nowrap"><button class="ico" style="width:36px;height:32px" data-act="gminus" aria-label="Lower weekly goal">−</button><button class="ico" style="width:36px;height:32px" data-act="gplus" aria-label="Raise weekly goal">+</button></div></div>
-      <div style="background:var(--bg)"><small>7-weigh-in avg</small><b>${t.avg==null?'—':fmt(t.avg)+' lb'}</b><small>&nbsp;</small></div></div>
+      <div style="background:var(--bg)"><small>Gaining</small><b>${t.rate==null?'—':sg(t.rate)}</b><small>lb / week</small></div>
+      <div style="background:var(--bg)"><small>Target</small><b>${g.maint?'Hold':`${LOW}–${HIGH}`}</b><small>${g.maint?`at ${GOALW} lb`:'lb / week'}</small></div>
+      <div style="background:var(--bg)"><small>Avg weight</small><b>${t.avg==null?'—':fmt(t.avg)}</b><small>last 7 weigh-ins</small></div></div>
     <p class="note" style="margin:4px 0">${st}</p>${act}
-    <form class="add" id="gForm" style="margin:8px 0"><input name="w" type="number" step="0.1" inputmode="decimal" placeholder="Today's weight (lb)" aria-label="Today's weight in pounds"><button class="btn pri">Log</button></form>`;
-  if(last){const a=last.after[p.id];h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p class="note" style="margin:4px 0">Last change ${nice(last.date)}: ${last.D>0?'+':'−'}${Math.abs(last.D)} cal${a?` → ${fmt(a.cal)} cal, ${a.p}P ${a.c}C ${a.f}F`:''}</p><button class="btn sm" data-act="gundo">Undo</button></div>`}
-  return h+`<p class="note" style="margin:4px 0 0">Changes are checked about every 2 weeks so daily water swings don't trigger them. Protein stays at 1 g or more per pound of body weight, fat keeps its share of calories, and carbs get the rest. Your foods stay the same, so any new calories show up as "left" with ideas to fill them.</p></div>`}
+    <form class="add" id="gForm" style="margin:8px 0"><input name="w" type="number" step="0.1" inputmode="decimal" placeholder="Weight (lb)" aria-label="Today's weight in pounds"><input name="waist" type="number" step="0.25" inputmode="decimal" placeholder="Waist (in)" aria-label="Waist in inches, optional"><button class="btn pri">Log</button></form>
+    <p class="note" style="margin:0 0 6px">Waist is optional. Measure at your belly button every 2 weeks.${wl?` Last: ${fmt(wl.in)} in on ${nice(wl.date)}.`:''}</p>`;
+  if(last){const a=last.after[p.id];h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p class="note" style="margin:4px 0">${nice(last.date)}: ${last.dc?`${last.dc>0?'+':'−'}${Math.abs(last.dc)} g carbs. `:''}${esc(last.why)}${a?` → ${fmt(a.cal)} cal, ${a.p}P ${a.c}C ${a.f}F`:''}</p><button class="btn sm" data-act="gundo">Undo</button></div>`}
+  return h+`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-top:6px"><p class="note" style="margin:0">Rest-day carb cycling</p><button class="btn sm" data-act="gcycle" aria-pressed="${g.cycle}">${g.cycle?'On':'Off'}</button></div>
+    <p class="note" style="margin:6px 0 0">Checked every 2 weeks. 0.4–0.6 lb/week: no change. Slower: +30 g carbs. Faster, or waist up more than 1 in per 10 lb: −25 g carbs. Protein stays at 200 g, and fat steps up 5 g every 10 lb. At ${GOALW} lb, calories drop about 250 to hold.</p></div>`}
 
 function dayHtml(p){
-  const r=M.days[mDate]||{eaten:{},extras:[]},ate=eatenTotals(p,r),g=p.goal,rem={cal:g.cal-ate.cal,p:g.p-ate.p,c:g.c-ate.c,f:g.f-ate.f};
+  const r=M.days[mDate]||{eaten:{},extras:[]},ate=eatenTotals(p,r),dg=dayGoal(p,mDate),g=dg.g,rem={cal:g.cal-ate.cal,p:g.p-ate.p,c:g.c-ate.c,f:g.f-ate.f};
   const y=new Date(today);y.setDate(y.getDate()-1);const dl=mDate===todayIso?'Today':mDate===iso(y)?'Yesterday':nice(mDate);
   let h=`<div class="dnav"><button class="ico" data-act="prev" aria-label="Previous day">‹</button><h2>${dl}</h2><button class="ico" data-act="next" aria-label="Next day"${mDate>=todayIso?' disabled':''}>›</button></div>`;
   const pc=g.cal?Math.min(1,ate.cal/g.cal):0,C=2*Math.PI*64,overC=rem.cal<-0.5;
   h+=`<div class="meal ringbox"><div class="ring"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d060"/><stop offset=".55" stop-color="#f28a5c"/><stop offset="1" stop-color="#e683ad"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="#26262c" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
-    <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small></div></div>`;
+    <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small></div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
   h+=`<div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['p','Protein'],['c','Carbs'],['f','Fat']].map(([k,l])=>{const left=rem[k],over=left<-0.05,pct=g[k]?Math.min(100,ate[k]/g[k]*100):0;
     return`<div class="m-${k}${over?' over':''}"><span class="cap">${l}</span><b>${fmt(Math.round(Math.abs(left)))}g</b><small>${over?'over':'left'}</small><div class="meter"><i class="${pct>=99.5?'done':''}" style="width:${pct}%"></i></div><small>${fmt(Math.round(ate[k]))} / ${fmt(g[k])}g</small></div>`}).join('')}</div>`;
   if(mDate===todayIso)h+=gainHtml(p);
@@ -565,9 +591,8 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
       if(!id){toast("That isn't a Walmart product link");return}wmOf(p.shop)[f.dataset.k]={id,qty:q};openWm=null;toast('Linked to Walmart');break}
     case'wmdel':delete wmOf(p.shop)[b.closest('.wmf').dataset.k];openWm=null;break;
     case'gauto':M.gain.auto=!M.gain.auto;if(M.gain.auto)checkGain();break;
-    case'gminus':M.gain.target=Math.max(0,M.gain.target-0.25);break;
-    case'gplus':M.gain.target=Math.min(2,M.gain.target+0.25);break;
-    case'gapply':{const D=suggest(trend());if(D){applyAdj(D);toast(`Goals updated`)}break}
+    case'gcycle':M.gain.cycle=!M.gain.cycle;break;
+    case'gapply':{const t=trend(),d=decide(t);if(needsChange(d,t.avg)){if(!d.dc&&!d.maint)d.why='Fat stepped up with your body weight';applyAdj(d);toast('Macros updated')}break}
     case'gundo':undoAdj();toast('Change undone');break;
   }
   msave();renderMeals()});
@@ -579,8 +604,10 @@ $('#meals').addEventListener('input',e=>{const t=e.target,p=curPlan();
   const ii=t.closest('[data-ii]');if(ii&&t.dataset.ik){const x=m.items[+ii.dataset.ii],k=t.dataset.ik;x[k]=k==='n'||k==='u'?t.value.trim():(+t.value||0);msave()}});
 $('#meals').addEventListener('change',e=>{if(e.target.id==='pName')renderMeals()});
 $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el=f.elements;
-  if(f.id==='gForm'){const v=parseFloat(el.w.value);if(!(v>50&&v<500)){toast('Enter your weight in lb');return}
-    S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody();toast('Weight logged');checkGain();msave();renderMeals();return}
+  if(f.id==='gForm'){const v=parseFloat(el.w.value),wa=parseFloat(el.waist.value),okW=v>50&&v<500,okA=wa>15&&wa<80;if(!okW&&!okA){toast('Enter your weight in lb');return}
+    if(okW){S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody()}
+    if(okA){M.gain.waist=M.gain.waist.filter(x=>x.date!==todayIso);M.gain.waist.push({date:todayIso,in:wa})}
+    toast(okW&&okA?'Weight and waist logged':okW?'Weight logged':'Waist logged');checkGain();msave();renderMeals();renderBody();return}
   const n=el.n.value.trim();if(!n)return;
   if(f.id==='xForm'){const v=k=>+el[k].value||0;rec().extras.push({id:uid(),n,cal:v('cal'),p:v('p'),c:v('c'),f:v('f')});toast('Added '+n)}
   if(f.id==='sForm')curPlan().shop.extra.push({id:uid(),n,done:false});
@@ -605,18 +632,47 @@ function draw(){const d=series($('#exSel').value);const W=svg.clientWidth,H=svg.
 const ro=new ResizeObserver(draw);ro.observe(svg);
 $('#exSel').addEventListener('change',renderProgress);
 
-// body weight
-function renderBody(){const b=[...S.bw].sort((a,c)=>a.date<c.date?-1:1),last=b[b.length-1],first=b[0];
-  $('#bstats').innerHTML=[[last?`${last.w} lb`:'—','Current'],[`${GOAL} lb`,'Goal'],[last?`${+(GOAL-last.w).toFixed(1)} lb`:'—','To go']].map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
-  const pct=last&&first&&GOAL!==first.w?Math.max(0,Math.min(100,(last.w-first.w)/(GOAL-first.w)*100)):0;
-  $('#bmeter').style.width=pct+'%';$('#bnote').textContent=first?`${Math.round(pct)}% of the way from ${first.w} lb to ${GOAL} lb`:'Log your weight to track progress toward your goal';
+// body weight + road to goal
+let bRange='3m';
+function goalPath(){const b=bwSorted();if(!b.length)return null;const s=b[0],span=dayN(GOALDATE)-dayN(s.date);return{s,at:date=>s.w+(GOALW-s.w)*Math.min(1,Math.max(0,(dayN(date)-dayN(s.date))/span))}}
+function smooth(b){return b.map((x,i)=>{const w=b.slice(Math.max(0,i-6),i+1);return{date:x.date,w:w.reduce((a,y)=>a+y.w,0)/w.length}})}
+function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath(),wk=Math.max(0.1,dayN(GOALDATE)/7);
+  $('#bstats').innerHTML=[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,'Goal · Nov 15, 2027'],[A?`${fmt(GOALW-A)} lb`:'—',`To go · ${Math.round(wk)} weeks`]].map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
+  let t='';
+  if(!A||!gp)t=`<div class="mh"><h3>Log your first weigh-in</h3></div><p class="note">Weigh in each morning after the bathroom, before eating. The chart and tips fill in from there.</p>`;
+  else{const exp=gp.at(todayIso),diff=A-exp,need=(GOALW-A)/wk,lr=longRate(),proj=lr==null?null:A+lr*wk;
+    const tips=diff< -1.5?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Weigh in at the same time each morning so the trend stays honest.`,`Aim for 7–9 hours of sleep. Recovery drives growth.`,M.gain.auto?`Auto adjust adds 30 g of carbs at the next 2-week check if you stay under 0.4 lb/week.`:`Turn Auto on in the Meals tab so carbs go up when you're behind.`]
+      :diff>1.5?[`Gaining ahead of schedule usually means extra fat. Log your waist every 2 weeks.`,`Check portions on sauces, butter, and extras that aren't on the plan.`,`Keep training intensity high so the surplus goes to muscle.`,M.gain.auto?`Auto adjust trims 25 g of carbs if you go over 0.6 lb/week.`:`Turn Auto on in the Meals tab so carbs come down when you're gaining too fast.`]
+      :[`You're right on the line. Keep eating the plan and logging your weight.`,`Log your waist every 2 weeks so the coach can catch fat gain early.`];
+    t=`<div class="mh"><h3>${diff< -1.5?'🟠 Behind the goal path':diff>1.5?'🟡 Ahead of the goal path':'🟢 On track'}</h3></div>
+      <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly on':`${fmt(Math.abs(diff))} lb ${diff<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). To reach ${GOALW} lb by Nov 15, 2027, you need ${need>0?'+':''}${fmt(Math.round(need*100)/100)} lb/week from here.${proj==null?'':` At your current pace (${lr>=0?'+':''}${fmt(Math.round(lr*100)/100)} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}</p>
+      <ul style="margin:0;padding-left:18px;color:var(--mute);font-size:14px">${tips.map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>`;
+    if(S.sample)t+=`<p class="note">These are sample weights. Clear them below to start tracking for real.</p>`}
+  $('#btips').innerHTML=t;drawBody();
   $('#bwList').innerHTML=b.slice().reverse().map(x=>`<li><span>${nice(x.date)}</span><span>${esc(x.w)} lb</span></li>`).join('')}
+const bsvg=$('#bchart');
+function drawBody(){const W=bsvg.clientWidth,H=bsvg.clientHeight;if(!W||!H)return;const b=bwSorted(),gp=goalPath();
+  if(b.length<2||!gp){bsvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Log a few weigh-ins to see your path</text>`;return}
+  const d0=bRange==='all'?gp.s.date:(()=>{const d=new Date(today);d.setDate(d.getDate()-60);return iso(d)>gp.s.date?iso(d):gp.s.date})();
+  const d1=bRange==='all'?GOALDATE:(()=>{const d=new Date(today);d.setDate(d.getDate()+30);return iso(d)})();
+  const pts=b.filter(x=>x.date>=d0),sm=smooth(b).filter(x=>x.date>=d0),ys=[...pts.map(x=>x.w),gp.at(d0),gp.at(d1)];
+  const lo=Math.floor(Math.min(...ys)-1),hi=Math.ceil(Math.max(...ys)+1),p={l:38,r:10,t:10,b:24};
+  const X=s=>p.l+(dayN(s)-dayN(d0))/((dayN(d1)-dayN(d0))||1)*(W-p.l-p.r),Y=v=>p.t+(hi-v)/((hi-lo)||1)*(H-p.t-p.b);
+  const ticks=[lo,Math.round((lo+hi)/2),hi];
+  bsvg.innerHTML=ticks.map(v=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${v}</text>`).join('')+
+    `<line x1="${X(d0)}" y1="${Y(gp.at(d0))}" x2="${X(d1)}" y2="${Y(gp.at(d1))}" stroke="#5fd38a" stroke-width="2" stroke-dasharray="6 5"/>`+
+    `<line x1="${X(todayIso)}" x2="${X(todayIso)}" y1="${p.t}" y2="${H-p.b}" stroke="currentColor" opacity=".18"/>`+
+    pts.map(x=>`<circle cx="${X(x.date).toFixed(1)}" cy="${Y(x.w).toFixed(1)}" r="2.6" fill="#8d8d98" opacity=".7"><title>${esc(nice(x.date))}: ${esc(x.w)} lb</title></circle>`).join('')+
+    (sm.length>1?`<polyline points="${sm.map(x=>`${X(x.date).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#f28a5c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`:'')+
+    `<text x="${p.l}" y="${H-6}" font-size="11" fill="currentColor" opacity=".55">${esc(nice(d0))}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${esc(d1===GOALDATE?'Nov 15, 2027':nice(d1))}</text>`}
+new ResizeObserver(drawBody).observe(bsvg);
+$('#v-body').addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(!r)return;bRange=r.dataset.r;document.querySelectorAll('#v-body [data-r]').forEach(x=>x.setAttribute('aria-pressed',x===r));drawBody()});
 $('#bwForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#bwIn').value);if(!(v>50&&v<500))return;S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});$('#bwIn').value='';save();renderBody();toast('Weight logged');checkGain();renderMeals()});
 
 // tabs + misc
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;
   document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  ['today','meals','progress','body'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='meals')renderMeals()});
+  ['today','meals','progress','body'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals()});
 function sampleUI(){$('#sampleNote').hidden=!S.sample;$('#clearSample').hidden=!S.sample}
 $('#clearSample').addEventListener('click',()=>{Object.values(S.lib).forEach(x=>{x.sets=blankSets();x.log=[]});S.bw=[];S.sample=false;save();renderAll();toast('Cleared — your plan is kept')});
 $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stringify({...S,meals:M})).then(()=>toast('Backup copied'),()=>toast('Copy not allowed here'))});
