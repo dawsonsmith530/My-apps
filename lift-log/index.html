@@ -196,6 +196,7 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
+.st{display:flex;gap:6px;flex-wrap:wrap}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
 .set .step{display:none}.set.fix .step{display:flex}.set:not(.fix) .sb:has(.st:empty){display:none}button.pill{border:0;cursor:pointer;font-family:inherit}.set .n{cursor:pointer}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .pill.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.stuck{background:color-mix(in srgb,var(--red) 18%,transparent);color:#ff7a84}
@@ -347,6 +348,30 @@ const swapOf=(n,day=sel,date=todayIso)=>(S.swap&&S.swap.date===date&&S.swap.day=
 const shownList=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(n,day,date));
 const mainOf=n=>{const m=S.swap&&S.swap.date===todayIso&&S.swap.day===sel&&Object.keys(S.swap.map).find(k=>S.swap.map[k]===n);return m||null};
 // one-time: OR exercises become saved backups behind their main lift
+// one-time load of the user's Monday leg day. Each set: [orig w, orig r, cur w, cur r, stars, prev w, prev r]
+// "prev" = an earlier, better result (lost progress); it seeds the set's best. Stars = sessions stuck.
+if(!(S.imports||[]).includes('mon-legs-v1')){
+  const T=[
+   ['Hack Squat',[[180,8,200,12,0],[240,8,220,9,0,260,9],[260,7,230,7,0,270,7]],'Set 2 last time: form was off at 260.'],
+   ['Leg Press',[[270,8,300,12,0],[270,8,310,11,0],[290,8,310,9,0]]],
+   ['Linear Leg Press',[[370,8,370,8,0],[440,8,440,8,0],[440,6,440,8,0]],null,'Leg Press'],
+   ['Lying Leg Curl',[[100,15,120,13,0,120,14],[115,11,115,8,2,115,13],[110,10,115,7,0,115,10]],'Set 1 last time: slightly worse form.'],
+   ['Hip Thrust Machine',[[180,8,190,10,0],[220,8,240,8,0],[225,6,250,8,0]],'Target 130 / 230 lb, plates only.'],
+   ['Barbell Hip Thrust',[[180,8,220,10,0],[180,8,220,7,2,220,9],[200,8,220,7,2,230,9]],"Weights don't include the bar.",'Hip Thrust Machine'],
+   ['Deadlift',[[155,8,175,10,0],[205,8,245,10,0,245,11],[255,8,295,6,0,295,8],[285,8,295,6,0]],'Set 4 last time: low energy.'],
+   ['Seated Calf Raise',[[70,8,70,13,0],[90,6,95,8,0],[80,7,80,8,0]],'Target 80 / 90 lb. Slow and clean.',null,[10,20]],
+   ['Center-Loaded Seated Calf Raise',[[70,8,100,11,0,105,11],[90,8,100,11,0,105,10],[100,8,100,11,0,105,9]],'Target 80 / 85 lb.','Seated Calf Raise'],
+   ['Standing Calf Raise',[[250,9,270,8,1],[270,8,290,8,1],[280,7,290,7,0]],'Target 300 lb. Focus on control.','Seated Calf Raise',[6,12]]];
+  const last=new Date(today);last.setDate(last.getDate()-(((last.getDay()-1)+7)%7||7));   // most recent Monday before today
+  T.forEach(([n,sets,note,altOf,rr])=>{
+    const seq=sets.map(x=>[...(x[5]!=null?[{w:x[5],r:x[6],brk:false}]:[]),...Array.from({length:x[4]+1},(_,i)=>({w:x[2],r:x[3],brk:i===0&&x[5]!=null}))]);
+    const E=Math.max(...seq.map(q=>q.length)),log=[];
+    for(let e=0;e<E;e++){const d=new Date(last);d.setDate(d.getDate()-7*(E-1-e));const row=seq.map(q=>q[e-(E-q.length)]);
+      log.push({date:iso(d),w:row.map(c=>c?c.w:''),r:row.map(c=>c?c.r:''),brk:row.map(c=>!!(c&&c.brk))})}
+    S.lib[n]={sets:sets.map(x=>({ow:x[0],or:x[1],cw:x[2],cr:x[3],adj:0})),log,note:note||'',real:true,db:undefined,rr:rr||undefined};
+    if(altOf){const m=S.lib[altOf];m.alts=[...new Set([...(m.alts||[]),n])]}});
+  S.plan.Mon={label:'Legs',ex:T.filter(x=>!x[3]).map(x=>x[0])};
+  S.imports=[...(S.imports||[]),'mon-legs-v1'];if(S.visit&&S.visit.day==='Mon')S.visit=null;save()}
 if(!(S.imports||[]).includes('or-to-swap-v1')){Object.values(S.plan).forEach(d=>{d.ex=d.ex.filter(n=>{const e=S.lib[n];if(e&&e.alt&&S.lib[e.alt]){const m=S.lib[e.alt];m.alts=[...new Set([...(m.alts||[]),n])];delete e.alt;return false}return true})});
   S.imports=[...(S.imports||[]),'or-to-swap-v1'];save()}
 let sel=todayKey, editing=false;const openNotes=new Set();
@@ -363,9 +388,12 @@ const liveUp=s=>s.rw!==''&&s.rw!=null&&s.cw!==''&&(s.cw>s.rw||(s.cw===s.rw&&s.cr
 const isInc=(a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r);
 // sessions live in ex.log in the order they happened. A visit to a workout is recorded when you switch to another one:
 // always if you changed a number, and once per day for the day's scheduled workout even with the same numbers (that counts as stuck).
-function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j]!==''&&x.r[j]!=null).map(x=>({date:x.date,w:+x.w[j],r:+x.r[j]}));
-  let n=0;for(let i=L.length-1;i>=1&&!isInc(L[i-1],L[i]);i--)n++;return{L,n}}
-function setView(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
+function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j]!==''&&x.r[j]!=null).map(x=>({date:x.date,w:+x.w[j],r:+x.r[j],brk:!!(x.brk&&x.brk[j])}));
+  let n=0;for(let i=L.length-1;i>=1&&!L[i].brk&&!isInc(L[i-1],L[i]);i--)n++;return{L,n}}
+function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.reduce((b,x)=>!b||isInc(b,x)?x:b,null),
+    cur=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:L[L.length-1];
+  if(best&&cur&&isInc(cur,best))v.down=`↓ ${+best.w===0?'BW':best.w}×${best.r}`;return v}
+function setView0(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
   const pill=(a,b)=>{s.adj=0;const dw=b.w-a.w,dr=b.r-a.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}};
   if(last&&live&&isInc(last,live))return pill(last,live);
   if(L.length>1&&(!live||(live.w===last.w&&live.r===last.r))&&isInc(L[L.length-2],last))return pill(L[L.length-2],last);
@@ -387,7 +415,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
   plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
     if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
-const pillHtml=v=>v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'';
+const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.down?`<span class="pill down" aria-label="Below your best of ${esc(v.down.slice(2))}">${esc(v.down)}</span>`:'');
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig">${s.ow!==''?`${+s.ow===0?'BW':esc(s.ow)}${s.or!==''?` × ${esc(s.or)}`:' lb'}`:'—'}</span>
@@ -423,7 +451,7 @@ function renderDay(){
      h+=stuck?mascotCard(`${stuck[0]}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'nudge'):mascotCard(dayPick(LINES.start,sel),'flex')}
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n);
       const nt=ex.note||'',op=openNotes.has(n);
-      const rr=repRange(exOf(n),n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
+      const rr=ex.rr||repRange(exOf(n),n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
       return`${secH}<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today</p>`:''}
