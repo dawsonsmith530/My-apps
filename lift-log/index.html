@@ -196,7 +196,7 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid #2e2e36;background:var(--card);color:var(--mute);font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chip.on{background:#fff;color:#0a0a0c;border-color:#fff}.thumb{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#fff;flex:none}
 ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.5}ol.steps li{margin:6px 0}
-.st{display:flex;gap:6px;flex-wrap:wrap}.mt{font-weight:700}.mt.perfect{color:var(--ok)}.mt.close{color:#c9cbd1}.mt.partial{color:#f0b45e}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
+.st{display:flex;gap:6px;flex-wrap:wrap}.mt{font-weight:700}.pill.next{background:transparent;border:1px solid var(--ok);color:var(--ok)}#profile .seg button{font-size:13px}.mt.perfect{color:var(--ok)}.mt.close{color:#c9cbd1}.mt.partial{color:#f0b45e}.pill.down{background:color-mix(in srgb,#f0a646 15%,transparent);color:#f0b45e}
 .set .step{display:none}.set.fix .step{display:flex}.set:not(.fix) .sb:has(.st:empty){display:none}button.pill{border:0;cursor:pointer;font-family:inherit}.set .n{cursor:pointer}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .pill.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.pill.stuck{background:color-mix(in srgb,var(--red) 18%,transparent);color:#ff7a84}
@@ -261,7 +261,8 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
     <ul class="hist" id="bwList"></ul>
   </section>
   <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
-    <span class="cap" style="margin:6px 0">Backup</span>
+    <span class="cap" style="margin:6px 0">Profile</span><button class="btn wide" id="setProf">Your profile</button>
+    <span class="cap" style="margin:16px 0 6px">Backup</span>
     <button class="btn wide" id="copy">Copy backup</button><button class="btn wide" id="restore">Restore backup</button>
     <p class="note">Copy saves all your workouts, meals and weigh-ins to your clipboard. Paste it into Notes to keep it safe.</p>
     <div id="sampleBox"><span class="cap" style="margin:16px 0 6px">Sample data</span>
@@ -399,7 +400,8 @@ function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j
   let n=0;for(let i=L.length-1;i>=1&&!L[i].brk&&!isInc(L[i-1],L[i]);i--)n++;return{L,n}}
 function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.reduce((b,x)=>!b||isInc(b,x)?x:b,null),
     cur=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:L[L.length-1];
-  if(best&&cur&&isInc(cur,best)){const dw=+(best.w-cur.w).toFixed(1),dr=best.r-cur.r;v.down=dw>0?`↓ ${dw} lb off best`:`↓ ${dr} rep${dr===1?'':'s'} off best`;v.best=`${+best.w===0?'BW':best.w}×${best.r}`}return v}
+  const n=nameOfEx(ex);if(n&&cur&&!editing){const rr=ex.rr||recRange(ex,n);if(cur.r>=rr[1]){if(+cur.w===0)v.next=`Next: add weight × ${rr[0]}`;else{const nw=Math.round((cur.w+stepFor(ex,n,j,cur.w))/2.5)*2.5;v.next=`Next: ${nw} × ${rr[0]}`}}}
+  if(!v.next&&best&&cur&&isInc(cur,best)){const dw=+(best.w-cur.w).toFixed(1),dr=best.r-cur.r;v.down=dw>0?`↓ ${dw} lb off best`:`↓ ${dr} rep${dr===1?'':'s'} off best`;v.best=`${+best.w===0?'BW':best.w}×${best.r}`}return v}
 function setView0(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
   const pill=(a,b)=>{s.adj=0;const dw=b.w-a.w,dr=b.r-a.r;return{cls:'',style:'',cnt:0,pill:'up',text:dw>0?`↑ +${+dw.toFixed(1)} lb`:`↑ +${dr} rep${dr===1?'':'s'}`}};
   if(last&&live&&isInc(last,live))return pill(last,live);
@@ -422,11 +424,11 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
   plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
     if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
-const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.down?`<span class="pill down" title="Best: ${esc(v.best)}" aria-label="${esc(v.down.slice(2))}. Best is ${esc(v.best)}">${esc(v.down)}</span>`:'');
+const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.next?`<span class="pill next">${esc(v.next)}</span>`:'')+(v.down?`<span class="pill down" title="Best: ${esc(v.best)}" aria-label="${esc(v.down.slice(2))}. Best is ${esc(v.best)}">${esc(v.down)}</span>`:'');
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig">${s.ow!==''?`${+s.ow===0?'BW':esc(s.ow)}${s.or!==''?` × ${esc(s.or)}`:' lb'}`:'—'}</span>
-    <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}" aria-label="Set ${j+1} current weight"><span>lb</span></label>
+    <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${startWeight(nameOfEx(ex))}"`:''} aria-label="Set ${j+1} current weight"><span>lb</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current reps"><span>reps</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div></div>`}
 function updateSet(el,s,ex,j){const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v)}
@@ -458,7 +460,7 @@ function renderDay(){
      h+=stuck?mascotCard(`${stuck[0]}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'nudge'):mascotCard(dayPick(LINES.start,sel),'flex')}
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n);
       const nt=ex.note||'',op=openNotes.has(n);
-      const rr=ex.rr||repRange(exOf(n),n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
+      const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
       return`${secH}<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
@@ -1075,6 +1077,50 @@ $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Ente
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
 loadEx().catch(()=>{});
 
+// ---------- your profile: sets the starting point; your own logged sets take over from there ----------
+const GOALS={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',health:'Overall health'},EXP={new:'New',lt1:'Under 1 yr',y13:'1–3 yrs',y3:'3+ yrs'};
+// rep ranges by goal (ACSM position stands): muscle 6–12 emphasis, strength heavier, health/beginners/older 10–15
+const RR={muscle:{heavy:[6,10],comp:[8,12],iso:[10,15],small:[12,20]},fat:{heavy:[6,10],comp:[8,12],iso:[10,15],small:[12,20]},
+  strength:{heavy:[3,6],comp:[5,8],iso:[8,12],small:[10,15]},health:{heavy:[8,12],comp:[8,12],iso:[10,15],small:[12,20]}};
+const kindOf=r=>r[0]===6&&r[1]===10?'heavy':r[0]===8?'comp':r[0]===10?'iso':'small';
+const nameOfEx=ex=>Object.keys(S.lib).find(k=>S.lib[k]===ex)||'';
+function recRange(ex,n){const pr=S.profile||{},g=pr.goal||'muscle',k=kindOf(repRange(exOf(n),n));let r=[...RR[g][k]];
+  if((+pr.age>=60||pr.exp==='new')&&(k==='heavy'||k==='comp'))r=g==='health'?[10,15]:[Math.max(r[0],8),Math.max(r[1],12)];
+  // learns: if you keep doing well past the top of the range (or below the bottom), the range follows you, within limits for your goal
+  const sess=ex.log.slice(-3);if(sess.length===3){const reps=sess.flatMap(x=>x.r.filter(v=>v!==''&&v!=null).map(Number));if(reps.length){const avg=reps.reduce((a,b)=>a+b,0)/reps.length;
+    if(avg>=r[1]+3){const sh=Math.min(6,Math.round((avg-r[1])/2)*2);r=[r[0]+sh,Math.min(r[1]+sh,k==='small'?30:20)]}
+    else if(avg<=r[0]-3&&r[0]>3){const sh=Math.min(4,Math.round((r[0]-avg)/2)*2);r=[Math.max(3,r[0]-sh),Math.max(r[0]-sh+3,r[1]-sh)]}}}
+  return r}
+// how much to add when a set reaches the top of its range: by lift type, then learned from the jumps you actually make
+function stepFor(ex,n,j,w){const s=n.toLowerCase();let inc=/squat|deadlift|leg press|hip thrust|lunge|calf|leg/.test(s)?10:/dumbbell|db /.test(s)?5:/barbell|bench|press|row/.test(s)&&!/cable|machine/.test(s)?5:(w>=60?5:2.5);
+  const {L}=setInfo(ex,j),jumps=[];for(let i=1;i<L.length;i++){const d=L[i].w-L[i-1].w;if(d>0)jumps.push(d)}
+  if(jumps.length>=2){jumps.sort((a,b)=>a-b);const med=jumps[Math.floor(jumps.length/2)];inc=Math.min(inc*2,Math.max(inc/2,Math.round(med/2.5)*2.5))}return inc}
+// starting weights: only where research norms exist (squat, bench, deadlift; bodyweight multiples by sex/age/experience), kept conservative
+const NORM={squat:{new:.75,lt1:1,y13:1.4,y3:1.75},bench:{new:.6,lt1:.8,y13:1.1,y3:1.35},dead:{new:1,lt1:1.25,y13:1.75,y3:2.1}},FEM={squat:.8,bench:.69,dead:.82};
+function startWeight(n){const pr=S.profile;if(!pr||!pr.weight)return'';const s=n.toLowerCase(),lift=/deadlift/.test(s)&&!/romanian|stiff/.test(s)?'dead':/bench press/.test(s)&&!/dumbbell|incline|decline/.test(s)?'bench':/squat/.test(s)&&/barbell|back|full/.test(s)?'squat':null;
+  if(!lift)return'';const ex=S.lib[n],rr=recRange(ex,n),age=+pr.age||30,af=age<=35?1:Math.max(.6,1-.01*(age-35));
+  const orm=pr.weight*NORM[lift][pr.exp||'lt1']*(pr.sex==='f'?FEM[lift]:1)*af,w=orm/(1+rr[0]/30)*.9;return Math.max(45,Math.round(w/5)*5)}
+const profDone=()=>!!(S.profile&&S.profile.age&&S.profile.weight);
+function profHtml(){const p=S.profile||{},seg=(k,opts,cur)=>`<div class="seg" style="margin:4px 0 10px">${Object.entries(opts).map(([v,l])=>`<button type="button" data-pf="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+  const lastW=(()=>{const b=[...S.bw].sort((a,c)=>a.date<c.date?-1:1);return!S.sample&&b.length?b[b.length-1].w:''})();
+  return`<p class="note" style="margin:0 0 10px">This sets your starting rep ranges and suggested weights. Once you log sets, the app learns from your own numbers instead.</p>
+    <div class="eg"><label class="w2"><small>Age</small><input id="pfAge" type="number" inputmode="numeric" value="${esc(p.age||'')}"></label>
+    <label class="w2"><small>Weight (lb)</small><input id="pfW" type="number" inputmode="decimal" value="${esc(p.weight||lastW)}"></label>
+    <label class="w2"><small>Height ft</small><input id="pfFt" type="number" inputmode="numeric" value="${esc(p.ft||'')}" placeholder="optional"></label>
+    <label class="w2"><small>Height in</small><input id="pfIn" type="number" inputmode="numeric" value="${esc(p.inch||'')}" placeholder="optional"></label></div>
+    <span class="cap" style="margin:8px 0 0">Sex</span>${seg('sex',{m:'Male',f:'Female'},p.sex||'m')}
+    <span class="cap">Lifting experience</span>${seg('exp',EXP,p.exp||'lt1')}
+    <span class="cap">Main goal</span>${seg('goal',GOALS,p.goal||'muscle')}
+    <button class="btn pri wide" id="pfSave">Save profile</button>`}
+function openProfile(){const el=$('#profile');$('#pfBody').innerHTML=profHtml();el.hidden=false;document.body.style.overflow='hidden'}
+document.body.insertAdjacentHTML('beforeend',`<div id="profile" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="pfTitle"><div class="mh"><h3 id="pfTitle">Your profile</h3><button class="ico" id="pfClose" aria-label="Close">×</button></div><div id="pfBody"></div></div></div>`);
+$('#pfClose').addEventListener('click',()=>{$('#profile').hidden=true;document.body.style.overflow=''});
+$('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
+  if(e.target.id==='pfSave'){const pick=k=>($(`#profile [data-pf=${k}][aria-pressed=true]`)||{}).dataset?.v,age=+$('#pfAge').value,w=+$('#pfW').value;
+    if(!(age>=13&&age<=100)||!(w>=60&&w<=600)){toast('Enter your age and weight');return}
+    S.profile={age,weight:w,ft:+$('#pfFt').value||'',inch:+$('#pfIn').value||'',sex:pick('sex')||'m',exp:pick('exp')||'lt1',goal:pick('goal')||'muscle'};save();
+    $('#profile').hidden=true;document.body.style.overflow='';renderDay();toast('Profile saved')}});
+
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
 function renderProgress(){const s=$('#exSel'),names=Object.keys(S.lib).filter(n=>S.lib[n].log.length),cur=names.includes(s.value)?s.value:names[0]||'';
@@ -1153,6 +1199,7 @@ function renderAll(){renderDays();renderDay();renderMeals();renderProgress();ren
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 checkGain();
 renderAll();
+$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())setTimeout(openProfile,400);
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>
