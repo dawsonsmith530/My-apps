@@ -49,6 +49,29 @@ export default {
         }
         return json({ user, token: await makeToken(env, user) });
       }
+      // foods the family added from package labels, keyed by barcode
+      const fm = url.pathname.match(/^\/api\/food\/(\d{6,14})$/);
+      if (fm) {
+        const key = 'f:' + fm[1].replace(/^0+/, '');
+        if (req.method === 'GET') { const v = await env.FORM_KV.get(key); return v ? new Response(v, { headers: { 'content-type': 'application/json' } }) : json({ error: 'Not found' }, 404); }
+        if (req.method === 'PUT') {
+          if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
+          const f = await req.json(), num = x => Math.max(0, Math.min(5000, +x || 0));
+          if (!f || typeof f.n !== 'string' || !f.sv) return json({ error: 'Bad food' }, 400);
+          const clean = { n: f.n.slice(0, 80), brand: String(f.brand || '').slice(0, 60), code: fm[1],
+            sv: { g: f.sv.g ? num(f.sv.g) : null, label: String(f.sv.label || '1 serving').slice(0, 40), cal: num(f.sv.cal), p: num(f.sv.p), c: num(f.sv.c), f: num(f.sv.f) },
+            per: f.per ? { cal: num(f.per.cal), p: num(f.per.p), c: num(f.per.c), f: num(f.per.f) } : null };
+          await env.FORM_KV.put(key, JSON.stringify(clean));
+          return json({ ok: true });
+        }
+      }
+      // USDA FoodData Central search, for phones that can't call it directly
+      if (url.pathname === '/api/fdc' && req.method === 'GET') {
+        const q = new URLSearchParams(url.search);
+        q.set('api_key', env.FDC_KEY || q.get('api_key') || 'DEMO_KEY');
+        const r = await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?' + q.toString(), { cf: { cacheTtl: 86400, cacheEverything: true } });
+        return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
+      }
       if (url.pathname === '/api/data') {
         const user = await checkToken(env, req);
         if (!user) return json({ error: 'Please sign in again' }, 401);
