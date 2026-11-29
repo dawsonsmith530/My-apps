@@ -1,0 +1,74 @@
+// FORM accounts: sign in and keep a cloud copy of each person's data in Workers KV.
+// Keys: u:<name> = login record, d:<name> = that person's app data, cfg:secret = token signing key.
+const enc = new TextEncoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const NAME = /^[a-z0-9._-]{3,24}$/;
+const MAX = 5 * 1024 * 1024;
+
+async function hashPass(pass, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 100000 }, key, 256));
+}
+async function secret(env) {
+  let s = await env.FORM_KV.get('cfg:secret');
+  if (!s) { s = rand(32); await env.FORM_KV.put('cfg:secret', s); }
+  return crypto.subtle.importKey('raw', enc.encode(s), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+async function makeToken(env, user) {
+  const body = `${user}.${Date.now() + 365 * 864e5}`;
+  return `${body}.${b64(await crypto.subtle.sign('HMAC', await secret(env), enc.encode(body)))}`;
+}
+async function checkToken(env, req) {
+  const t = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const [user, exp, sig] = t.split('.');
+  if (!user || !exp || !sig || +exp < Date.now()) return null;
+  const want = b64(await crypto.subtle.sign('HMAC', await secret(env), enc.encode(`${user}.${exp}`)));
+  return want === sig ? user : null;
+}
+const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      if (req.method === 'POST' && (url.pathname === '/api/signup' || url.pathname === '/api/login')) {
+        const { user: u0, pass } = await req.json();
+        const user = String(u0 || '').trim().toLowerCase();
+        if (!NAME.test(user)) return json({ error: 'Username: 3–24 letters or numbers' }, 400);
+        if (typeof pass !== 'string' || pass.length < 6 || pass.length > 200) return json({ error: 'Password must be at least 6 characters' }, 400);
+        const rec = await env.FORM_KV.get('u:' + user, 'json');
+        if (url.pathname === '/api/signup') {
+          if (rec) return json({ error: 'That username is taken' }, 409);
+          const salt = rand(16);
+          await env.FORM_KV.put('u:' + user, JSON.stringify({ salt, hash: await hashPass(pass, salt), created: Date.now() }));
+        } else if (!rec || !same(await hashPass(pass, rec.salt), rec.hash)) {
+          return json({ error: 'Wrong username or password' }, 401);
+        }
+        return json({ user, token: await makeToken(env, user) });
+      }
+      if (url.pathname === '/api/data') {
+        const user = await checkToken(env, req);
+        if (!user) return json({ error: 'Please sign in again' }, 401);
+        if (req.method === 'GET') {
+          const { value, metadata } = await env.FORM_KV.getWithMetadata('d:' + user);
+          return json({ data: value ? JSON.parse(value) : null, updated: (metadata && metadata.updated) || 0 });
+        }
+        if (req.method === 'PUT') {
+          const txt = await req.text();
+          if (txt.length > MAX) return json({ error: 'Too large' }, 413);
+          const d = JSON.parse(txt);
+          if (!d || !d.plan || !d.lib) return json({ error: 'Not FORM data' }, 400);
+          const updated = Date.now();
+          await env.FORM_KV.put('d:' + user, txt, { metadata: { updated } });
+          return json({ ok: true, updated });
+        }
+      }
+      return json({ error: 'Not found' }, 404);
+    } catch (e) {
+      return json({ error: 'Server error' }, 500);
+    }
+  }
+};

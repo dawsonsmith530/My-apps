@@ -265,11 +265,13 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
   <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
     <span class="cap" style="margin:6px 0">Profile</span><button class="btn wide" id="setProf">Your profile</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
+    <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
     <span class="cap" style="margin:16px 0 6px">Backup</span>
     <button class="btn wide" id="bkSave">Save backup file</button><button class="btn wide" id="bkLoad">Restore from file</button>
     <p class="note" id="bkNote">Saves everything (workouts, meals, weigh-ins) as a file. On iPhone choose “Save to Files” → iCloud Drive, so it survives deleting the app.</p>
     <button class="btn wide" id="copy">Copy backup</button><button class="btn wide" id="restore">Restore backup</button>
     <p class="note">Copy puts the same backup on your clipboard to paste into Notes.</p>
+    <div id="acct" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="acTitle"><div class="mh"><h3 id="acTitle">Sign in</h3><button class="ico" id="acClose" aria-label="Close">×</button></div><div id="acBody"></div></div></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
     <div id="sampleBox"><span class="cap" style="margin:16px 0 6px">Sample data</span>
       <p class="note" id="sampleNote" style="margin:0 0 8px">The weights and history shown are sample numbers so you can see how it works.</p>
@@ -316,7 +318,7 @@ function sample(){
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const NEW=!S||!S.plan;if(NEW)S=sample();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1900)};
 
 // one-time load of the user's Tuesday chest-emphasis plan (stars = sessions stuck)
@@ -584,7 +586,7 @@ let M;try{M=JSON.parse(localStorage.getItem(MKEY))}catch(e){}
 if(!M||!Array.isArray(M.plans)||!M.plans.length){const p=plan1();M={plans:[p],active:p.id,days:{}}}
 M.days=M.days||{};M.plans.forEach(p=>{p.shop=p.shop||{days:7,done:{},extra:[]}});
 {const d=new Date(today);d.setDate(d.getDate()-90);const cut=iso(d);Object.keys(M.days).forEach(k=>{if(k<cut)delete M.days[k]})}
-const msave=()=>{try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}};
+const msave=()=>{try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
 let mDate=todayIso,mSub='day',mEdit=false,delArm=false;
 const planById=id=>M.plans.find(p=>p.id===id);
 const curPlan=()=>{const r=M.days[mDate];return(r&&planById(r.plan))||planById(M.active)||M.plans[0]};
@@ -1171,7 +1173,7 @@ function startWeight(n){const pr=S.profile;if(!pr||!pr.weight)return'';const s=n
 const profDone=()=>!!(S.profile&&S.profile.age&&S.profile.weight);
 function profHtml(){const p=S.profile||{},seg=(k,opts,cur)=>`<div class="seg" style="margin:4px 0 10px">${Object.entries(opts).map(([v,l])=>`<button type="button" data-pf="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
   const lastW=(()=>{const b=[...S.bw].sort((a,c)=>a.date<c.date?-1:1);return!S.sample&&b.length?b[b.length-1].w:''})();
-  return`${S.fresh&&!S.profile?`<button class="btn wide" type="button" id="pfRestore">Have a backup? Restore it</button>`:''}<p class="note" style="margin:0 0 10px">This sets your starting rep ranges and suggested weights. Once you log sets, the app learns from your own numbers instead.</p>
+  return`${S.fresh&&!S.profile?`<button class="btn wide pri" type="button" id="pfSignIn">Have an account? Sign in</button><button class="btn wide" type="button" id="pfRestore">Restore from a backup file</button>`:''}<p class="note" style="margin:0 0 10px">This sets your starting rep ranges and suggested weights. Once you log sets, the app learns from your own numbers instead.</p>
     <label class="lbl" for="pfName" style="margin-top:0">First name</label><input class="txt" id="pfName" maxlength="20" autocomplete="given-name" placeholder="So the coach knows what to call you" value="${esc(p.name||'')}" style="margin-bottom:10px">
     <div class="eg"><label class="w2"><small>Age</small><input id="pfAge" type="number" inputmode="numeric" value="${esc(p.age||'')}"></label>
     <label class="w2"><small>Weight (lb)</small><input id="pfW" type="number" inputmode="decimal" value="${esc(p.weight||lastW)}"></label>
@@ -1284,7 +1286,7 @@ $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stri
 function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();sampleUI()}
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 // ---------- factory reset ----------
-function factoryReset(keep){const imports=S.imports||[];
+function factoryReset(keep){localStorage.removeItem('form-acct');const imports=S.imports||[];
   if(keep){Object.values(S.lib).forEach(e=>{e.sets=e.sets.map(()=>({ow:'',or:'',cw:'',cr:''}));e.log=[];delete e.rr;delete e.edb;e.real=true})}
   else{Object.keys(S.plan).forEach(d=>S.plan[d]={label:'',ex:[]});S.lib={}}
   Object.assign(S,{bw:[],sample:false,fresh:true,needTour:true,imports});delete S.profile;delete S.visit;delete S.swap;save();
@@ -1318,6 +1320,55 @@ $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(
 checkGain();
 renderAll();
 if(NEW){factoryReset(false)}
+// ---- account: a cloud copy of everything, so a new phone or a reinstall can sign in and get it back ----
+document.body.appendChild($('#acct'));let acReady=false;
+let AC=null;try{AC=JSON.parse(localStorage.getItem('form-acct'))}catch(e){}
+const acSave=()=>{if(AC)localStorage.setItem('form-acct',JSON.stringify(AC));else localStorage.removeItem('form-acct')};
+const api=async(path,opt={})=>{const r=await fetch('/api/'+path,{...opt,headers:{'content-type':'application/json',...(AC&&AC.token?{authorization:'Bearer '+AC.token}:{})}});
+  let d={};try{d=await r.json()}catch(e){}if(!r.ok){const er=new Error(d.error||(r.status===404?'Accounts aren’t set up on this site':'Couldn’t reach the server'));er.status=r.status;throw er}return d};
+let syncT=null,syncing=false;
+async function pushNow(){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;syncing=true;
+  try{const d=await api('data',{method:'PUT',body:bkText(),keepalive:true});AC.at=d.updated;AC.dirty=false;acSave();acctUi()}
+  catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}finally{syncing=false}}
+window.__sync=()=>{if(!AC||!AC.token||!acReady)return;if(!AC.dirty){AC.dirty=true;acSave()}clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AC&&AC.dirty)pushNow()});
+async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){AC.at=d.updated;acSave();bkApply(JSON.stringify(d.data))}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}acReady=true}
+const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
+function acctUi(){const b=$('#acctBox');if(!b)return;
+  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
+   :AC&&AC.user?`<p class="note" style="margin:0 2px 8px">Signed out of <b>${esc(AC.user)}</b>. Sign in again to keep syncing.</p><button class="btn wide pri" id="acIn">Sign in</button>`
+   :`<button class="btn wide" id="acIn">Sign in or create account</button><p class="note">Keeps a copy of your workouts, meals and weigh-ins online. Delete the app or get a new phone, sign in, and it all comes back.</p>`}
+function openAcct(mode){AC_MODE=mode||'in';const el=$('#acct');el.hidden=false;document.body.style.overflow='hidden';acRender()}
+let AC_MODE='in',AC_PEND=null;
+function acRender(err){const b=$('#acBody');$('#acTitle').textContent=AC_MODE==='choose'?'Which data?':AC_MODE==='up'?'Create account':'Sign in';
+  if(AC_MODE==='choose'){const P=AC_PEND;b.innerHTML=`<p class="note" style="margin:0 2px 12px">Your account already has saved data (last saved ${ago(P.updated)}). Which do you want on this phone?</p>
+    <button class="btn wide pri" id="acUseCloud">Use my saved account data</button><button class="btn wide" id="acUseLocal">Keep this phone's data and replace the saved copy</button>`;return}
+  b.innerHTML=`<label class="lbl" for="acUser">Username</label><input class="txt" id="acUser" autocapitalize="none" autocorrect="off" autocomplete="username" maxlength="24" value="${esc(AC&&AC.user||'')}">
+    <label class="lbl" for="acPass">Password</label><input class="txt" id="acPass" type="password" autocomplete="${AC_MODE==='up'?'new-password':'current-password'}" maxlength="200">
+    ${err?`<p class="note" style="color:#ff7a84;margin:8px 2px 0">${esc(err)}</p>`:''}
+    <button class="btn wide pri" id="acGo" style="margin-top:12px">${AC_MODE==='up'?'Create account':'Sign in'}</button>
+    <button class="btn wide" id="acFlip">${AC_MODE==='up'?'I already have an account':'New here? Create an account'}</button>
+    <p class="note">${AC_MODE==='up'?'Pick a username (3–24 letters or numbers) and a password of 6+ characters. Each person in the family makes their own account; nobody can see anyone else’s data.':'Use the username and password you created in FORM.'}</p>`}
+const closeAcct=()=>{$('#acct').hidden=true;document.body.style.overflow=''};
+async function acGo(){const user=$('#acUser').value.trim().toLowerCase(),pass=$('#acPass').value,btn=$('#acGo');btn.disabled=true;btn.textContent='One sec…';
+  try{const r=await api(AC_MODE==='up'?'signup':'login',{method:'POST',body:JSON.stringify({user,pass})});AC={user:r.user,token:r.token,at:0,dirty:false};acSave();
+    const d=await api('data');
+    if(d.data){const blank=!!S.fresh&&!S.profile;if(blank){AC.at=d.updated;acSave();closeAcct();bkApply(JSON.stringify(d.data));return}AC_PEND=d;AC_MODE='choose';acRender();return}
+    await pushNow();closeAcct();acctUi();toast(AC_MODE==='up'?'Account created. You’re backed up':'Signed in. You’re backed up')}
+  catch(e){acRender(e.message)}}
+$('#acct').addEventListener('click',async e=>{const id=e.target.id;
+  if(id==='acct'||id==='acClose')closeAcct();
+  else if(id==='acGo')acGo();
+  else if(id==='acFlip'){AC_MODE=AC_MODE==='up'?'in':'up';acRender()}
+  else if(id==='acUseCloud'){AC.at=AC_PEND.updated;acSave();closeAcct();bkApply(JSON.stringify(AC_PEND.data))}
+  else if(id==='acUseLocal'){await pushNow();closeAcct();acctUi();toast('Saved this phone’s data to your account')}});
+$('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='acPass')acGo()});
+document.addEventListener('click',e=>{const id=e.target.id;
+  if(id==='acIn'){$('#settings').hidden=true;openAcct(AC&&AC.user?'in':'up')}
+  else if(id==='acSync'){pushNow().then(()=>toast('Synced'))}
+  else if(id==='acOut'){if(AC.dirty)pushNow();AC={user:AC.user};acSave();acctUi();toast('Signed out')}
+  else if(id==='pfSignIn'){$('#profile').hidden=true;openAcct('in')}});
+acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())setTimeout(openProfile,400);else if(S.needTour)setTimeout(()=>openTour(0),400);
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
