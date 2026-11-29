@@ -461,14 +461,22 @@ function decide(t){if(t.rate==null)return null;const W=t.avg;
   return{dc:0,why:`Gaining ${fmt(t.rate)} lb/week, right in the ${LOW}–${HIGH} range`}}
 // portions: spread a carb (or fat) change evenly over foods weighed in g/oz/ml that are mostly that macro; skip condiments and count-based foods
 const COND=/ketchup|mustard|sauce|syrup|dressing|mayo|seasoning|spice|salt/i;
-function scalable(x,k){const cal=+x.cal||0;if(!cal||!['g','oz','ml'].includes(String(x.u).toLowerCase())||COND.test(x.n))return false;
-  return k==='c'?x.c*4/cal>=0.6&&x.c>=10:x.f*9/cal>=0.6&&x.p*4/cal<0.25&&x.f>=3}
-function portionChanges(p,dc,df){const out=[];[['c',dc],['f',df]].forEach(([k,d])=>{if(!d)return;const its=allItems(p).filter(x=>scalable(x,k));if(!its.length)return;const share=d/its.length;
-  its.forEach(x=>{const step=x.q>=50?5:1,nq=Math.max(step,Math.round(x.q*(x[k]+share)/x[k]/step)*step);if(nq!==x.q)out.push({id:x.id,n:x.n,u:x.u,from:x.q,to:nq,f:nq/x.q})})});return out}
+function scalable(x,k){const cal=+x.cal||0;if(!cal||!(+x.q>0)||!['g','oz','ml'].includes(String(x.u).toLowerCase())||COND.test(x.n))return false;
+  return k==='c'?x.c*4/cal>=0.6&&x.c>=10:k==='f'?x.f*9/cal>=0.6&&x.p*4/cal<0.25&&x.f>=3:x.p*4/cal>=0.5&&x.p>=10}
+// solve portions so the plan's foods total the target carbs, fat and protein (whole grams).
+// each macro's gap is split evenly across its foods; side macros (fat in oats, etc.) are counted, so it repeats until it settles
+function portionChanges(p,tg){const orig=allItems(p),W=orig.map(x=>({id:x.id,n:x.n,u:x.u,q0:+x.q,q:+x.q,r:{p:(+x.p||0)/x.q,c:(+x.c||0)/x.q,f:(+x.f||0)/x.q}}));
+  const groups=['c','f','p'].map(k=>[k,W.filter((w,i)=>scalable(orig[i],k))]).filter(([k,L])=>L.length&&tg[k]!=null);
+  const tot=k=>W.reduce((a,w)=>a+(w.q0?w.r[k]*w.q:0),0);
+  for(let it=0;it<12;it++)groups.forEach(([k,L])=>{const need=tg[k]-tot(k);if(Math.abs(need)<0.01)return;const sh=need/L.length;L.forEach(w=>{w.q=Math.max(1,w.q+sh/w.r[k])})});
+  W.forEach(w=>{if(w.q!==w.q0)w.q=Math.round(w.q)});
+  for(let it=0;it<3;it++)groups.forEach(([k,L])=>{const best=L.reduce((a,w)=>w.r[k]>a.r[k]?w:a),need=tg[k]-tot(k);best.q=Math.max(1,best.q+Math.round(need/best.r[k]))});
+  return W.filter(w=>w.q!==w.q0).map(w=>({id:w.id,n:w.n,u:w.u,from:w.q0,to:w.q,f:w.q/w.q0}))}
+function previewTotals(p,ch){const m=new Map(ch.map(c=>[c.id,c.f]));return addUp(allItems(p).map(x=>{const f=m.get(x.id)||1;return{cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f}}))}
 function scaleItems(p,ch){ch.forEach(c=>{const x=allItems(p).find(i=>i.id===c.id);if(!x)return;['cal','p','c','f'].forEach(k=>x[k]=Math.round(x[k]*c.f*10)/10);x.q=c.to;x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*c.f)} g cooked`)})}
 function applyAdj(d){const W=trend().avg||curW(),before={},after={},items={};
   M.plans.forEach(p=>{before[p.id]={...p.goal};const ng=mk(PRO,fatFor(W),Math.max(0,Math.round(p.goal.c+d.dc)));
-    const ch=portionChanges(p,ng.c-p.goal.c,ng.f-p.goal.f);items[p.id]=ch.map(c=>({...allItems(p).find(i=>i.id===c.id)}));scaleItems(p,ch);
+    const ch=portionChanges(p,ng);items[p.id]=ch.map(c=>({...allItems(p).find(i=>i.id===c.id)}));scaleItems(p,ch);if(ch.length)ng.cal=Math.round(addUp(allItems(p)).cal);
     p.goal=ng;after[p.id]={...p.goal}});
   if(d.maint)M.gain.maint=true;M.gain.last={date:todayIso};M.gain.hist.unshift({date:todayIso,dc:d.dc,why:d.why,maint:!!d.maint,before,after,items});M.gain.hist=M.gain.hist.slice(0,12);msave()}
 function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{if(h.before[p.id])p.goal={...h.before[p.id]};(h.items&&h.items[p.id]||[]).forEach(o=>{const x=allItems(p).find(i=>i.id===o.id);if(x)Object.assign(x,o)})});if(h.maint)M.gain.maint=false;
@@ -482,7 +490,7 @@ function pending(){if(S.sample)return null;const t=trend(),W=t.avg,g=M.gain;if(W
   if(g.mile==null){g.mile=Math.floor(W/5)*5;msave()}
   if(!g.maint&&W>=g.mile+5){const m=Math.floor(W/5)*5,df=fatFor(W)-curPlan().goal.f;return{kind:'mile',mile:m,dc:Math.max(0,25-Math.round(Math.max(0,df)*9/4)),why:`Hit ${m} lb: about +100 calories from the table`}}
   const d=decide(t);if(d&&!d.maint&&(d.dc||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO)))return{kind:'rate',...d,why:d.dc?d.why:'Fat stepped up with your body weight'};return null}
-function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur=p.goal,nw=mk(PRO,fatFor(W),Math.max(0,cur.c+s.dc)),dcal=nw.cal-cur.cal,sg=x=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x));
+function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur=p.goal,nw=mk(PRO,fatFor(W),Math.max(0,cur.c+s.dc)),pc0=portionChanges(p,nw),_c=pc0.length?(nw.cal=Math.round(previewTotals(p,pc0).cal)):0,dcal=nw.cal-cur.cal,sg=x=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x));
   const head=s.kind==='goal'?`🏆 You made it to ${GOALW} lb!`:s.kind==='mile'?`🎉 You hit ${s.mile} lb!`:s.dc>0?'📈 Time for more fuel':s.dc<0?'⚖️ Time to ease off a little':'🔧 Small macro update';
   const body=s.kind==='goal'?`Huge work. You reached your goal. To hold your weight here, cut about 250 calories, mostly from carbs.`
     :s.kind==='mile'?`That's another 5 lb on the scale. Nice work! Your plan calls for about 100 more calories at this weight${nw.f>cur.f?', split between a little more fat and carbs':', all from carbs'}.`
@@ -491,7 +499,8 @@ function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur
   const cell=(l,a,b,u='')=>`<div style="background:var(--bg)"><small>${l}</small><b>${fmt(b)}${u}</b><small>${a===b?'no change':`${sg(b-a)}${u} from ${fmt(a)}`}</small></div>`;
   return`<div class="meal sug"><div class="mh"><h3>${head}</h3></div><p class="note" style="margin:0 0 8px;color:var(--ink)">${body}</p>
     <div class="mac" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px">${cell('Calories',cur.cal,nw.cal)}${cell('Carbs',cur.c,nw.c,'g')}${cell('Protein',cur.p,nw.p,'g')}${cell('Fat',cur.f,nw.f,'g')}</div>
-    ${(()=>{const ch=portionChanges(p,nw.c-cur.c,nw.f-cur.f);return`<span class="cap" style="margin:4px 0">Portion changes${M.plans.length>1?` (${esc(p.name)})`:''}</span>`+(ch.length?`<ul style="margin:4px 0 10px;padding-left:18px;font-size:14px">${ch.map(c=>`<li style="margin:3px 0">${esc(c.n)}: ${fmt(c.from)} → <b>${fmt(c.to)} ${esc(c.u)}</b></li>`).join('')}</ul>`:`<p class="note" style="margin:4px 0 10px">No foods on this plan are easy to resize, so the change will show as macros left to fill.</p>`)})()}
+    ${(()=>{const ch=portionChanges(p,nw),t=previewTotals(p,ch),ok=(a,b)=>Math.abs(a-b)<1?' ✓':'';return`<span class="cap" style="margin:4px 0">Portion changes${M.plans.length>1?` (${esc(p.name)})`:''}</span>`+(ch.length?`<ul style="margin:4px 0 8px;padding-left:18px;font-size:14px">${ch.map(c=>`<li style="margin:3px 0">${esc(c.n)}: ${fmt(c.from)} → <b>${fmt(c.to)} ${esc(c.u)}</b></li>`).join('')}</ul>`:`<p class="note" style="margin:4px 0 8px">No foods on this plan are easy to resize, so the change will show as macros left to fill.</p>`)+
+      `<span class="cap" style="margin:4px 0">Your foods will actually total</span><p style="margin:2px 0 10px;font-size:14px;font-weight:600">${fmt(Math.round(t.cal))} cal · ${fmt(t.p)}P${ok(t.p,nw.p)} · ${fmt(t.c)}C${ok(t.c,nw.c)} · ${fmt(t.f)}F${ok(t.f,nw.f)}</p>`})()}
     <div class="row" style="flex-wrap:nowrap"><button class="btn pri" style="flex:1" data-act="sok">Approve</button><button class="btn" style="flex:1" data-act="sno">Not now</button></div>
     <p class="note" style="margin:8px 0 0">Approving updates your targets and portions on all your meal plans, and the shopping list follows. Nothing changes until you tap Approve, and Undo puts everything back.</p></div>`}
 function approveSug(){const s=pending();if(!s)return;applyAdj(s);if(s.kind==='mile')M.gain.mile=s.mile;M.gain.snooze=null;msave();toast(s.dc>0?'Macros raised. Eat up!':'Macros updated')}
@@ -567,7 +576,7 @@ function shopHtml(p){const s=p.shop,d=s.days;
 function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carbs',f:'Fat'};
   let h=`<label class="lbl" for="pName">Plan name</label><input class="txt" id="pName" maxlength="20" value="${esc(p.name)}">
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
-    <div class="row" style="justify-content:space-between"><span class="note">Plan adds up to ${macLine(t)}</span><button class="btn sm" data-act="usetotals">Use as goals</button></div>`;
+    <div class="row" style="justify-content:space-between"><span class="note">Plan adds up to ${macLine(t)}</span><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn sm" data-act="fitplan">Fit portions to goals</button><button class="btn sm" data-act="usetotals">Use as goals</button></div></div>`;
   h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="delmeal" aria-label="Delete ${esc(m.n)}">×</button></div>
     ${m.items.map((x,ii)=>`<div class="efood" data-ii="${ii}"><div class="eg">
       <label class="w4"><small>Food</small><input data-ik="n" value="${esc(x.n)}" placeholder="e.g. Chicken breast"></label>
@@ -609,6 +618,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'newplan':{const c=JSON.parse(JSON.stringify(p));c.id=uid();let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;c.name='Plan '+n;
       c.meals.forEach(m=>{m.id=uid();m.items.forEach(x=>x.id=uid())});c.shop={days:7,done:{},extra:[]};M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;
       mEdit=true;toast(`${c.name} starts as a copy of ${p.name}`);break}
+    case'fitplan':{const ch=portionChanges(p,p.goal);scaleItems(p,ch);if(ch.length)p.goal.cal=Math.round(addUp(allItems(p)).cal);toast(ch.length?`Resized ${ch.length} foods to hit your goals`:'Already on target');break}
     case'usetotals':{const s=addUp(allItems(p));p.goal={cal:Math.round(s.cal),p:Math.round(s.p),c:Math.round(s.c),f:Math.round(s.f)};break}
     case'delmeal':p.meals.splice(+t.closest('[data-mi]').dataset.mi,1);break;
     case'addmeal':p.meals.push({id:uid(),n:'New meal',items:[]});break;
