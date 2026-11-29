@@ -208,7 +208,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
 @media (prefers-reduced-motion:no-preference){.eagle{animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}}
 /* FORM brand */
 :root,:root[data-theme=light]{--org:#5fd38a;--ok:#5fd38a}
-.brand{display:flex;align-items:center;gap:12px;margin:2px 0 4px}.brand svg{width:40px;height:40px;flex:none}
+.brand{display:flex;align-items:center;gap:12px;margin:2px 0 4px}.gear{margin-left:auto;color:var(--mute)}.brand svg{width:40px;height:40px;flex:none}
 .wm{font-family:Michroma,"Plus Jakarta Sans",system-ui,sans-serif;font-size:21px;letter-spacing:.45em;color:#fff;line-height:1}
 .meter i{background:var(--ok)}.m-p .meter i{background:#ececef}.m-c .meter i{background:#4f8ff7}.m-f .meter i{background:#9b7bf5}
 .sug{border-color:#223428;background:linear-gradient(160deg,#152219,#17171b 60%)}
@@ -217,7 +217,7 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
 </head>
 <body>
 <header><div class="hin">
-  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd1d6"/><stop offset="1" stop-color="#8a8d94"/></linearGradient></defs><g fill="url(#fmark)"><path d="M33 18H98L86 33H21Z"/><path d="M27 42H76L64 56H37L9 88Z"/></g></svg><span class="wm">FORM</span></div>
+  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd1d6"/><stop offset="1" stop-color="#8a8d94"/></linearGradient></defs><g fill="url(#fmark)"><path d="M33 18H98L86 33H21Z"/><path d="M27 42H76L64 56H37L9 88Z"/></g></svg><span class="wm">FORM</span><button class="ico gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.5a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1-2.6c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 0 0 2.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <h1 id="greet" hidden></h1>
   <p id="sub"></p>
   <nav role="tablist">
@@ -248,9 +248,16 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
     <form class="add" id="bwForm"><input id="bwIn" type="number" step="0.1" inputmode="decimal" placeholder="Today's weight (lb)" aria-label="Body weight in pounds"><button class="btn pri">Log</button></form>
     <ul class="hist" id="bwList"></ul>
   </section>
-  <hr style="border:0;border-top:1px solid var(--line);margin:30px 0 14px">
-  <p class="note" id="sampleNote">The weights and history shown are sample numbers so you can see how it works.</p>
-  <div class="row"><button class="btn" id="clearSample">Clear sample numbers</button><button class="btn" id="copy">Copy backup</button><button class="btn" id="restore">Restore backup</button></div>
+  <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
+    <span class="cap" style="margin:6px 0">Backup</span>
+    <button class="btn wide" id="copy">Copy backup</button><button class="btn wide" id="restore">Restore backup</button>
+    <p class="note">Copy saves all your workouts, meals and weigh-ins to your clipboard. Paste it into Notes to keep it safe.</p>
+    <div id="sampleBox"><span class="cap" style="margin:16px 0 6px">Sample data</span>
+      <p class="note" id="sampleNote" style="margin:0 0 8px">The weights and history shown are sample numbers so you can see how it works.</p>
+      <button class="btn wide" id="clearSample" style="color:#ff7a84">Clear sample numbers</button>
+      <div id="clearConfirm" hidden><p style="margin:10px 2px 8px;font-weight:700">Are you sure?</p><p class="note" style="margin:0 2px 10px">This deletes the sample weights, history and weigh-ins. Your workout plan is kept. This can't be undone.</p>
+        <div class="row" style="flex-wrap:nowrap"><button class="btn" style="flex:1" id="clearNo">Cancel</button><button class="btn pri" style="flex:1;background:#ff5a64;border-color:#ff5a64;color:#fff" id="clearYes">Yes, clear</button></div></div></div>
+  </div></div>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -1001,8 +1008,13 @@ $('#bwForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;
   document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
   ['today','meals','progress','body'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals()});
-function sampleUI(){$('#sampleNote').hidden=!S.sample;$('#clearSample').hidden=!S.sample}
-$('#clearSample').addEventListener('click',()=>{Object.values(S.lib).forEach(x=>{x.sets=blankSets();x.log=[]});S.bw=[];S.sample=false;save();renderAll();toast('Cleared — your plan is kept')});
+function sampleUI(){$('#sampleBox').hidden=!S.sample}
+const openSet=()=>{$('#clearConfirm').hidden=true;$('#clearSample').hidden=false;sampleUI();$('#settings').hidden=false;document.body.style.overflow='hidden'};
+const closeSet=()=>{$('#settings').hidden=true;document.body.style.overflow=''};
+$('#gear').addEventListener('click',openSet);$('#setClose').addEventListener('click',closeSet);$('#settings').addEventListener('click',e=>{if(e.target.id==='settings')closeSet()});
+$('#clearSample').addEventListener('click',()=>{$('#clearSample').hidden=true;$('#clearConfirm').hidden=false});
+$('#clearNo').addEventListener('click',()=>{$('#clearConfirm').hidden=true;$('#clearSample').hidden=false});
+$('#clearYes').addEventListener('click',()=>{Object.values(S.lib).forEach(x=>{x.sets=blankSets();x.log=[]});S.bw=[];S.sample=false;S.visit=null;save();closeSet();renderAll();toast('Cleared — your plan is kept')});
 $('#restore').addEventListener('click',async()=>{let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
   if(!txt||txt.trim()[0]!=='{')txt=prompt('Paste your FORM / Lift Log backup:')||'';if(!txt.trim())return;
   try{const d=JSON.parse(txt);if(!d.plan||!d.lib)throw 0;const meals=d.meals;delete d.meals;localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
