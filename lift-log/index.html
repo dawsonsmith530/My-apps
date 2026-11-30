@@ -272,6 +272,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .sesbar{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
 .chipb{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px inherit;cursor:pointer;min-height:38px}
 .chipb.on{background:#fff;color:#0a0a0c;border-color:#fff}
+.ico.undo1{font-size:22px;color:var(--ink)}.ico.undo1[hidden]{display:none}
 .ex.ss{border-left:3px solid #fff}.ex.ss1{margin-bottom:6px!important}
 .durs button{display:block;width:100%;text-align:left}
 </style>
@@ -807,9 +808,20 @@ function setView0(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1
   const k=Math.max(0,n+(n?(+s.adj||0):0));if(k>=1)return{cls:'',style:'',cnt:k,pill:'stuck',text:`Stuck ×${k}`};
   return{cls:'',style:'',cnt:0,pill:'',text:''}}
 const vals=ex=>({w:ex.sets.map(s=>s.cw),r:ex.sets.map(s=>s.cr)});
+// ---- step-by-step undo, per exercise. Each change (a typed weight or reps, a stuck-count tap, a recorded session) is one step. ----
+const snapEx=n=>{const ex=S.lib[n],v=S.visit&&S.visit.day===sel?S.visit:null;return{sets:JSON.parse(JSON.stringify(ex.sets)),logLen:ex.log.length,last:ex.log.length?JSON.stringify(ex.log[ex.log.length-1]):null,
+  v:v?{e:!!v.edited[n],r:v.reopen[n]||'',d:!!(v.done||{})[n],t:!!(v.touched||{})[n]}:null}};
+const sameSnap=(a,b)=>a&&b&&a.logLen===b.logLen&&a.last===b.last&&JSON.stringify(a.sets)===JSON.stringify(b.sets);
+function recordEx(n){const ex=S.lib[n];if(!ex||editing)return;const h=ex.hist||(ex.hist=[]),sn=snapEx(n);if(!sameSnap(h[h.length-1],sn)){h.push(sn);if(h.length>40)h.shift()}}
+function canUndo(n){const ex=S.lib[n];if(!ex||!ex.hist)return false;const c=snapEx(n);return ex.hist.some(x=>!sameSnap(x,c))}
+function undoEx(n){const ex=S.lib[n],h=ex&&ex.hist;if(!h)return false;const c=snapEx(n);while(h.length&&sameSnap(h[h.length-1],c))h.pop();const sn=h.pop();if(!sn)return false;
+  ex.sets=JSON.parse(JSON.stringify(sn.sets));if(ex.log.length>sn.logLen)ex.log.length=sn.logLen;if(sn.last&&ex.log.length===sn.logLen)ex.log[sn.logLen-1]=JSON.parse(sn.last);
+  const v=S.visit;if(v&&v.day===sel){const f=sn.v||{e:false,r:'',d:false,t:false};if(f.e)v.edited[n]=true;else delete v.edited[n];if(f.r)v.reopen[n]=f.r;else delete v.reopen[n];
+    v.done=v.done||{};if(f.d)v.done[n]=true;else delete v.done[n];v.touched=v.touched||{};if(f.t)v.touched[n]=true;else delete v.touched[n];v.snap[n]=vals(ex)}
+  save();return true}
 function startVisit(){S.visit={day:sel,date:todayIso,edited:{},snap:{},reopen:{}};shownList().forEach(n=>{if(S.lib[n])S.visit.snap[n]=vals(S.lib[n])});save()}
 // moving to a different exercise ends the previous exercise's session
-function commitEx(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||!(v.edited[n]||v.reopen[n]))return;const {w,r}=vals(ex);
+function commitEx(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||!(v.edited[n]||v.reopen[n]))return;recordEx(n);const {w,r}=vals(ex);
   if(w.some(x=>x!=='')){ex.log.push({date:v.reopen[n]||v.date,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}
   delete v.edited[n];delete v.reopen[n];v.snap[n]=vals(ex);v.done=v.done||{};v.done[n]=true;save()}
 function refreshEx(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el||editing)return;const ex=S.lib[n];
@@ -891,7 +903,7 @@ function renderDay(){
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n],M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
-      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}: swap, undo, fix">⋯</button></div>
+      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1" aria-label="Undo last change to ${esc(n)}"${canUndo(n)?'':' hidden'}>↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}">⋯</button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · tap ⋯ to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
       ${tgtHtml(ex,rr)}
@@ -903,6 +915,9 @@ function renderDay(){
 }
 $('#styBtn').addEventListener('click',()=>openProgs(false));
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,'proud');sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
+$('#day').addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('.ex input[data-k]')&&!editing){const c=t.closest('.ex');if(c)recordEx(exAt(+c.dataset.i))}});
+$('#day').addEventListener('input',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing&&e.target.matches('input[data-k]')){const u=c.querySelector('.undo1');if(u)u.hidden=false}});
+$('#day').addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing){const u=c.querySelector('.undo1');if(u)u.hidden=!canUndo(exAt(+c.dataset.i))}});
 $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
   if(t.id==='dayLabel'){S.plan[sel].label=t.value.trim();save();renderDays();return}
@@ -929,10 +944,11 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.dataset.tip){(S.tips=S.tips||{})[t.dataset.tip]=1;save();renderDay();return}
   const b=t.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
+  if(b.dataset.act==='undo1'){const n=exAt(+b.closest('.ex').dataset.i);if(undoEx(n)){renderDay();if(typeof renderProgress==='function')renderProgress();toast(canUndo(n)?'Undone. Tap ↶ again to keep going.':'Undone')}return}
   if(b.dataset.act==='more'){openActions(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='note'){const n=exAt(+b.closest('.ex').dataset.i);if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
     if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
-  if(b.dataset.act==='plus'||b.dataset.act==='minus'){const row=b.closest('[data-s]'),j=+row.dataset.s,ex=S.lib[exAt(+b.closest('.ex').dataset.i)],s=ex.sets[j],{n}=setInfo(ex,j);
+  if(b.dataset.act==='plus'||b.dataset.act==='minus'){recordEx(exAt(+b.closest('.ex').dataset.i));const row=b.closest('[data-s]'),j=+row.dataset.s,ex=S.lib[exAt(+b.closest('.ex').dataset.i)],s=ex.sets[j],{n}=setInfo(ex,j);
     if(!n){toast('Not stuck right now');return}s.adj=Math.max(-n,(+s.adj||0)+(b.dataset.act==='plus'?1:-1));save();updateSet(row,s,ex,j);return}
   const ex=S.plan[sel].ex,i=+b.closest('.ex').dataset.i;
   if(b.dataset.act==='del')ex.splice(i,1);
@@ -1698,10 +1714,7 @@ function hxRender(){const b=$('#hxBody');let h='';
   else if(HX.view==='style'){$('#hxTitle').textContent=HX.back?'More plans':HX.first?'Starting program':'Training plan';h=styleHtml()}
   else if(HX.view==='swap'){$('#hxTitle').textContent=`Swap ${HX.name}`;h=swapHtml(HX.name)}
   else if(HX.view==='actions'){$('#hxTitle').textContent=HX.name;const ex=S.lib[HX.name],v=S.visit,changed=v&&v.day===sel&&v.edited[HX.name],reo=v&&v.reopen[HX.name],last=ex&&ex.log[ex.log.length-1];
-    h=(changed?`<button class="btn wide" data-hx="undo">↩︎ Undo this session's changes</button><p class="note" style="margin:4px 2px 10px">Puts the numbers back to what they were when you opened this workout.</p>`:'')+
-      (reo?`<p class="note" style="margin:4px 2px 10px">Fixing your ${nice(reo)} session. Correct the numbers, then switch workouts to record it again.</p>`:
-       last&&!changed?`<button class="btn wide" data-hx="reopen">✎ Fix last session (${nice(last.date)})</button><p class="note" style="margin:4px 2px 10px">Takes back the last recorded session so you can correct it. Only the corrected numbers count toward progress.</p>`:'')+
-      (!changed&&!reo&&!last&&!(ex&&ex.skill)?`<p class="note">Nothing to undo yet.</p>`:'')+(ex&&ex.skill?skillMenu(ex.skill):'')+swapBtn(HX.name)+barBtn(HX.name)+`<div style="height:6px"></div>`}
+    h=(ex&&ex.skill?skillMenu(ex.skill):'')+swapBtn(HX.name)+barBtn(HX.name)+`<div style="height:6px"></div>`}
   else if(HX.view==='howto'){$('#hxTitle').textContent=HX.name;h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong exercise? Pick a different one</button>`}
   else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Match ${HX.pick}`:`Add to ${FULL[HX.forDay]}`;
     h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" value="${esc(HX.q)}" autocomplete="off">
