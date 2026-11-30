@@ -65,6 +65,20 @@ export default {
           return json({ ok: true });
         }
       }
+      // Walmart product links the family has matched to foods, shared so each food is linked once
+      if (url.pathname === '/api/wm') {
+        const lib = (await env.FORM_KV.get('wmlib', 'json')) || {};
+        if (req.method === 'GET') return json(lib);
+        if (req.method === 'PUT') {
+          if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
+          const b = await req.json(), n = String((b && b.n) || '').toLowerCase().slice(0, 80).trim();
+          if (!n) return json({ error: 'Bad item' }, 400);
+          if (b.id && /^\d{5,14}$/.test(String(b.id))) lib[n] = { id: String(b.id), qty: Math.max(1, Math.min(50, parseInt(b.qty) || 1)) };
+          else delete lib[n];
+          await env.FORM_KV.put('wmlib', JSON.stringify(lib));
+          return json({ ok: true });
+        }
+      }
       // read a Nutrition Facts label from a photo
       if (url.pathname === '/api/label' && req.method === 'POST') {
         if (!env.AI) return json({ error: 'Label reading is not set up' }, 503);
