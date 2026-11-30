@@ -686,7 +686,7 @@ const baseShown=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf
 // Older lifters recover a little slower between sets, so rest grows +15 s from 40 and +30 s from 60.
 const dayCfg=d=>((S.dayCfg||(S.dayCfg={}))[d]||(S.dayCfg[d]={}));
 const MUSG={chest:'chest',lats:'back','middle back':'back','lower back':'lowback',traps:'back',shoulders:'shoulders',biceps:'biceps',triceps:'triceps',forearms:'arms',quadriceps:'quads',hamstrings:'hams',glutes:'glutes',calves:'calves',abdominals:'core',abductors:'glutes',adductors:'quads',neck:'neck'};
-const MUS_RULES=[['hams',/leg curl|hamstring|romanian|stiff-leg|nordic|good morning/],['calves',/calf/],['lowback',/back extension|hyperextension|reverse hyper/],['glutes',/hip thrust|glute|bridge|abduct|leg(ged)?.*kickback/],
+const MUS_RULES=[['back',/muscle-up|lever|explosive pull/],['shoulders',/handstand|pike push/],['core',/l-sit|dragon flag|hollow|knee raise|side plank/],['quads',/pistol/],['chest',/one-arm push-up|archer push/],['triceps',/diamond push|bench dip/],['hams',/leg curl|hamstring|romanian|stiff-leg|nordic|good morning/],['calves',/calf/],['lowback',/back extension|hyperextension|reverse hyper/],['glutes',/hip thrust|glute|bridge|abduct|leg(ged)?.*kickback/],
   ['quads',/squat|lunge|leg press|leg extension|step.?up|hack|sissy/],['shoulders',/shoulder|lateral|rear delt|reverse.*fl[iy]|overhead press|military|arnold|face pull|upright row|front raise/],
   ['triceps',/tricep|pushdown|skull|kickback|\bdips?\b|lying triceps/],['biceps',/curl/],['chest',/bench|chest|\bfly|flye|push-up|pec|butterfly|crossover/],
   ['back',/\brows?\b|pulldown|pull-up|chin-up|\blats?\b|deadlift|shrug|pullover|straight-arm/],['core',/plank|crunch|leg raise|dead bug|pallof|sit-up|ab wheel|rollout/]];
@@ -727,11 +727,15 @@ const FILL_POOL={chest:['Cable Chest Fly','Incline Dumbbell Bench Press','Machin
   shoulders:['Dumbbell Lateral Raise','Face Pull','Reverse Machine Flyes'],biceps:['EZ-Bar Curl','Dumbbell Hammer Curl','Incline Dumbbell Curl'],triceps:['Cable Triceps Pushdown','Overhead Cable Triceps Extension'],
   quads:['Leg Extension','Leg Press','Goblet Squat'],hams:['Lying Leg Curl','Seated Leg Curl','Romanian Deadlift'],glutes:['Barbell Hip Thrust','Barbell Glute Bridge'],calves:['Standing Calf Raise','Seated Calf Raise'],
   core:['Hanging Leg Raise','Cable Crunch','Pallof Press','Plank','Dead Bug']};
+const BW_POOL={chest:['Push-Up','Dips','Decline Push-Up'],back:['Inverted Row','Pull-Up','Chin-Up'],shoulders:['Pike Push-Up'],biceps:['Chin-Up'],triceps:['Diamond Push-Up','Bench Dips'],
+  quads:['Bulgarian Split Squat (Bodyweight)','Walking Lunge','Jump Squat'],hams:['Ball Leg Curl'],glutes:['Single-Leg Glute Bridge'],calves:['Single-Leg Calf Raise'],core:['Hanging Knee Raise','Plank','Side Plank','Dead Bug']};
 const PARTNERS={chest:['triceps','shoulders'],shoulders:['triceps','shoulders'],triceps:['shoulders'],back:['biceps','shoulders'],biceps:['back'],quads:['calves','core'],hams:['calves','core','glutes'],glutes:['core','hams']};
-const fillable=()=>{const st=S.style||'gym';return!(st.startsWith('p:')&&PROGRAMS[st.slice(2)])&&!['cal','adv'].includes(st)};
+const fillable=()=>{const st=S.style||'gym';return!(st.startsWith('p:')&&PROGRAMS[st.slice(2)])};
+const bwPlan=()=>['cal','adv'].includes(S.style||'gym');
 const fillMemo=new Map();
 function computeFill(day,base,cfg,pairFn,timeFn){const pr=S.profile||{},age=+pr.age||30,goal=S.style==='p:sci'&&S.sci?S.sci.goal:(pr.goal||'muscle'),easy=pr.exp==='new'||age>=60;
-  const key=JSON.stringify([day,base,cfg.min,cfg.ss,cfg.skip,age,goal,easy,ORDER.map(d=>S.plan[d].ex)]);if(fillMemo.has(key))return fillMemo.get(key).slice();
+  const POOL=bwPlan()?BW_POOL:FILL_POOL;
+  const key=JSON.stringify([day,base,cfg.min,cfg.ss,cfg.skip,age,goal,easy,bwPlan(),ORDER.map(d=>S.plan[d].ex)]);if(fillMemo.has(key))return fillMemo.get(key).slice();
   const cap=cfg.min*60,skip=cfg.skip||{},prim=n=>exMeta(n).m,setsOf=n=>exMeta(n).cardio||isMob(n)?0:nSets(n);
   // weekly hard sets per muscle (primary 1, secondary 0.5)
   const wk={};ORDER.forEach(d=>(S.plan[d].ex||[]).forEach(n=>{const m=prim(n);wk[m]=(wk[m]||0)+setsOf(n);const mx=MUSX[n]||{};Object.entries(mx).forEach(([k,v])=>{if(v<1){const g={Quads:'quads',Hamstrings:'hams',Glutes:'glutes',Chest:'chest',Back:'back',Shoulders:'shoulders',Biceps:'biceps',Triceps:'triceps'}[k];if(g)wk[g]=(wk[g]||0)+v*setsOf(n)}})}));
@@ -741,16 +745,16 @@ function computeFill(day,base,cfg,pairFn,timeFn){const pr=S.profile||{},age=+pr.
   const dayM=new Set(base.filter(n=>!exMeta(n).cardio&&!isMob(n)).map(prim)),eqs=new Set(base.map(n=>exMeta(n).eq));
   const rr={muscle:[10,15],fat:[12,15],strength:[8,12],health:[10,15],athletic:[8,12],habit:[10,12]}[goal]||[10,15],nS=easy?2:3;
   const ensure=n=>{if(!S.lib[n])S.lib[n]={sets:Array.from({length:nS},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true,rr:/plank/i.test(n)?[30,45]:rr.slice()};
-    if(/plank/i.test(n))S.lib[n].unit='sec';if(/push-up|hanging leg raise|dead bug/i.test(n))S.lib[n].bw=true};
+    if(/plank/i.test(n)){S.lib[n].unit='sec';S.lib[n].rr=[30,60]}if(bwPlan()||/push-up|hanging leg raise|dead bug|pull-up|chin-up|dips|inverted row/i.test(n))S.lib[n].bw=true};
   const fits=list=>timeFn(pairFn(list))<=cap;
   const nFill={},liftDay=dayM.size>0;   // cardio / mobility days only get more cardio, never lifting
   for(let guard=0;guard<12&&liftDay;guard++){
-    const cands=Object.keys(FILL_POOL).map(m=>{if(tomM.has(m)&&m!=='core')return null;if(sess(m)>=(['core','calves'].includes(m)?6:sessCap))return null;if((wk[m]||0)>=20)return null;
+    const cands=Object.keys(POOL).map(m=>{if(tomM.has(m)&&m!=='core')return null;if(sess(m)>=(['core','calves'].includes(m)?6:sessCap))return null;if((wk[m]||0)>=20)return null;
       if((nFill[m]||0)>=(dayM.has(m)&&(wk[m]||0)<tgt?2:1))return null;
       let sc=0;if(dayM.has(m)&&(wk[m]||0)<tgt)sc=3+((tgt-(wk[m]||0))*0.15);else if([...dayM].some(d=>(PARTNERS[d]||[]).includes(m)))sc=2;else if(m==='core')sc=1.5;else if(m==='calves')sc=1;else if((wk[m]||0)<tgt&&!dayM.size)sc=1.2;else sc=0;
       return sc>=1?[m,sc]:null}).filter(Boolean).sort((a,b)=>b[1]-a[1]);
     let added=false;
-    for(const [m] of cands){const opts=FILL_POOL[m].filter(n=>!today().includes(n)&&!skip[n]).sort((a,b)=>(eqs.has(exMeta(b).eq)?1:0)-(eqs.has(exMeta(a).eq)?1:0));
+    for(const [m] of cands){const opts=POOL[m].filter(n=>!today().includes(n)&&!skip[n]).sort((a,b)=>(eqs.has(exMeta(b).eq)?1:0)-(eqs.has(exMeta(a).eq)?1:0));
       for(const n of opts){ensure(n);if(fits(today().concat([n]))){fill.push(n);wk[m]=(wk[m]||0)+setsOf(n);nFill[m]=(nFill[m]||0)+1;added=true;break}}if(added)break}
     if(!added)break}
   // time still left: easy cardio, then mobility from age 50 (or for health goals)
