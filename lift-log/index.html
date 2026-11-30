@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -264,6 +264,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .days.wkstrip button[aria-pressed=true] i{background:#0a0a0c}
 .days.wkstrip button[aria-pressed=true].off i{background:transparent}
 .nextw{margin:-4px 2px 10px;color:var(--mute);font-size:14px}.nextw b{color:var(--ink)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+button,a,label,summary,[data-d],[data-hx],input,select,textarea{touch-action:manipulation}
+input,select,textarea{font-size:max(16px,1em)}
 </style>
 </head>
 <body>
