@@ -1238,7 +1238,7 @@ const TABLE=[[160,3150,80,410],[165,3250,80,435],[170,3350,85,445],[175,3450,85,
 const fatFor=W=>Math.max(80,Math.floor(W*0.5/5)*5);
 const mk=(p,f,c)=>({cal:Math.round(p*4+f*9+c*4),p,c,f});
 const tableRow=W=>{let r=TABLE[0];TABLE.forEach(x=>{if(W>=x[0])r=x});return r};
-M.gain=Object.assign({auto:true,last:null,hist:[],waist:[],cycle:true,maint:false},M.gain||{});M.gain.waist=M.gain.waist||[];
+M.gain=Object.assign({auto:true,last:null,hist:[],waist:[],cycle:false,maint:false},M.gain||{});M.gain.waist=M.gain.waist||[];
 const dayN=s=>Math.round((new Date(s+'T12:00')-new Date(todayIso+'T12:00'))/864e5);
 const bwSorted=()=>[...S.bw].sort((a,c)=>a.date<c.date?-1:1);
 function regress(b){const xs=b.map(x=>dayN(x.date)),ys=b.map(x=>x.w),mx=xs.reduce((a,x)=>a+x,0)/xs.length,my=ys.reduce((a,x)=>a+x,0)/ys.length;
@@ -1328,11 +1328,9 @@ function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur
 function approveSug(){const s=pending();if(!s)return;const cur=curPlan().goal,W=trend().avg;if(s.dc===0&&fatFor(W)===cur.f&&cur.p===PRO){if(s.kind==='mile')M.gain.mile=s.mile;msave();toast('🎉 Keep it up!');return}applyAdj(s);if(s.kind==='mile')M.gain.mile=s.mile;M.gain.snooze=null;msave();toast(s.dc>0?'Macros raised. Eat up!':'Macros updated')}
 function declineSug(){const s=pending();if(!s)return;if(s.kind==='mile')M.gain.mile=s.mile;else M.gain.snooze=todayIso;msave();toast("Okay, keeping your current macros")}
 function sugDot(){document.querySelectorAll('nav [data-v=meals],nav [data-v=body]').forEach(b=>b.classList.toggle('dot',!!pending()))}
-// carb cycling: rest days −50 g carbs, training days get it back so the weekly average holds
-function dayGoal(p,date){const g={...p.goal},wd=DAYS[new Date(date+'T12:00').getDay()],R=ORDER.filter(k=>!S.plan[k].ex.length).length,T=7-R;
-  if(!M.gain.cycle||!R||!T)return{g,tag:''};const rest=!S.plan[wd].ex.length,dc=rest?-50:Math.round(50*R/T);g.c+=dc;g.cal+=dc*4;
-  const lo=Math.round(g.c*0.4/5)*5,hi=Math.round(g.c*0.5/5)*5;
-  return{g,tag:rest?`Rest day: carbs −50 g. Training days make it up, so your weekly average stays on target.`:`Training day: carbs +${dc} g. Put about ${lo}–${hi} g of carbs in the meals right before and after your workout.`}}
+// same macro goals every day (carb cycling removed Nov 30, 2026)
+function dayGoal(p,date){return{g:{...p.goal},tag:''}}
+if(M.gain&&M.gain.cycle){M.gain.cycle=false;msave()}
 function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(x>=0?'+':'')+fmt(x),wl=[...g.waist].sort((a,c)=>a.date<c.date?-1:1).pop();
   let st,act='';
   if(t.rate==null)st=`Weigh in most mornings. The 2-week check needs 5 weigh-ins over 13+ days${g.last?' since the last change':''} (${t.n} so far).`;
@@ -1348,7 +1346,7 @@ function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(
     <form class="add" id="gForm" style="margin:8px 0"><input name="w" type="number" step="0.1" inputmode="decimal" placeholder="Weight (lb)" aria-label="Today's weight in pounds"><input name="waist" type="number" step="0.25" inputmode="decimal" placeholder="Waist (in)" aria-label="Waist in inches, optional"><button class="btn pri">Log</button></form>
     <p class="note" style="margin:0 0 6px">Waist is optional. Measure at your belly button every 2 weeks.${wl?` Last: ${fmt(wl.in)} in on ${nice(wl.date)}.`:''}</p>`;
   if(last){const a=last.after[p.id];h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p class="note" style="margin:4px 0">${nice(last.date)}: ${last.dc?`${last.dc>0?'+':'−'}${Math.abs(last.dc)} g carbs. `:''}${esc(last.why)}${a?` → ${fmt(a.cal)} cal, ${a.p}P ${a.c}C ${a.f}F`:''}</p><button class="btn sm" data-act="gundo">Undo</button></div>`}
-  return h+`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-top:6px"><p class="note" style="margin:0">Rest-day carb cycling</p><button class="btn sm" data-act="gcycle" aria-pressed="${g.cycle}">${g.cycle?'On':'Off'}</button></div>
+  return h+`
     <p class="note" style="margin:6px 0 0">You approve every change. After 10 fully logged days, changes are sized from your real daily burn (what you eat vs. how your weight moves), up to ±150 cal at a time. Until then: each 5 lb gained suggests about +100 calories, and the 2-week check uses your rate. 0.4–0.6 lb/week: no change. Slower: +30 g carbs. Faster, or waist up more than 1 in per 10 lb: −25 g carbs. Protein stays at 200 g, and fat steps up 5 g every 10 lb. At ${GOALW} lb, the suggestion is about −250 calories to hold.</p></div>`}
 
 function dayHtml(p){
@@ -1885,7 +1883,6 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
       wmPut({n:k,id:null}).catch(()=>{});openWm=null;break}
     case'sok':approveSug();renderBody();break;
     case'sno':declineSug();renderBody();break;
-    case'gcycle':M.gain.cycle=!M.gain.cycle;break;
     case'gundo':undoAdj();toast('Change undone');break;
   }
   msave();renderMeals()});
