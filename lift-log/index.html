@@ -287,6 +287,13 @@ input::-webkit-date-and-time-value{text-align:left}
 .qtyb{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 11px;font:700 14px inherit;min-height:34px;cursor:pointer}
 .qrow{display:flex;align-items:center;gap:8px}.qrow .txt{flex:1;min-width:0;text-align:center}.qrow>span{color:var(--mute);font-size:14px}.qrow .btn{min-width:48px}
 .ctab{width:100%;border-collapse:collapse;font-size:14px}.ctab th,.ctab td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.ctab th{color:var(--mute);font-weight:600}
+.aiwave{position:fixed;inset:0;z-index:200;pointer-events:all;overflow:hidden;background:rgba(6,10,8,.35);display:flex;align-items:center;justify-content:center;transition:opacity .25s}
+.aiwave.out{opacity:0}
+.aiwave .band{position:absolute;left:-20%;right:-20%;height:55vh;top:-60vh;background:linear-gradient(180deg,transparent,rgba(52,211,120,.10) 30%,rgba(52,211,120,.38) 50%,rgba(52,211,120,.10) 70%,transparent);filter:blur(6px);animation:aiw 1.15s cubic-bezier(.4,.1,.3,1) infinite}
+.aiwave .band.b2{animation-delay:.55s;opacity:.7}
+.aiwave p{position:relative;margin:0;padding:12px 18px;border-radius:999px;background:rgba(10,14,12,.85);color:#fff;font:600 15px inherit;box-shadow:0 0 0 1px rgba(52,211,120,.45),0 8px 30px rgba(52,211,120,.25);max-width:86vw;text-align:center}
+@keyframes aiw{0%{transform:translateY(0) skewY(-6deg)}100%{transform:translateY(170vh) skewY(-6deg)}}
+.aiwave.calm .band{display:none}
 .tsug{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
 .swl{display:block;color:var(--org);margin-top:2px}
 .fillb{margin:2px 0 0;color:var(--ok)}
@@ -1780,6 +1787,12 @@ function cleanPlan(p){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p|
   const before=addUp(items),after=tot(v),changes=[];
   p.meals.forEach(m=>m.items.forEach(x=>{if(!v0[x.id])return;const to=v[x.id],from=+x.q;if(Math.abs(to-from)<1||Math.abs(to-from)/from<0.03)return;changes.push({id:x.id,meal:m.n,n:x.n,from,to,u:x.u,why:acc.has(x.id)?R[x.id].why:''})}));
   return{changes,before,after,goal:G}}
+// green wave across the screen while AI clean-up works, with what it's checking
+function aiWave(done){const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,o=document.createElement('div');o.className='aiwave'+(reduce?' calm':'');
+  const steps=['Reading your meals…','Matching sauces and toppings to portions…','Keeping each meal the same size…','Checking your macros…'];
+  o.innerHTML=`<div class="band"></div><div class="band b2"></div><p>✨ ${steps[0]}</p>`;o.setAttribute('role','status');document.body.appendChild(o);
+  const p=o.querySelector('p');let i=0;const tk=setInterval(()=>{i++;if(i<steps.length)p.textContent='✨ '+steps[i]},450);
+  setTimeout(()=>{clearInterval(tk);o.classList.add('out');setTimeout(()=>{o.remove();done()},260)},reduce?700:1900)}
 function tasteHtml(p){const L=tasteCheck(p);
   return`<div class="meal" style="padding:12px 14px;margin:12px 0"><b>👅 Taste check</b>${L.length?L.map((s,i)=>`<div class="tsug"><p class="note" style="margin:6px 0 4px"><b>${esc(s.n.split(',')[0])}: ${fmt(s.from)} → ${fmt(s.to)} g</b> · ${esc(s.why)}.${s.off?` ${esc(s.off.n.split(',')[0])} ${fmt(s.off.from)} → ${fmt(s.off.to)} g to keep carbs the same.`:''} <span style="color:var(--mute)">(${s.cal>=0?'+':''}${s.cal} cal)</span></p><button class="btn sm" data-act="tasteapply" data-i="${i}">Apply</button></div>`).join('')+(L.length>1?`<button class="btn sm pri" data-act="tasteall" style="margin-top:8px">Apply all</button>`:''):(L.skipped.length?'':`<p class="note" style="margin:4px 0 0">Your toppings and sauces are in good proportion to their foods.</p>`)}${L.skipped.map(x=>`<p class="note" style="margin:8px 0 0;color:var(--mute)">${esc(x.n.split(',')[0])}: left as is, ${esc(x.why)}.</p>`).join('')}<p class="note" style="margin:8px 0 0;color:var(--mute)">Every change here keeps the plan inside your daily goals.</p>
   <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm pri" data-act="aiclean">✨ AI clean-up</button><span class="note" style="flex-basis:100%;margin:2px 0 0;color:var(--mute)">Resizes portions across the whole plan so everything is in proportion, keeping your macros the same. You review it before anything changes.</span>${M.cleanUndo&&M.cleanUndo.pid===p.id?`<button class="btn sm" data-act="cleanundo">↩︎ Undo clean-up</button>`:''}</div></div>`}
@@ -1839,7 +1852,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'shopx':{const x=p.shop.extra.find(x=>x.id===row.dataset.sx);if(x)x.done=!x.done;break}
     case'delsx':p.shop.extra=p.shop.extra.filter(x=>x.id!==row.dataset.sx);break;
     case'shopreset':p.shop.done={};p.shop.sent={};p.shop.extra.forEach(x=>x.done=false);break;
-    case'aiclean':{const r=cleanPlan(p);if(!r||!r.changes.length){toast('Your portions are already balanced for your goals');return}SH.clean=r;openSheet('clean');return}
+    case'aiclean':{const r=cleanPlan(p);aiWave(()=>{if(!r||!r.changes.length){toast('Your portions are already balanced');return}SH.clean=r;openSheet('clean')});return}
     case'cleanundo':{const u=M.cleanUndo;if(u&&u.pid===p.id){p.meals=u.meals;delete M.cleanUndo;msave();renderMeals();toast('Clean-up undone')}return}
     case'tasteapply':case'tasteall':{const L=tasteCheck(p),pick=a==='tasteall'?L:[L[+b.dataset.i]];pick.forEach(s=>{if(!s)return;const x=allItems(p).find(y=>y.id===s.id);if(x)setQ(x,s.to);
         if(s.off){const y=allItems(p).find(z=>z.id===s.off.id);if(y)setQ(y,s.off.to)}});msave();renderMeals();toast(pick.length>1?'Taste fixes applied':'Applied');return}
