@@ -89,7 +89,6 @@ button{font-family:inherit}
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
 .fn small b{display:inline;text-decoration:none}
 .seg.g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}.seg.g2 button{white-space:nowrap}
-.days{display:none!important}
 .daypick{all:unset;cursor:pointer;display:block;font:inherit;-webkit-tap-highlight-color:transparent}.daypick small{display:block;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.02em;margin-bottom:2px}.daypick .car{font-size:18px;color:var(--mute);margin-left:6px;vertical-align:middle}
 .dayrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2,#1b1e23);border:1px solid var(--line);color:inherit;border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit}.dayrow[aria-pressed=true]{border-color:var(--ok)}.dayrow b{width:44px}.dayrow span{flex:1;color:var(--mute)}.dayrow em{font-style:normal;font-size:12px;font-weight:700;color:var(--ok)}
 .wk{margin:0 0 12px}.wk summary{cursor:pointer;color:var(--ink);font-weight:600;padding:8px 2px;list-style:none}.wk summary::before{content:'▸ ';color:var(--mute)}.wk[open] summary::before{content:'▾ '}
@@ -254,6 +253,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .wkm details[open] summary::after{transform:rotate(90deg)}
 .wkm .wkr{color:var(--mute);cursor:default}
 .wkm ul{margin:0 0 10px;padding-left:54px;font-size:14px;line-height:1.6;list-style:none}
+.days.wkstrip{display:flex;justify-content:space-between;gap:0;margin:4px 0 14px}
+.days.wkstrip[hidden]{display:none}
+.days.wkstrip button{all:unset;flex:1;text-align:center;cursor:pointer;padding:6px 0 7px;border-radius:12px;font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+.days.wkstrip button.off{color:var(--mute);opacity:.55}
+.days.wkstrip button i{display:block;width:5px;height:5px;border-radius:50%;margin:5px auto 0;background:var(--ok)}
+.days.wkstrip button.off i{background:transparent}
+.days.wkstrip button.today{color:var(--ok);opacity:1}
+.days.wkstrip button[aria-pressed=true]{background:#fff;color:#0a0a0c;opacity:1}
+.days.wkstrip button[aria-pressed=true] i{background:#0a0a0c}
+.days.wkstrip button[aria-pressed=true].off i{background:transparent}
+.nextw{margin:-4px 2px 10px;color:var(--mute);font-size:14px}.nextw b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -271,7 +281,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <main>
   <section id="v-today">
     <div class="stylebar"><button class="stychip" id="styBtn" type="button"></button></div>
-    <div class="days" id="days" aria-label="Day of the week"></div>
+    <div class="days wkstrip" id="days" aria-label="Your week"></div>
     <div id="day"></div>
   </section>
   <section id="v-meals" hidden><div id="meals"></div></section>
@@ -686,7 +696,8 @@ const CHIPAB={shoulders:'Delts',conditioning:'Cardio',dynamic:'Full',hamstrings:
 const chipName=l=>{let t=(l||'').replace(/\s*[(:+&].*$/,'').replace(/ body\b/i,'').replace(/ [A-C]$/,'').trim();if(t.length>6)t=t.split(' ')[0];const ab=CHIPAB[t.toLowerCase()];if(ab)return ab;return t.length>6?t.slice(0,5)+'.':t};
 function renderDays(){$('#styBtn').innerHTML=styLbl();
   $('#sub').textContent=today.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(S.plan[todayKey].label?` · ${S.plan[todayKey].label}`:'');
-  $('#days').innerHTML=ORDER.map(d=>`<button data-d="${d}" aria-pressed="${d===sel}" class="${d===todayKey?'today':''}">${d}<small>${esc(chipName(S.plan[d].label)||(S.plan[d].ex.length?'':'Rest'))}</small></button>`).join('');
+  const any=Object.values(S.plan).some(x=>x.ex.length);$('#days').hidden=!any;
+  $('#days').innerHTML=ORDER.map(d=>{const w=S.plan[d].ex.length;return`<button data-d="${d}" aria-pressed="${d===sel}" class="${[d===todayKey?'today':'',w?'':'off'].join(' ').trim()}" aria-label="${FULL[d]}${w?'':', rest day'}">${d}<i></i></button>`}).join('');
 }
 function renderDay(){
   const p=S.plan[sel];
@@ -706,6 +717,7 @@ function renderDay(){
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length){
     if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
+    if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`}
     h+=`<div class="rest"><img class="masc-img rest-img" src="mascot-rest.png" alt="Mascot relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
     const shown=shownList();{const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
