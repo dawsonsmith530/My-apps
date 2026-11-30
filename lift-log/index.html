@@ -245,6 +245,15 @@ ol.steps{margin:6px 0 12px;padding-left:20px;color:var(--ink);font-size:15px;lin
 
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ok);outline-offset:2px}label.f:focus-within{border-color:var(--ok)}
 #pfRestore{margin-bottom:12px}
+.wkm{margin:0 0 12px;border-top:1px solid var(--line,#222)}
+.wkm>details,.wkm>.wkr{border-bottom:1px solid var(--line,#222)}
+.wkm summary,.wkm .wkr{display:flex;gap:14px;align-items:center;padding:11px 2px;list-style:none;cursor:pointer;font-size:15px}
+.wkm summary::-webkit-details-marker{display:none}
+.wkm summary b,.wkm .wkr b{width:38px;font-weight:700}
+.wkm summary span{flex:1}.wkm summary::after{content:'›';color:var(--mute);transition:transform .2s}
+.wkm details[open] summary::after{transform:rotate(90deg)}
+.wkm .wkr{color:var(--mute);cursor:default}
+.wkm ul{margin:0 0 10px;padding-left:54px;font-size:14px;line-height:1.6;list-style:none}
 </style>
 </head>
 <body>
@@ -425,34 +434,33 @@ const FIT={mcnamara:['muscle','fat','health']};
 const FITTXT={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',health:'Overall health'};
 const progOrder=()=>{const sex=(S.profile&&S.profile.sex)||'m',g=(S.profile&&S.profile.goal)||'muscle';return Object.keys(PROGRAMS).filter(k=>PROGRAMS[k].sex===sex).sort((x,y)=>((FIT[x]||[]).includes(g)?0:1)-((FIT[y]||[]).includes(g)?0:1))};
 const wdPick=(a,sel)=>`<div class="wdp" role="group" aria-label="Training days">${ORDER.map(d=>`<button data-hx="${a}" data-d="${d}" aria-pressed="${sel.includes(d)}">${d}</button>`).join('')}</div>`;
+const weekHtml=(days,row)=>`<div class="wkm">${ORDER.map(d=>{const x=days[d];return x?`<details><summary><b>${d}</b><span>${esc(x[0])}</span></summary><ul>${x[1].map(row).join('')}</ul></details>`:`<div class="wkr"><b>${d}</b><span>Rest</span></div>`}).join('')}</div>`;
 function sciHtml(){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),wd:(S.sci&&S.sci.wd)||SCI_DAYS[(S.sci&&S.sci.days)||sciRec(pr)[0]].slice()}),rec=sciRec(pr),okN=sc.wd.length>=2&&sc.wd.length<=6,days=genSci(sc.goal,okN?sc.wd.length:3,pr,okN?sc.wd:null),sm=sciSummary(days);
   const chip=(a,v,t,on)=>`<button data-hx="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`,age=+pr.age||30;
   const why={muscle:'About 10+ hard sets per muscle each week, each muscle twice a week, mostly 6–15 reps close to failure.',strength:'Heavy main lifts for 3–6 reps with more rest, plus lighter accessory work for muscle.',
     fat:'Keep lifting heavy so the weight you lose is fat, not muscle, and add cardio. The calorie deficit comes from your meal plan.',health:'All major muscles twice a week with moderate weights, plus regular cardio.'}[sc.goal];
   const row=r=>`<li>${esc(r[0])} <span style="color:var(--mute)">· ${r[4]==='c'?`${r[1]}–${r[2]} min`:`${r[3]} × ${r[1]}–${r[2]}`}</span></li>`;
   return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:12px">‹ Back</button>
-  <span class="cap" style="margin:4px 0 6px">1. Your goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
-  <span class="cap" style="margin:10px 0 6px">2. Which days do you want to train?</span>${wdPick('swd',sc.wd)}
-  <p class="note" style="margin:0 2px 10px">${okN?`${sc.wd.length} training days · Rest: ${ORDER.filter(d=>!sc.wd.includes(d)).join(', ')}. `:'<b style="color:#ff7a84">Pick 2 to 6 days.</b> '}${sc.wd.length>=rec[0]&&sc.wd.length<=rec[1]?'✓ ':''}Recommended for you: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${age>=60?' (2–3 days with rest days between suits most people over 60)':pr.exp==='new'?' while you learn the lifts':''}.</p>
-  <div class="meal" style="margin:0 0 10px;padding:10px 12px"><b>Why it works</b><p class="note" style="margin:4px 0 6px">${why}</p>
-  <p class="note" style="margin:0">Each week: ${Object.entries(sm.v).map(([m,v])=>`${m} ${v} sets (${sm.f[m]}×)`).join(' · ')}${sm.cardio?` · Cardio ${sm.cardio}+ min`:''}</p></div>
-  <details class="wk"><summary>See the full week (${Object.keys(days).map(d=>d).join(', ')})</summary>${Object.entries(days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:8px 0 0;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}</details>
-  <button class="btn wide pri" data-hx="suse"${okN?'':' disabled'}>Use this plan</button><p class="note" style="margin:6px 2px 0">Built from research on training frequency and weekly volume, and ACSM guidelines. Men and women respond about the same, so the science doesn't change by sex. Weights start from your profile and adjust as you log.</p>`}
-function pathHtml(){const n=progOrder().length;
-  return`<p class="note" style="margin:0 2px 12px">How do you want to train? You can change this anytime.</p>
-  <button class="styopt" data-hx="mode" data-v="sci"><b>Science-based plan</b> <span style="color:var(--ok);font-size:12px;font-weight:700">RECOMMENDED</span><small>Pick your goal and how many days you can train. Built from training research and set to your age and experience.</small></button>
-  ${n?`<button class="styopt" data-hx="mode" data-v="models"><b>Follow a fitness model</b><small>Copy the real, published week of a fitness model. ${n} available.</small></button>`:''}
-  <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b><small>Add exercises yourself from the library.</small></button>`}
+  <span class="cap" style="margin:4px 0 6px">Goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
+  <span class="cap" style="margin:10px 0 6px">Training days</span>${wdPick('swd',sc.wd)}
+  <p class="note" style="margin:0 2px 10px">${okN?'':'<b style="color:#ff7a84">Pick 2 to 6 days.</b> '}${sc.wd.length>=rec[0]&&sc.wd.length<=rec[1]?'✓ ':''}Recommended: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days</p>
+  ${weekHtml(days,row)}
+  <button class="btn wide pri" data-hx="suse"${okN?'':' disabled'}>Use this plan</button>`}
+function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>c?' <span style="color:var(--ok);font-size:12px;font-weight:700">CURRENT</span>':'';
+  return`<p class="note" style="margin:0 2px 12px">How do you want to train? You can switch anytime.</p>
+  <button class="styopt" data-hx="mode" data-v="sci"><b>Let AI build it</b>${on(cur==='p:sci')}<small>A science-based plan built around your goals.</small></button>
+  <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b>${on(cur==='gym'&&Object.values(S.plan).some(d=>d.ex.length))}<small>Pick your exercises, sets, and schedule.</small></button>
+  ${n?`<button class="styopt" data-hx="mode" data-v="models"><b>Follow a pro</b>${on(cur.startsWith('p:')&&!!PROGRAMS[cur.slice(2)])}<small>Run a program from a fitness influencer.</small></button>`:''}
+  <button class="btn sm" data-hx="more" style="margin-top:6px">More plans (bodyweight & others) ›</button>`}
 function progHtml(){if(!HX.mode)return pathHtml();if(HX.mode==='sci')return sciHtml();const L=progOrder(),i=((HX.pi||0)%L.length+L.length)%L.length;const k=L[i],P=PROGRAMS[k],g=(S.profile&&S.profile.goal)||'muscle',fit=(FIT[k]||[]).includes(g);
   const row=r=>{const [n,lo,hi,sets=3,kd]=r,u=kd==='c'?'min':kd==='s'?'sec':'reps';return`<li>${esc(n)} <span style="color:var(--mute)">· ${hi>=99?`${sets} × max`:kd==='c'?`${lo}–${hi} min`:`${sets} × ${lo===hi?lo:lo+'–'+hi}${u==='reps'?'':' '+u}`}</span></li>`};
   return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:10px">‹ Back</button><div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:10px">${L.length>1?'<button class="ico" data-hx="pprev" aria-label="Previous model">‹</button>':''}<div style="flex:1;text-align:center"><b style="font-size:20px">${esc(P.n)}</b><small style="display:block;color:var(--mute)">${L.length>1?`${i+1} of ${L.length} · `:''}${P.sex==='f'?'Women':'Men'}</small></div>${L.length>1?'<button class="ico" data-hx="pnext" aria-label="Next model">›</button>':''}</div>
-  ${fit?`<p class="note" style="margin:0 2px 6px;color:var(--ok)">✓ Fits your goal: ${esc(FITTXT[g])}</p>`:`<p class="note" style="margin:0 2px 6px">Best for: ${(FIT[k]||[]).map(x=>FITTXT[x]).join(', ')}</p>`}
-  <p class="note" style="margin:0 2px 4px">${esc(P.d)} ${Object.keys(P.days).length} days a week.</p><p class="note" style="margin:0 2px 10px;font-size:12px">${esc(P.by)}</p>
+  <p class="note" style="margin:0 2px 10px;text-align:center">${Object.keys(P.days).length} days a week${fit?` · <span style="color:var(--ok)">✓ ${esc(FITTXT[g])}</span>`:''}</p>
   <span class="cap" style="margin:6px 0 6px">Your training days</span>${(()=>{if(HX.mk!==k||!HX.mwd){HX.mk=k;HX.mwd=((S.mdays||{})[k]||Object.keys(P.days)).slice()}return wdPick('mwd',HX.mwd)})()}
-  <p class="note" style="margin:0 2px 10px">${HX.mwd.length===Object.keys(P.days).length?`Rest: ${ORDER.filter(d=>!HX.mwd.includes(d)).join(', ')}.`:`<b style="color:#ff7a84">Pick ${Object.keys(P.days).length} days</b> (${HX.mwd.length} picked).`} Her days stay in the same order, just on the days you choose.</p>
-  <details class="wk"><summary>See the full week</summary>${Object.entries(P.days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:8px 0 0;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}</details>
-  <button class="btn wide pri" data-hx="puse" data-st="p:${k}"${HX.mwd&&HX.mwd.length===Object.keys(P.days).length?'':' disabled'}>Use ${esc(P.n.split(' ')[0])}'s routine</button><p class="note" style="margin:6px 2px 0">Weights start from your profile and adjust as you log. You can switch anytime from the chip above the days.</p>`}
-function openProgs(first){HX.view='prog';HX.mode='';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
+  ${HX.mwd.length===Object.keys(P.days).length?'':`<p class="note" style="margin:0 2px 10px"><b style="color:#ff7a84">Pick ${Object.keys(P.days).length} days</b> (${HX.mwd.length} picked)</p>`}
+  ${(()=>{const src=Object.values(P.days),sel=ORDER.filter(d=>HX.mwd.includes(d)),m={};if(sel.length===src.length)sel.forEach((d,j)=>m[d]=src[j]);else Object.assign(m,P.days);return weekHtml(m,row)})()}
+  <button class="btn wide pri" data-hx="puse" data-st="p:${k}"${HX.mwd&&HX.mwd.length===Object.keys(P.days).length?'':' disabled'}>Use ${esc(P.n.split(' ')[0])}'s routine</button>`}
+function openProgs(first){HX.back=0;HX.view='prog';HX.mode='';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 const CARDIO_U={'Treadmill Intervals':'mph','Treadmill Easy Run':'mph','Long Run':'mph','Rowing Machine Intervals':'lvl','Stationary Bike Intervals':'lvl','Stationary Bike':'lvl'};
 function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];
   if(!e){e=S.lib[n]={sets:Array.from({length:sets},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true};e.rr=[lo,hi]}
@@ -715,7 +723,7 @@ function renderDay(){
   }
   $('#day').innerHTML=h;
 }
-$('#styBtn').addEventListener('click',()=>{HX.view='style';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()});
+$('#styBtn').addEventListener('click',()=>openProgs(false));
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,'proud');sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
 $('#day').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.note!=null){S.lib[t.dataset.note].note=t.value;save();t.closest('.ex').querySelector('.nb').classList.toggle('has',!!t.value.trim());return}
@@ -1485,6 +1493,7 @@ function skillMenu(g){const k=skillK(g),P=SKILLS[g];
 function styleHtml(){const cur=S.style||'gym',opt=(k,t,d,x='')=>`<button class="styopt" data-hx="sty" data-st="${k}" aria-pressed="${k===cur}"><b>${esc(t)}</b>${k===cur?' ✓':''}${x?`<small style="color:var(--ok)">${esc(x)}</small>`:''}<small>${esc(d)}</small></button>`;
   const sex=(S.profile&&S.profile.sex)||'m',L=Object.entries(PROGRAMS),days=P=>Object.keys(P.days).length,po=([k,P])=>`<button class="styopt" data-hx="pview" data-k="${k}" aria-pressed="${'p:'+k===cur}"><b>${esc(P.n)}</b>${'p:'+k===cur?' ✓':''}<small style="color:var(--ok)">${esc(P.by)}</small><small>${esc(P.d)} ${days(P)} days/week. Tap to preview.</small></button>`;
   const lift=(S.profile&&S.profile.exp==='new')?'':'';
+  if(HX.back)return'<button class="btn sm" data-hx="back" style="margin-bottom:10px">‹ Back</button>'+(S.tpl?opt('p:orig','Original FORM split','A 4-day split: chest emphasis, back emphasis and two leg days, with backups for busy equipment.'):'')+`<span class="cap" style="margin:14px 0 6px">Bodyweight</span>${['cal','adv'].map(k=>opt(k,STYLES[k][0],STYLES[k][1])).join('')}`;
   return(HX.first?`<p class="note" style="margin:0 2px 12px">Pick a starting program. Weights and reps are set from your profile, then adjust as you log. You can switch anytime from the chip above the days.</p>`:'')+
   (L.some(x=>x[1].sex===sex)||S.tpl?`<span class="cap" style="margin:4px 0 6px">${L.some(x=>x[1].sex===sex)?`Fitness models for ${sex==='f'?'women':'men'}`:'Plans'}</span>${L.filter(x=>x[1].sex===sex).map(po).join('')}`:'')+
   opt('p:sci','Science-based plan',S.sci?`${SCI_GOALS[S.sci.goal]}, ${S.sci.days} days a week. Tap to change.`:'Pick your goal and days per week. Built from training research.')+(S.tpl?opt('p:orig','Original FORM split','A 4-day split: chest emphasis, back emphasis and two leg days, with backups for busy equipment.'):'')+
@@ -1494,8 +1503,8 @@ function styleHtml(){const cur=S.style||'gym',opt=(k,t,d,x='')=>`<button class="
   `<p class="note" style="margin:10px 2px 0">Stays on until you switch. Each plan keeps its own setup, and exercises shared between plans keep one history. Programs are inspired by what each person or their trainer has shared publicly, adapted to standard gym equipment. They aren't official programs.</p>`}
 function hxRender(){const b=$('#hxBody');let h='';
   if(HX.view==='days'){$('#hxTitle').textContent='Pick a day';h=ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="pickday" data-d="${d}" aria-pressed="${d===sel}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span>${d===todayKey?'<em>TODAY</em>':''}</button>`}).join('')}
-  else if(HX.view==='prog'){$('#hxTitle').textContent=HX.mode==='sci'?'Science-based plan':HX.mode==='models'?'Fitness models':'Choose a plan';h=progHtml()}
-  else if(HX.view==='style'){$('#hxTitle').textContent=HX.first?'Starting program':'Training plan';h=styleHtml()}
+  else if(HX.view==='prog'){$('#hxTitle').textContent=HX.mode==='sci'?'AI-built plan':HX.mode==='models'?'Follow a pro':'Choose a plan';h=progHtml()}
+  else if(HX.view==='style'){$('#hxTitle').textContent=HX.back?'More plans':HX.first?'Starting program':'Training plan';h=styleHtml()}
   else if(HX.view==='swap'){$('#hxTitle').textContent=`Swap ${HX.name}`;h=swapHtml(HX.name)}
   else if(HX.view==='actions'){$('#hxTitle').textContent=HX.name;const ex=S.lib[HX.name],v=S.visit,changed=v&&v.day===sel&&v.edited[HX.name],reo=v&&v.reopen[HX.name],last=ex&&ex.log[ex.log.length-1];
     h=(changed?`<button class="btn wide" data-hx="undo">↩︎ Undo this session's changes</button><p class="note" style="margin:4px 2px 10px">Puts the numbers back to what they were when you opened this workout.</p>`:'')+
@@ -1517,7 +1526,9 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='swap'){HX.view='swap';HX.q='';hxRender();loadEx().then(()=>{if(HX.view==='swap')hxRender()}).catch(()=>{});return}
   if(a==='bar'){const e=S.lib[HX.name];e.bar=e.bar==='excl'?'incl':e.bar==='incl'?undefined:'excl';save();hxRender();renderDay();return}
   if(a==='backact'){HX.view='actions';hxRender();return}
-  if(a==='mode'){const v=b.dataset.v;if(v==='own'){closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
+  if(a==='more'){HX.view='style';HX.back=1;hxRender();$('#howto .sbox').scrollTop=0;return}
+  if(a==='back'){HX.view='prog';HX.mode='';HX.back=0;hxRender();return}
+  if(a==='mode'){const v=b.dataset.v;if(v==='own'){if((S.style||'gym')!=='gym'){setStyle('gym');renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan is ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
