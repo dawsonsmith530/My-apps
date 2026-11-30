@@ -255,14 +255,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .wkm ul{margin:0 0 10px;padding-left:54px;font-size:14px;line-height:1.6;list-style:none}
 .days.wkstrip{display:flex;justify-content:space-between;gap:0;margin:4px 0 14px}
 .days.wkstrip[hidden]{display:none}
-.days.wkstrip button{all:unset;flex:1;text-align:center;cursor:pointer;padding:6px 0 7px;border-radius:12px;font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+.days.wkstrip button{all:unset;flex:1;text-align:center;cursor:pointer;padding:8px 0;border-radius:12px;font:600 13px "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
 .days.wkstrip button.off{color:var(--mute);opacity:.55}
-.days.wkstrip button i{display:block;width:5px;height:5px;border-radius:50%;margin:5px auto 0;background:var(--ok)}
-.days.wkstrip button.off i{background:transparent}
-.days.wkstrip button.today{color:var(--ok);opacity:1}
 .days.wkstrip button[aria-pressed=true]{background:#fff;color:#0a0a0c;opacity:1}
-.days.wkstrip button[aria-pressed=true] i{background:#0a0a0c}
-.days.wkstrip button[aria-pressed=true].off i{background:transparent}
 .nextw{margin:-4px 2px 10px;color:var(--mute);font-size:14px}.nextw b{color:var(--ink)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 button,a,label,summary,[data-d],[data-hx],input,select,textarea{touch-action:manipulation}
@@ -728,7 +723,7 @@ const chipName=l=>{let t=(l||'').replace(/\s*[(:+&].*$/,'').replace(/ body\b/i,'
 function renderDays(){$('#styBtn').innerHTML=styLbl();
   $('#sub').textContent=today.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(S.plan[todayKey].label?` · ${S.plan[todayKey].label}`:'');
   const any=Object.values(S.plan).some(x=>x.ex.length);$('#days').hidden=!any;
-  $('#days').innerHTML=ORDER.map(d=>{const w=S.plan[d].ex.length;return`<button data-d="${d}" aria-pressed="${d===sel}" class="${[d===todayKey?'today':'',w?'':'off'].join(' ').trim()}" aria-label="${FULL[d]}${w?'':', rest day'}">${d}<i></i></button>`}).join('');
+  $('#days').innerHTML=ORDER.map(d=>{const w=S.plan[d].ex.length;return`<button data-d="${d}" aria-pressed="${d===sel}" class="${[d===todayKey?'today':'',w?'':'off'].join(' ').trim()}" aria-label="${FULL[d]}${w?'':', rest day'}">${d}</button>`}).join('');
 }
 function renderDay(){
   const p=S.plan[sel];
