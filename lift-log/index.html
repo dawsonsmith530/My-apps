@@ -1212,39 +1212,58 @@ $('#sheet').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='shMan'){const n=f.n.value.trim();if(!n)return;const v=k=>+f[k].value||0,food={key:'man:'+n.toLowerCase(),n,brand:'',per:null,sv:{g:null,label:'1 serving',cal:v('cal'),p:v('p'),c:v('c'),f:v('f')},src:'man'};
     SH.unit='serving';SH.amt=1;addFood(food,foodMac(food,1,'serving'))}});
 
-const wmOf=s=>s.wm||(s.wm={});
+// grocery stores: products are linked once per food, per store. Sam's Club is the default.
+const STORES={
+  sams:{nm:"Sam's Club",pk:'sc',gk:'scl',api:'/api/wm?store=sc',url:id=>'https://www.samsclub.com/ip/'+id,find:n=>'https://www.samsclub.com/s/'+encodeURIComponent(n),cart:'https://www.samsclub.com/cart',
+    id:v=>{const m=String(v).match(/samsclub\.com\/ip\/((?:[^/?#\s]*\/)?\d{5,})/i);return m?m[1]:''}},
+  walmart:{nm:'Walmart',pk:'wm',gk:'wml',api:'/api/wm',url:id=>'https://www.walmart.com/ip/'+id,find:n=>'https://www.walmart.com/search?q='+encodeURIComponent(n),cart:'https://www.walmart.com/cart',
+    id:v=>{v=String(v).trim();if(/samsclub/i.test(v))return'';const m=v.match(/\/ip\/(?:[^/?#]*\/)?(\d{5,})/)||v.match(/^(\d{5,})$/);return m?m[1]:''}}};
+if(!M.store)M.store='sams';
+const SK=()=>STORES[M.store]||STORES.sams;
+const wmOf=s=>{const k=SK().pk;return s[k]||(s[k]={})};
 const wmNk=n=>String(n).toLowerCase().replace(/\s*\((raw|cooked|dry|uncooked)\)\s*/g,' ').replace(/\s+/g,' ').trim();
-let WMFAM={};
-const wmGet=(s,k,n)=>{const own=wmOf(s)[k];if(own)return own;const g=(M.wml||{})[wmNk(n)]||WMFAM[wmNk(n)];return g?{id:g.id,qty:g.qty||1,per:g.per,u:g.u,auto:1}:null};
-// How many Walmart items to buy: if we know how much one item holds, scale to what the plan needs
+const FAM={wm:{},sc:{}};
+const wmGet=(s,k,n)=>{const own=wmOf(s)[k];if(own)return own;const g=(M[SK().gk]||{})[wmNk(n)]||FAM[SK().pk][wmNk(n)];return g?{id:g.id,qty:g.qty||1,per:g.per,u:g.u,auto:1}:null};
+// How many store items to buy: if we know how much one item holds, scale to what the plan needs
 const wmQty=(l,need,u)=>l&&l.per>0&&need>0&&(l.u||'')===(u||'')?Math.max(1,Math.ceil(need/l.per-1e-9)):(l?l.qty||1:1);
 const wmForm=f=>{const pe=f.querySelector('[data-wm=per]'),qe=f.querySelector('[data-wm=qty]');const per=pe?Math.max(0,parseFloat(pe.value)||0):0;return{qty:qe?Math.max(1,parseInt(qe.value)||1):1,per:per||undefined,u:pe?f.dataset.u||'':undefined}};
+const wmPick=t=>wmId(t)||wmId((String(t).match(/https?:\/\/\S+/)||[''])[0]);
 async function wmPaste(f,p){let t='';try{t=await navigator.clipboard.readText()}catch(e){}
-  const id=wmId(t)||wmId((t.match(/https?:\/\/\S+/)||[''])[0]);
-  if(!id){toast(t?"The copied text isn't a Walmart product link":'Copy the Walmart link first, then tap Paste');f.querySelector('[data-wm=url]').focus();return}
-  const o=wmForm(f),l={id,...o};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;msave();renderMeals();toast('Linked to Walmart')}
-async function wmFamLoad(){try{const r=await fetch('/api/wm');if(r.ok){WMFAM=await r.json()||{};if(document.querySelector('.wmb'))renderMeals()}}catch(e){}}
+  const id=wmPick(t),nm=SK().nm;
+  if(!id){toast(t?`The copied text isn't a ${nm} product link`:`Copy the ${nm} link first, then tap Paste`);f.querySelector('[data-wm=url]').focus();return}
+  const o=wmForm(f),l={id,...o};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;msave();renderMeals();toast('Linked to '+nm)}
+async function wmFamLoad(){try{for(const st of Object.values(STORES)){const r=await fetch(st.api);if(r.ok)FAM[st.pk]=await r.json()||{}}if(document.querySelector('.wmb'))renderMeals()}catch(e){}}
 setTimeout(wmFamLoad,1500);
-function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1};if(l.per>0){v.per=l.per;v.u=l.u||''}(M.wml||(M.wml={}))[k]=v;
-  if(typeof AC!=='undefined'&&AC&&AC.token)fetch('/api/wm',{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify({n:k,...v})}).then(()=>WMFAM[k]=v).catch(()=>{})}
-const wmId=v=>{v=String(v).trim();const m=v.match(/\/ip\/(?:[^/?#]*\/)?(\d{5,})/)||v.match(/^(\d{5,})$/);return m?m[1]:''};
-const wmUrl=(n,l)=>l?`https://www.walmart.com/ip/${l.id}`:`https://www.walmart.com/search?q=${encodeURIComponent(n)}`;
+function wmPut(body){if(typeof AC!=='undefined'&&AC&&AC.token)return fetch(SK().api,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify(body)});return Promise.reject()}
+function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1},st=SK();if(l.per>0){v.per=l.per;v.u=l.u||''}(M[st.gk]||(M[st.gk]={}))[k]=v;
+  wmPut({n:k,...v}).then(()=>FAM[st.pk][k]=v).catch(()=>{})}
+const wmId=v=>SK().id(v);
+const wmUrl=(n,l)=>l?SK().url(l.id):SK().find(n);
 let openWm=null;
-function wmRow(s,k,n,x){const l=wmGet(s,k,n),plan=!!x,u=plan?x.u||'':'',need=plan?x.q*s.days:0,ul=u?unitLabel(u,2):'',dper=l&&l.per>0&&(l.u||'')===u?l.per:(!['g','oz','ml','lb','kg','tbsp','tsp','cup','cups'].includes(u)?1:'');
-  const amt=plan?`<span class="note" style="flex:none">1 Walmart item =</span><input class="txt" data-wm="per" type="number" inputmode="decimal" min="0" step="any" aria-label="How much one Walmart item holds" placeholder="${/^(g|ml)$/.test(u)?'e.g. 500':'1'}" value="${dper}" style="width:78px;flex:none"><span class="note" style="flex:1;min-width:0">${esc(ul||'of these')}</span>`:`<span class="note">How many</span><input class="txt" data-wm="qty" type="number" inputmode="numeric" min="1" aria-label="How many to buy" value="${l?l.qty:1}" style="width:68px;flex:none">`;
-  return{tag:l?` · <span style="color:var(--ok)">Walmart ✓ ×${wmQty(l,need,u)}</span>`:'',
-    btns:`<a class="ico wmb" data-act="wmopen" href="${esc(wmUrl(n,l))}" target="_blank" rel="noopener" aria-label="${l?'Open':'Find'} ${esc(n)} at Walmart">🔍</a><button class="ico wmb${l?' on':''}${openWm===k?' open':''}" data-act="wmlink" data-k="${esc(k)}" aria-label="Link ${esc(n)} to a Walmart product">🔗</button>`,
-    form:openWm===k?`<div class="wmf" data-k="${esc(k)}" data-n="${esc(n)}" data-u="${esc(u)}"><button class="btn sm pri wide" data-act="wmpaste" style="margin-bottom:6px">📋 Paste copied Walmart link</button><input class="txt" data-wm="url" placeholder="…or paste the link here" aria-label="Walmart product link" value="${l?esc('https://www.walmart.com/ip/'+l.id):''}"><div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center">${amt}</div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sm pri" data-act="wmsave" style="flex:1">Save</button>${l?'<button class="btn sm" data-act="wmdel">Unlink</button>':''}</div>${plan?`<p class="note" style="margin:6px 0 0">The app buys enough for the days you pick. Leave blank to always buy 1.</p>`:''}</div>`:''}}
+function wmRow(s,k,n,x){const l=wmGet(s,k,n),plan=!!x,u=plan?x.u||'':'',need=plan?x.q*s.days:0,ul=u?unitLabel(u,2):'',nm=SK().nm,sent=M.store==='sams'&&(s.sent||{})[k],dper=l&&l.per>0&&(l.u||'')===u?l.per:(!['g','oz','ml','lb','kg','tbsp','tsp','cup','cups'].includes(u)?1:'');
+  const amt=plan?`<span class="note" style="flex:none">1 ${esc(nm)} item =</span><input class="txt" data-wm="per" type="number" inputmode="decimal" min="0" step="any" aria-label="How much one ${esc(nm)} item holds" placeholder="${/^(g|ml)$/.test(u)?'e.g. 500':'1'}" value="${dper}" style="width:78px;flex:none"><span class="note" style="flex:1;min-width:0">${esc(ul||'of these')}</span>`:`<span class="note">How many</span><input class="txt" data-wm="qty" type="number" inputmode="numeric" min="1" aria-label="How many to buy" value="${l?l.qty:1}" style="width:68px;flex:none">`;
+  return{tag:l?` · <span style="color:var(--ok)">${esc(nm)} ✓ ×${wmQty(l,need,u)}${sent?' · in cart':''}</span>`:'',
+    btns:`<a class="ico wmb" data-act="wmopen" href="${esc(wmUrl(n,l))}" target="_blank" rel="noopener" aria-label="${l?'Open':'Find'} ${esc(n)} at ${esc(nm)}">🔍</a><button class="ico wmb${l?' on':''}${openWm===k?' open':''}" data-act="wmlink" data-k="${esc(k)}" aria-label="Link ${esc(n)} to a ${esc(nm)} product">🔗</button>`,
+    form:openWm===k?`<div class="wmf" data-k="${esc(k)}" data-n="${esc(n)}" data-u="${esc(u)}"><button class="btn sm pri wide" data-act="wmpaste" style="margin-bottom:6px">📋 Paste copied ${esc(nm)} link</button><input class="txt" data-wm="url" placeholder="…or paste the link here" aria-label="${esc(nm)} product link" value="${l?esc(SK().url(l.id)):''}"><div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center">${amt}</div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sm pri" data-act="wmsave" style="flex:1">Save</button>${l?'<button class="btn sm" data-act="wmdel">Unlink</button>':''}</div>${plan?`<p class="note" style="margin:6px 0 0">The app buys enough for the days you pick. Leave blank to always buy 1.</p>`:''}</div>`:''}}
 function shopList(p){const m=new Map();allItems(p).forEach(x=>{const key=(x.n+'|'+x.u).toLowerCase();const e=m.get(key)||{key,n:x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),u:x.u,q:0};e.q+=+buyQ(x)||0;m.set(key,e)});return[...m.values()]}
-function shopHtml(p){const s=p.shop,d=s.days;
+function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
   const qty=x=>{const t=x.q*d;if(x.u==='g'&&t>=454)return`${fmt(Math.round(t))} g (${fmt(t/453.6)} lb)`;return`${fmt(t)} ${unitLabel(x.u,t)}`.trim()};
   let h=`<div class="dnav"><button class="ico" data-act="dminus" aria-label="Fewer days">−</button><h2>${d} day${d===1?'':'s'} of ${esc(p.name)}</h2><button class="ico" data-act="dplus" aria-label="More days">+</button></div><div class="meal">`;
-  const sl=shopList(p),linked=[...sl.filter(x=>!s.done[x.key]).map(x=>{const l=wmGet(s,x.key,x.n);return l&&{id:l.id,qty:wmQty(l,x.q*d,x.u)}}),...s.extra.filter(x=>!x.done).map(x=>wmGet(s,'x:'+x.id,x.n))].filter(Boolean),unl=sl.filter(x=>!s.done[x.key]&&!wmGet(s,x.key,x.n)).length+s.extra.filter(x=>!x.done&&!wmGet(s,'x:'+x.id,x.n)).length;
-  const cart=`https://affil.walmart.com/cart/addToCart?items=${encodeURIComponent(linked.map(l=>l.id+'|'+l.qty).join(','))}`;
-  h=h.replace('<div class="meal">',`<div class="meal"><div class="mh"><h3>🛒 Walmart pickup</h3></div>
-    <p class="note" style="margin:0 0 8px">${!sl.length&&!s.extra.length?'Add foods to your plan or items below, then link each one to a Walmart product once. After that, your whole list goes to your Walmart cart in one tap.':unl?`To link an item: tap 🔍, pick the product, tap Share → Copy Link, come back and tap 🔗 → Paste. Each food is linked once, for every plan, and shared with family accounts. ${unl===1?'1 item still needs':unl+' items still need'} a link.`:'Every item is linked. Tap below to fill your cart, then pick a pickup time at checkout.'}</p>
-    ${linked.length?`<a class="btn pri wide" href="${cart}" target="_blank" rel="noopener">Add ${linked.length} item${linked.length===1?'':'s'} to Walmart cart</a>`:`<button class="btn wide" disabled>Link items to fill your cart</button>`}
-    <a class="btn wide" href="https://www.walmart.com/cart" target="_blank" rel="noopener">Open Walmart cart</a></div><div class="meal">`);
+  const sl=shopList(p),linked=[...sl.filter(x=>!s.done[x.key]).map(x=>{const l=wmGet(s,x.key,x.n);return l&&{k:x.key,n:x.n,id:l.id,qty:wmQty(l,x.q*d,x.u)}}),...s.extra.filter(x=>!x.done).map(x=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&{k:'x:'+x.id,n:x.n,id:l.id,qty:l.qty||1}})].filter(Boolean),unl=sl.filter(x=>!s.done[x.key]&&!wmGet(s,x.key,x.n)).length+s.extra.filter(x=>!x.done&&!wmGet(s,'x:'+x.id,x.n)).length;
+  const how=`To link an item: tap 🔍, pick the product, tap Share → Copy Link, come back and tap 🔗 → Paste. Each food is linked once, for every plan, and shared with family accounts. ${unl===1?'1 item still needs':unl+' items still need'} a link.`;
+  let act;
+  if(!linked.length)act=`<button class="btn wide" disabled>Link items to fill your cart</button>`;
+  else if(!sams)act=`<a class="btn pri wide" href="https://affil.walmart.com/cart/addToCart?items=${encodeURIComponent(linked.map(l=>l.id+'|'+l.qty).join(','))}" target="_blank" rel="noopener">Add ${linked.length} item${linked.length===1?'':'s'} to Walmart cart</a>`;
+  else{const sent=s.sent||{},left=linked.filter(l=>!sent[l.k]),nx=left[0],i=linked.length-left.length+1;
+    act=nx?`<a class="btn pri wide" data-act="scnext" data-k="${esc(nx.k)}" href="${esc(st.url(nx.id))}" target="_blank" rel="noopener">Add ${esc(nx.n.split(',')[0])} ×${nx.qty} to cart (${i} of ${linked.length})</a>`
+      :`<p class="note" style="margin:0 0 6px;color:var(--ok)">All ${linked.length} items sent to your Sam's Club cart.</p>`;
+    if(linked.length-left.length)act+=`<button class="btn sm wide" data-act="screset" style="margin-top:6px">Start over</button>`}
+  h=h.replace('<div class="meal">',`<div class="meal"><div class="mh"><h3>🛒 ${esc(st.nm)} ${sams?'delivery':'pickup'}</h3></div>
+    <div class="seg" style="margin:0 0 8px">${Object.entries(STORES).map(([k,v])=>`<button data-act="store" data-s="${k}" aria-pressed="${M.store===k}">${esc(v.nm)}</button>`).join('')}</div>
+    <p class="note" style="margin:0 0 8px">${!sl.length&&!s.extra.length?`Add foods to your plan or items below, then link each one to a ${esc(st.nm)} product once.`:unl?how:sams?"Every item is linked. Sam's Club doesn't let apps fill the whole cart at once, so tap below to open each item, set the amount shown and tap Add to cart. Pick Delivery at checkout.":'Every item is linked. Tap below to fill your cart, then pick a pickup time at checkout.'}</p>
+    ${sams&&unl&&linked.length?`<p class="note" style="margin:0 0 8px">Sam's Club doesn't let apps fill the cart at once, so the button opens one item at a time. Set the amount shown and tap Add to cart.</p>`:''}
+    ${act}
+    <a class="btn wide" href="${st.cart}" target="_blank" rel="noopener">Open ${esc(st.nm)} cart</a></div><div class="meal">`);
   h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${esc(qty(x))}${w.tag}</small></div>${w.btns}</div>${w.form}`}).join('');
   h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>Added by you${w.tag}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
   h+=`<form class="add" id="sForm"><input name="n" placeholder="Add an item" aria-label="Shopping item"><button class="btn pri">Add</button></form></div>
@@ -1277,6 +1296,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
   const sb=t.closest('[data-sub]');if(sb){mEdit=sb.dataset.sub==='edit';if(!mEdit)mSub=sb.dataset.sub;delArm=false;renderMeals();return}
   const b=t.closest('[data-act]'),row=t.closest('.fi');
   const a=b?b.dataset.act:row?(row.dataset.id?'tog':row.dataset.shop?'shop':row.dataset.sx?'shopx':''):'';
+  if(a==='scnext'){const s=p.shop;(s.sent||(s.sent={}))[b.dataset.k]=1;msave();setTimeout(renderMeals,300);return}
   if(!a||a==='wmopen')return;if(a!=='delplan')delArm=false;
   const r=['tog','por','mealall','addidea','delx'].includes(a)?rec():null;
   switch(a){
@@ -1294,7 +1314,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'shop':{const k=row.dataset.shop;if(p.shop.done[k])delete p.shop.done[k];else p.shop.done[k]=true;break}
     case'shopx':{const x=p.shop.extra.find(x=>x.id===row.dataset.sx);if(x)x.done=!x.done;break}
     case'delsx':p.shop.extra=p.shop.extra.filter(x=>x.id!==row.dataset.sx);break;
-    case'shopreset':p.shop.done={};p.shop.extra.forEach(x=>x.done=false);break;
+    case'shopreset':p.shop.done={};p.shop.sent={};p.shop.extra.forEach(x=>x.done=false);break;
     case'newplan':{const c=JSON.parse(JSON.stringify(p));c.id=uid();let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;c.name='Plan '+n;
       c.meals.forEach(m=>{m.id=uid();m.items.forEach(x=>x.id=uid())});c.shop={days:7,done:{},extra:[]};M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;
       mEdit=true;toast(`${c.name} starts as a copy of ${p.name}`);break}
@@ -1311,12 +1331,14 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'logfood':openSheet('search');return;
     case'scanfood':openSheet('scan');return;
     case'quickadd':openSheet('manual');return;
+    case'store':M.store=b.dataset.s;openWm=null;break;
+    case'screset':p.shop.sent={};break;
     case'wmlink':openWm=openWm===b.dataset.k?null:b.dataset.k;break;
-    case'wmsave':{const f=b.closest('.wmf'),v=f.querySelector('[data-wm=url]').value,id=wmId(v)||wmId((v.match(/https?:\/\/\S+/)||[''])[0]);
-      if(!id){toast("That isn't a Walmart product link");return}const l={id,...wmForm(f)};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;toast('Linked to Walmart');break}
+    case'wmsave':{const f=b.closest('.wmf'),v=f.querySelector('[data-wm=url]').value,id=wmPick(v);
+      if(!id){toast(`That isn't a ${SK().nm} product link`);return}const l={id,...wmForm(f)};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;toast('Linked to '+SK().nm);break}
     case'wmpaste':wmPaste(b.closest('.wmf'),p);return;
-    case'wmdel':{const f=b.closest('.wmf'),k=wmNk(f.dataset.n||'');delete wmOf(p.shop)[f.dataset.k];if(M.wml)delete M.wml[k];delete WMFAM[k];
-      if(typeof AC!=='undefined'&&AC&&AC.token)fetch('/api/wm',{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify({n:k,id:null})}).catch(()=>{});openWm=null;break}
+    case'wmdel':{const f=b.closest('.wmf'),k=wmNk(f.dataset.n||'');delete wmOf(p.shop)[f.dataset.k];if(M[SK().gk])delete M[SK().gk][k];delete FAM[SK().pk][k];
+      wmPut({n:k,id:null}).catch(()=>{});openWm=null;break}
     case'sok':approveSug();renderBody();break;
     case'sno':declineSug();renderBody();break;
     case'gcycle':M.gain.cycle=!M.gain.cycle;break;

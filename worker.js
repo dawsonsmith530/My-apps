@@ -67,15 +67,16 @@ export default {
       }
       // Walmart product links the family has matched to foods, shared so each food is linked once
       if (url.pathname === '/api/wm') {
-        const lib = (await env.FORM_KV.get('wmlib', 'json')) || {};
+        const sc = url.searchParams.get('store') === 'sc', libKey = sc ? 'sclib' : 'wmlib';
+        const lib = (await env.FORM_KV.get(libKey, 'json')) || {};
         if (req.method === 'GET') return json(lib);
         if (req.method === 'PUT') {
           if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
           const b = await req.json(), n = String((b && b.n) || '').toLowerCase().slice(0, 80).trim();
           if (!n) return json({ error: 'Bad item' }, 400);
-          if (b.id && /^\d{5,14}$/.test(String(b.id))) { lib[n] = { id: String(b.id), qty: Math.max(1, Math.min(50, parseInt(b.qty) || 1)) }; const per = parseFloat(b.per); if (per > 0 && per <= 100000) { lib[n].per = per; lib[n].u = String(b.u || '').slice(0, 16); } }
+          if (b.id && (sc ? /^(?:[\w%.,'()-]{1,200}\/)?\d{5,14}$/ : /^\d{5,14}$/).test(String(b.id))) { lib[n] = { id: String(b.id), qty: Math.max(1, Math.min(50, parseInt(b.qty) || 1)) }; const per = parseFloat(b.per); if (per > 0 && per <= 100000) { lib[n].per = per; lib[n].u = String(b.u || '').slice(0, 16); } }
           else delete lib[n];
-          await env.FORM_KV.put('wmlib', JSON.stringify(lib));
+          await env.FORM_KV.put(libKey, JSON.stringify(lib));
           return json({ ok: true });
         }
       }
