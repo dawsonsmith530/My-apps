@@ -93,6 +93,7 @@ button{font-family:inherit}
 .daypick{all:unset;cursor:pointer;display:block;font:inherit;-webkit-tap-highlight-color:transparent}.daypick small{display:block;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.02em;margin-bottom:2px}.daypick .car{font-size:18px;color:var(--mute);margin-left:6px;vertical-align:middle}
 .dayrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2,#1b1e23);border:1px solid var(--line);color:inherit;border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit}.dayrow[aria-pressed=true]{border-color:var(--ok)}.dayrow b{width:44px}.dayrow span{flex:1;color:var(--mute)}.dayrow em{font-style:normal;font-size:12px;font-weight:700;color:var(--ok)}
 .wk{margin:0 0 12px}.wk summary{cursor:pointer;color:var(--ink);font-weight:600;padding:8px 2px;list-style:none}.wk summary::before{content:'▸ ';color:var(--mute)}.wk[open] summary::before{content:'▾ '}
+.wdp{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:0 0 8px}.wdp button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:10px;padding:10px 0;font:700 13px/1 inherit}.wdp button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .why{display:none;margin:8px 2px 2px calc(1.6em + 8px);font-size:13px;line-height:1.4;color:var(--mute)}.set.fix .why{display:block}
 .tip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ok) 7%,transparent)}.tip p{margin:0;flex:1;font-size:14px;line-height:1.4}
 .ico.more{font-size:24px;font-weight:700;letter-spacing:1px}
@@ -422,19 +423,20 @@ const PROGRAMS={
 const FIT={mcnamara:['muscle','fat','health']};
 const FITTXT={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',health:'Overall health'};
 const progOrder=()=>{const sex=(S.profile&&S.profile.sex)||'m',g=(S.profile&&S.profile.goal)||'muscle';return Object.keys(PROGRAMS).filter(k=>PROGRAMS[k].sex===sex).sort((x,y)=>((FIT[x]||[]).includes(g)?0:1)-((FIT[y]||[]).includes(g)?0:1))};
-function sciHtml(){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),days:(S.sci&&S.sci.days)||sciRec(pr)[0]}),rec=sciRec(pr),days=genSci(sc.goal,sc.days,pr),sm=sciSummary(days);
+const wdPick=(a,sel)=>`<div class="wdp" role="group" aria-label="Training days">${ORDER.map(d=>`<button data-hx="${a}" data-d="${d}" aria-pressed="${sel.includes(d)}">${d}</button>`).join('')}</div>`;
+function sciHtml(){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),wd:(S.sci&&S.sci.wd)||SCI_DAYS[(S.sci&&S.sci.days)||sciRec(pr)[0]].slice()}),rec=sciRec(pr),okN=sc.wd.length>=2&&sc.wd.length<=6,days=genSci(sc.goal,okN?sc.wd.length:3,pr,okN?sc.wd:null),sm=sciSummary(days);
   const chip=(a,v,t,on)=>`<button data-hx="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`,age=+pr.age||30;
   const why={muscle:'About 10+ hard sets per muscle each week, each muscle twice a week, mostly 6–15 reps close to failure.',strength:'Heavy main lifts for 3–6 reps with more rest, plus lighter accessory work for muscle.',
     fat:'Keep lifting heavy so the weight you lose is fat, not muscle, and add cardio. The calorie deficit comes from your meal plan.',health:'All major muscles twice a week with moderate weights, plus regular cardio.'}[sc.goal];
   const row=r=>`<li>${esc(r[0])} <span style="color:var(--mute)">· ${r[4]==='c'?`${r[1]}–${r[2]} min`:`${r[3]} × ${r[1]}–${r[2]}`}</span></li>`;
   return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:12px">‹ Back</button>
   <span class="cap" style="margin:4px 0 6px">1. Your goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
-  <span class="cap" style="margin:10px 0 6px">2. Days per week</span><div class="seg" style="margin:0 0 6px">${[2,3,4,5,6].map(d=>chip('sdays',d,d,sc.days===d)).join('')}</div>
-  <p class="note" style="margin:0 2px 10px">${sc.days>=rec[0]&&sc.days<=rec[1]?'✓ ':''}Recommended for you: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${age>=60?' (2–3 days with rest days between suits most people over 60)':pr.exp==='new'?' while you learn the lifts':''}.</p>
+  <span class="cap" style="margin:10px 0 6px">2. Which days do you want to train?</span>${wdPick('swd',sc.wd)}
+  <p class="note" style="margin:0 2px 10px">${okN?`${sc.wd.length} training days · Rest: ${ORDER.filter(d=>!sc.wd.includes(d)).join(', ')}. `:'<b style="color:#ff7a84">Pick 2 to 6 days.</b> '}${sc.wd.length>=rec[0]&&sc.wd.length<=rec[1]?'✓ ':''}Recommended for you: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${age>=60?' (2–3 days with rest days between suits most people over 60)':pr.exp==='new'?' while you learn the lifts':''}.</p>
   <div class="meal" style="margin:0 0 10px;padding:10px 12px"><b>Why it works</b><p class="note" style="margin:4px 0 6px">${why}</p>
   <p class="note" style="margin:0">Each week: ${Object.entries(sm.v).map(([m,v])=>`${m} ${v} sets (${sm.f[m]}×)`).join(' · ')}${sm.cardio?` · Cardio ${sm.cardio}+ min`:''}</p></div>
   <details class="wk"><summary>See the full week (${Object.keys(days).map(d=>d).join(', ')})</summary>${Object.entries(days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:8px 0 0;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}</details>
-  <button class="btn wide pri" data-hx="suse">Use this plan</button><p class="note" style="margin:6px 2px 0">Built from research on training frequency and weekly volume, and ACSM guidelines. Men and women respond about the same, so the science doesn't change by sex. Weights start from your profile and adjust as you log.</p>`}
+  <button class="btn wide pri" data-hx="suse"${okN?'':' disabled'}>Use this plan</button><p class="note" style="margin:6px 2px 0">Built from research on training frequency and weekly volume, and ACSM guidelines. Men and women respond about the same, so the science doesn't change by sex. Weights start from your profile and adjust as you log.</p>`}
 function pathHtml(){const n=progOrder().length;
   return`<p class="note" style="margin:0 2px 12px">How do you want to train? You can change this anytime.</p>
   <button class="styopt" data-hx="mode" data-v="sci"><b>Science-based plan</b> <span style="color:var(--ok);font-size:12px;font-weight:700">RECOMMENDED</span><small>Pick your goal and how many days you can train. Built from training research and set to your age and experience.</small></button>
@@ -445,8 +447,10 @@ function progHtml(){if(!HX.mode)return pathHtml();if(HX.mode==='sci')return sciH
   return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:10px">‹ Back</button><div class="row" style="flex-wrap:nowrap;align-items:center;margin-bottom:10px">${L.length>1?'<button class="ico" data-hx="pprev" aria-label="Previous model">‹</button>':''}<div style="flex:1;text-align:center"><b style="font-size:20px">${esc(P.n)}</b><small style="display:block;color:var(--mute)">${L.length>1?`${i+1} of ${L.length} · `:''}${P.sex==='f'?'Women':'Men'}</small></div>${L.length>1?'<button class="ico" data-hx="pnext" aria-label="Next model">›</button>':''}</div>
   ${fit?`<p class="note" style="margin:0 2px 6px;color:var(--ok)">✓ Fits your goal: ${esc(FITTXT[g])}</p>`:`<p class="note" style="margin:0 2px 6px">Best for: ${(FIT[k]||[]).map(x=>FITTXT[x]).join(', ')}</p>`}
   <p class="note" style="margin:0 2px 4px">${esc(P.d)} ${Object.keys(P.days).length} days a week.</p><p class="note" style="margin:0 2px 10px;font-size:12px">${esc(P.by)}</p>
+  <span class="cap" style="margin:6px 0 6px">Your training days</span>${(()=>{if(HX.mk!==k||!HX.mwd){HX.mk=k;HX.mwd=((S.mdays||{})[k]||Object.keys(P.days)).slice()}return wdPick('mwd',HX.mwd)})()}
+  <p class="note" style="margin:0 2px 10px">${HX.mwd.length===Object.keys(P.days).length?`Rest: ${ORDER.filter(d=>!HX.mwd.includes(d)).join(', ')}.`:`<b style="color:#ff7a84">Pick ${Object.keys(P.days).length} days</b> (${HX.mwd.length} picked).`} Her days stay in the same order, just on the days you choose.</p>
   <details class="wk"><summary>See the full week</summary>${Object.entries(P.days).map(([d,[lab,rows]])=>`<div class="meal" style="margin:8px 0 0;padding:10px 12px"><b>${FULL[d]} · ${esc(lab)}</b><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.5">${rows.map(row).join('')}</ul></div>`).join('')}</details>
-  <button class="btn wide pri" data-hx="puse" data-st="p:${k}">Use ${esc(P.n.split(' ')[0])}'s routine</button><p class="note" style="margin:6px 2px 0">Weights start from your profile and adjust as you log. You can switch anytime from the chip above the days.</p>`}
+  <button class="btn wide pri" data-hx="puse" data-st="p:${k}"${HX.mwd&&HX.mwd.length===Object.keys(P.days).length?'':' disabled'}>Use ${esc(P.n.split(' ')[0])}'s routine</button><p class="note" style="margin:6px 2px 0">Weights start from your profile and adjust as you log. You can switch anytime from the chip above the days.</p>`}
 function openProgs(first){HX.view='prog';HX.mode='';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 const CARDIO_U={'Treadmill Intervals':'mph','Treadmill Easy Run':'mph','Long Run':'mph','Rowing Machine Intervals':'lvl','Stationary Bike Intervals':'lvl','Stationary Bike':'lvl'};
 function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];
@@ -465,7 +469,7 @@ const MUS_OF={'Barbell Back Squat':'Lower body','Leg Press':'Lower body','Goblet
   'EZ-Bar Curl':'Arms','Incline Dumbbell Curl':'Arms','Dumbbell Hammer Curl':'Arms','Cable Triceps Pushdown':'Arms','Overhead Cable Triceps Extension':'Arms'};
 const SCI_GOALS={muscle:'Build muscle',fat:'Lose fat',strength:'Get stronger',health:'Overall health'};
 function sciRec(pr){const age=+pr.age||30,exp=pr.exp||'lt1';if(age>=60)return[2,3];if(exp==='new')return[3,3];if(exp==='lt1')return[3,4];return[4,5]}
-function genSci(goal,n,pr){pr=pr||{};const age=+pr.age||30,exp=pr.exp||'lt1',sex=pr.sex||'m',easy=exp==='new'||age>=60,adv=exp==='y3';
+function genSci(goal,n,pr,wd){if(wd&&wd.length>=2&&wd.length<=6){wd=ORDER.filter(d=>wd.includes(d));n=wd.length}else wd=null;pr=pr||{};const age=+pr.age||30,exp=pr.exp||'lt1',sex=pr.sex||'m',easy=exp==='new'||age>=60,adv=exp==='y3';
   // m = main compound, c = compound, i = isolation
   const big={squat:easy?'Goblet Squat':'Barbell Back Squat',hinge:easy?'Romanian Deadlift':goal==='strength'||adv?'Deadlift':'Romanian Deadlift',bench:easy?'Dumbbell Bench Press':'Barbell Bench Press',
     ohp:goal==='strength'&&!easy?'Standing Barbell Overhead Press':'Seated Dumbbell Shoulder Press',vpull:easy?'Wide-Grip Lat Pulldown':'Pull-Up (Bodyweight)'};
@@ -488,7 +492,7 @@ function genSci(goal,n,pr){pr=pr||{};const age=+pr.age||30,exp=pr.exp||'lt1',sex
   const R={strength:{m:[3,6],c:[6,10],i:[10,12]},muscle:{m:[6,10],c:[8,12],i:[10,15]},fat:{m:[6,10],c:[8,12],i:[12,15]},health:{m:[8,12],c:[8,12],i:[12,15]}}[goal];
   const sets=k=>{let x=easy?2:3;if(n<=2)x++;if(k==='m'&&(goal==='strength'||adv))x++;if(adv&&k==='c'&&n<=3)x++;return Math.min(5,x)};
   const reps=k=>easy&&goal!=='strength'?(k==='i'?[12,15]:[10,12]):R[k];
-  const days={};SCI_DAYS[n].forEach((d,i)=>{const [lab,key]=LAYOUT[n][i];const rows=S0[key].map(([k,ex])=>{const [lo,hi]=reps(k);return[ex,lo,hi,sets(k),ex==='Pull-Up (Bodyweight)'?'b':'']});
+  const days={};(wd||SCI_DAYS[n]).forEach((d,i)=>{const [lab,key]=LAYOUT[n][i];const rows=S0[key].map(([k,ex])=>{const [lo,hi]=reps(k);return[ex,lo,hi,sets(k),ex==='Pull-Up (Bodyweight)'?'b':'']});
     if(goal==='fat')rows.push(['Incline Treadmill Walk',20,30,1,'c']);if(goal==='health'&&i%2===0)rows.push(['Stationary Bike',20,30,1,'c']);days[d]=[lab,rows]});
   // top up chest, back and shoulders to 10+ weekly sets (8+ for new or older lifters), spread across their exercises
   const tgt=easy?8:10,all=Object.values(days).flatMap(([l,rows])=>rows);
@@ -500,7 +504,8 @@ function sciSummary(days){const v={},f={};Object.values(days).forEach(([l,rows])
 function buildProgram(id){const plan={};ORDER.forEach(d=>plan[d]={label:'',ex:[]});
   if(id==='orig'){const T=S.tpl||{days:{}};Object.entries(T.lib||{}).forEach(([n,x])=>{if(!S.lib[n])S.lib[n]={sets:Array.from({length:x.n||3},()=>({ow:'',or:'',cw:'',cr:''})),log:[],real:true,db:undefined,rr:x.rr||undefined,alts:x.alts||undefined,sec:x.sec||undefined,bar:x.bar||undefined}});
     Object.entries(T.days).forEach(([d,x])=>plan[d]={label:x.label,ex:x.ex.filter(n=>S.lib[n])});return plan}
-  const P=id==='sci'?{days:genSci((S.sci||{}).goal||'muscle',(S.sci||{}).days||3,S.profile)}:PROGRAMS[id];if(!P)return plan;Object.entries(P.days).forEach(([d,[label,rows]])=>plan[d]={label,ex:rows.map(ensureProg)});return plan}
+  const P=id==='sci'?{days:genSci((S.sci||{}).goal||'muscle',(S.sci||{}).days||3,S.profile,(S.sci||{}).wd)}:PROGRAMS[id];if(!P)return plan;const ents=Object.entries(P.days),my=id!=='sci'&&S.mdays&&S.mdays[id]&&S.mdays[id].length===ents.length?S.mdays[id]:null;
+  ents.forEach(([d,[label,rows]],i)=>plan[my?my[i]:d]={label,ex:rows.map(ensureProg)});return plan}
 const styName=st=>st&&st.startsWith('p:')?(st==='p:orig'?'Original FORM split':st==='p:sci'?`Science-based · ${SCI_GOALS[(S.sci||{}).goal||'muscle']}`:PROGRAMS[st.slice(2)]?PROGRAMS[st.slice(2)].n:'Program'):STYLES[st||'gym'][0];
 function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
   S.plans=S.plans||{};S.plans[cur]=S.plan;S.plan=S.plans[st]||(st.startsWith('p:')?buildProgram(st.slice(2)):buildStylePlan(st));delete S.plans[st];S.style=st;S.swap=null;
@@ -1465,11 +1470,13 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='backact'){HX.view='actions';hxRender();return}
   if(a==='mode'){const v=b.dataset.v;if(v==='own'){closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
+  if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
+  if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan is ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='sgoal'||a==='sdays'){HX.sci=HX.sci||{};HX.sci[a==='sgoal'?'goal':'days']=a==='sgoal'?b.dataset.v:+b.dataset.v;hxRender();return}
-  if(a==='suse'){S.sci={...HX.sci};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Science-based plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;S.sci={...HX.sci,days:HX.sci.wd.length};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Science-based plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='pview'){HX.view='prog';HX.mode='models';HX.pi=progOrder().indexOf(b.dataset.k);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pprev'||a==='pnext'){HX.pi=(HX.pi||0)+(a==='pnext'?1:-1);hxRender();$('#howto .sbox').scrollTop=0;return}
-  if(a==='puse'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='puse'){const st=b.dataset.st,k=st.slice(2);if(PROGRAMS[k]){if(!HX.mwd||HX.mwd.length!==Object.keys(PROGRAMS[k].days).length)return;S.mdays=S.mdays||{};S.mdays[k]=HX.mwd.slice();if(S.plans)delete S.plans[st];if(S.style===st){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}}setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='progs'){HX.view='prog';HX.mode='';HX.pi=0;hxRender();return}
   if(a==='sty'&&b.dataset.st==='p:sci'){HX.view='prog';HX.mode='sci';HX.sci=null;hxRender();return}
   if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
