@@ -1707,9 +1707,20 @@ function tasteCheck(p){const out=[],W=x=>isWt(x),g=x=>+x.q||0;
     if(oats)find(/honey|syrup/i).forEach(x=>add(x,oats/40*7,`about 1 tsp per ½ cup of dry oats (${fmt(oats)} g)`));
     if(bagel||bread)find(/^butter|\bbutter\b/i).filter(x=>!/peanut|almond/i.test(x.n)).forEach(x=>add(x,bagel*14+bread*7,bagel?'about 1 tbsp per bagel':'about ½ tbsp per slice'));
     if(bread)find(/peanut butter|almond butter/i).forEach(x=>add(x,bread*16,'about 1 tbsp per slice'))});
-  return out}
+  // keep every suggestion inside the macro goals: a change may never push calories, carbs or fat over goal
+  // (or further over, if the plan already is). If the full fix doesn't fit, use the biggest step that does; otherwise skip it and say why.
+  const G=p.goal||{},T=addUp(allItems(p)),T0={...T},tol={cal:10,c:2,f:1,p:15},cap=k=>!(+G[k]>0)?Infinity:T0[k]>+G[k]?T0[k]+0.01:+G[k]+tol[k],items=allItems(p);
+  const delta=(s,to)=>{const x=items.find(y=>y.id===s.id),d={cal:0,p:0,c:0,f:0},r=(to-s.from)/s.from;['cal','p','c','f'].forEach(k=>d[k]+=(+x[k]||0)*r);
+    if(s.off){const y=items.find(z=>z.id===s.off.id),ot=Math.round(s.off.from-((s.off.from-s.off.to)*(to-s.from)/(s.to-s.from)));['cal','p','c','f'].forEach(k=>d[k]+=(+y[k]||0)*(ot-s.off.from)/s.off.from)}return d};
+  const fits=d=>['cal','c','f','p'].every(k=>T[k]+d[k]<=cap(k));const ok=[],skip=[];
+  out.forEach(s=>{let to=s.to;if(!fits(delta(s,to))){if(to>s.from){let lo=s.from,hi=to;for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(fits(delta(s,mid)))lo=mid;else hi=mid}to=Math.round(lo)}}
+    if(to===s.from||Math.abs(to-s.from)<3){const d=delta(s,s.to),k=['f','c','cal'].find(k=>T[k]+d[k]>cap(k))||'cal';skip.push({n:s.n,why:`more would put ${({f:'fat',c:'carbs',cal:'calories'})[k]} over your ${fmt(G[k])}${k==='cal'?'':' g'} goal`});return}
+    const d=delta(s,to);['cal','p','c','f'].forEach(k=>T[k]+=d[k]);
+    if(to!==s.to){s.why+=`, as close as your macros allow`;if(s.off)s.off.to=Math.round(s.off.from-((s.off.from-s.off.to)*(to-s.from)/(s.to-s.from)))}
+    s.to=to;s.cal=Math.round(d.cal);ok.push(s)});
+  ok.skipped=skip;return ok}
 function tasteHtml(p){const L=tasteCheck(p);
-  return`<div class="meal" style="padding:12px 14px;margin:12px 0"><b>👅 Taste check</b>${L.length?L.map((s,i)=>`<div class="tsug"><p class="note" style="margin:6px 0 4px"><b>${esc(s.n.split(',')[0])}: ${fmt(s.from)} → ${fmt(s.to)} g</b> · ${esc(s.why)}.${s.off?` ${esc(s.off.n.split(',')[0])} ${fmt(s.off.from)} → ${fmt(s.off.to)} g to keep carbs the same.`:''} <span style="color:var(--mute)">(${s.cal>=0?'+':''}${s.cal} cal)</span></p><button class="btn sm" data-act="tasteapply" data-i="${i}">Apply</button></div>`).join('')+(L.length>1?`<button class="btn sm pri" data-act="tasteall" style="margin-top:8px">Apply all</button>`:''):`<p class="note" style="margin:4px 0 0">Your toppings and sauces are in good proportion to their foods.</p>`}</div>`}
+  return`<div class="meal" style="padding:12px 14px;margin:12px 0"><b>👅 Taste check</b>${L.length?L.map((s,i)=>`<div class="tsug"><p class="note" style="margin:6px 0 4px"><b>${esc(s.n.split(',')[0])}: ${fmt(s.from)} → ${fmt(s.to)} g</b> · ${esc(s.why)}.${s.off?` ${esc(s.off.n.split(',')[0])} ${fmt(s.off.from)} → ${fmt(s.off.to)} g to keep carbs the same.`:''} <span style="color:var(--mute)">(${s.cal>=0?'+':''}${s.cal} cal)</span></p><button class="btn sm" data-act="tasteapply" data-i="${i}">Apply</button></div>`).join('')+(L.length>1?`<button class="btn sm pri" data-act="tasteall" style="margin-top:8px">Apply all</button>`:''):(L.skipped.length?'':`<p class="note" style="margin:4px 0 0">Your toppings and sauces are in good proportion to their foods.</p>`)}${L.skipped.map(x=>`<p class="note" style="margin:8px 0 0;color:var(--mute)">${esc(x.n.split(',')[0])}: left as is, ${esc(x.why)}.</p>`).join('')}<p class="note" style="margin:8px 0 0;color:var(--mute)">Every change here keeps the plan inside your daily goals.</p></div>`}
 function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carbs',f:'Fat'};
   let h=`<label class="lbl" for="pName">Plan name</label><input class="txt" id="pName" maxlength="20" value="${esc(p.name)}">
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
