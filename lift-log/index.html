@@ -205,6 +205,7 @@ nav button{position:relative}nav button.dot::after{content:"";position:absolute;
 .sbox{background:#141418;border:1px solid #26262d;border-bottom:0;border-radius:26px 26px 0 0;width:100%;max-width:720px;max-height:92vh;overflow:auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(0,0,0,.6)}
 .sbox .fi{cursor:pointer}.scanbox{position:relative;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:4/3;margin:6px 0}
 .scanbox video{width:100%;height:100%;object-fit:cover;display:block}.scanbox i{position:absolute;left:12%;right:12%;top:42%;height:16%;border:3px solid var(--org);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.sheet.nohit,.sheet.nohit *{pointer-events:none!important;-webkit-user-select:none;user-select:none}
 .ex h3{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;transition:opacity .2s}.ex h3.holding{opacity:.5}
 .frames{position:relative;aspect-ratio:3/2;border-radius:18px;overflow:hidden;background:#000}.frames img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .frames .f2{animation:frm 1.8s infinite}.gifx{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:18px}.fi .gifx,.fi .frames{width:56px;height:56px;flex:none;border-radius:10px;aspect-ratio:auto}@keyframes frm{0%,38%{opacity:0}50%,88%{opacity:1}100%{opacity:0}}
@@ -1845,7 +1846,12 @@ $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Ente
 // press and hold an exercise name for its how-to
 {let t=null,sx=0,sy=0;const day=$('#day');
   day.addEventListener('pointerdown',e=>{const h=e.target.closest('.ex h3');if(!h)return;sx=e.clientX;sy=e.clientY;h.classList.add('holding');
-    t=setTimeout(()=>{t=null;h.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);openActions(h.dataset.n||h.textContent.trim())},450)});
+    t=setTimeout(()=>{t=null;h.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);
+      // the finger is still down: ignore touches on the sheet until it lifts, so letting go doesn't tap whatever slid in underneath
+      const sh=$('#howto');sh.classList.add('nohit');held=true;openActions(h.dataset.n||h.textContent.trim())},450)});
+  let held=false;const release=()=>{if(!held)return;held=false;setTimeout(()=>$('#howto').classList.remove('nohit'),350)};
+  ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{if(held){if(ev==='touchend')e.preventDefault();release()}},{capture:true,passive:false}));
+  document.addEventListener('click',e=>{if($('#howto').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true);
   const cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.ex h3.holding').forEach(x=>x.classList.remove('holding'))};
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
