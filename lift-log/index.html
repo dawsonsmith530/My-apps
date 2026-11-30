@@ -1366,9 +1366,10 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'shopx':{const x=p.shop.extra.find(x=>x.id===row.dataset.sx);if(x)x.done=!x.done;break}
     case'delsx':p.shop.extra=p.shop.extra.filter(x=>x.id!==row.dataset.sx);break;
     case'shopreset':p.shop.done={};p.shop.sent={};p.shop.extra.forEach(x=>x.done=false);break;
-    case'newplan':{const c=JSON.parse(JSON.stringify(p));c.id=uid();let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;c.name='Plan '+n;
-      c.meals.forEach(m=>{m.id=uid();m.items.forEach(x=>x.id=uid())});c.shop={days:7,done:{},extra:[]};M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;
-      mEdit=true;toast(`${c.name} starts as a copy of ${p.name}`);break}
+    case'newplan':{let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;
+      const c={id:uid(),name:'Plan '+n,goal:{...p.goal},shop:{days:7,done:{},extra:[]},meals:['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}))};
+      M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;
+      mEdit=true;toast(`${c.name} is ready. Add your foods.`);break}
     case'fitplan':{const ch=portionChanges(p,p.goal);scaleItems(p,ch);if(ch.length)p.goal.cal=Math.round(addUp(allItems(p)).cal);toast(ch.length?`Resized ${ch.length} foods to hit your goals`:'Already on target');break}
     case'usetotals':{const s=addUp(allItems(p));p.goal={cal:Math.round(s.cal),p:Math.round(s.p),c:Math.round(s.c),f:Math.round(s.f)};break}
     case'delmeal':p.meals.splice(+t.closest('[data-mi]').dataset.mi,1);break;
