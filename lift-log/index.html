@@ -518,6 +518,9 @@ function progHtml(){if(!HX.mode)return pathHtml();if(HX.mode==='sci')return sciH
 function openProgs(first){HX.back=0;HX.view='prog';HX.mode='';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 const CARDIO_U={'Treadmill Intervals':'mph','Treadmill Easy Run':'mph','Long Run':'mph','Rowing Machine Intervals':'lvl','Stationary Bike Intervals':'lvl','Stationary Bike':'lvl'};
 let lastRx=null;
+function prevHint(n){let best=null;const libs=[...Object.values(S.plansLib||{}),...(S.saved||[]).map(x=>x.lib||{}),S.libArchive||{}];
+  libs.forEach(L=>{const e=L&&L[n];if(!e||e===S.lib[n]||!e.log||!e.log.length)return;const l=e.log[e.log.length-1];if(!best||l.date>best.date)best={...l,unit:e.unit}});
+  if(!best)return null;let w=0,r=0;best.w.forEach((x,j)=>{if(+x>w||(+x===w&&+best.r[j]>r)){w=+x;r=+best.r[j]||0}});return w||r?{w,r,date:best.date,unit:best.unit}:null}
 const isMob=n=>/stretch|90\/90|mobility|foam roll|child'?s pose|pigeon|cat.?cow|world'?s greatest/i.test(n);
 function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];if(lastRx)lastRx[n]={rr:r[2]>=99?null:[lo,hi],n:sets,amrap:r[2]>=99,tip:r[5]||''};
   if(!e){e=S.lib[n]={sets:Array.from({length:sets},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true};e.rr=[lo,hi]}
@@ -642,11 +645,17 @@ function applyRx(rx){if(!rx)return;Object.entries(rx).forEach(([n,r])=>{const e=
   if(r.amrap){e.amrap=true;e.rr=undefined}else{delete e.amrap;if(r.rr)e.rr=r.rr}
   if(r.sets&&r.sets.length===r.n)e.sets=JSON.parse(JSON.stringify(r.sets));
   else{while(e.sets.length<r.n){const l=e.sets[e.sets.length-1]||{};e.sets.push({ow:l.ow||'',or:'',cw:l.cw||'',cr:'',n:0,rw:'',rr:'',up:false})}if(e.sets.length>r.n)e.sets.length=r.n}})}
-function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
-  S.plans=S.plans||{};S.plansRx=S.plansRx||{};S.plansRx[cur]=rxOf(S.plan);S.plans[cur]=S.plan;lastRx=null;
-  if(S.plans[st]){S.plan=S.plans[st];applyRx(S.plansRx[st])}else{S.plan=st.startsWith('p:')?buildProgram(st.slice(2)):buildStylePlan(st);applyRx(lastRx)}
-  lastRx=null;delete S.plans[st];delete S.plansRx[st];S.style=st;S.swap=null;
-  if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});save()}
+// Each plan keeps its own exercise data: history, Original numbers, notes. A new plan starts clean.
+const blankPlan=()=>{const p={};ORDER.forEach(d=>p[d]={label:'',ex:[]});return p};
+function ensureLibFor(pl){ORDER.forEach(d=>((pl||{})[d]||{ex:[]}).ex.forEach(n=>{if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:EXDB?matchEx(n):undefined,real:true}}))}
+function setStyle(st,fresh){const cur=S.style||'gym';if(st===cur&&!fresh)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
+  S.plans=S.plans||{};S.plansRx=S.plansRx||{};S.plansLib=S.plansLib||{};
+  if(!fresh){S.plansRx[cur]=rxOf(S.plan);S.plans[cur]=S.plan;S.plansLib[cur]=S.lib}
+  lastRx=null;
+  if(!fresh&&S.plans[st]&&st!==cur){S.plan=S.plans[st];S.lib=S.plansLib[st]||{};applyRx(S.plansRx[st])}
+  else{S.lib={};S.plan=st.startsWith('p:')?buildProgram(st.slice(2)):st==='gym'?blankPlan():buildStylePlan(st);applyRx(lastRx)}
+  ensureLibFor(S.plan);lastRx=null;delete S.plans[st];delete S.plansRx[st];delete S.plansLib[st];S.style=st;S.swap=null;S.visit=null;
+  if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});if(EXDB)autoMatch();save()}
 function moveSkill(g,d){const v=S.visit,old=skillCur(g);if(v&&v.day===sel){commitEx(old);if(v.cur===old)v.cur=null}
   S.skill=S.skill||{};S.skill[g]=Math.min(3,Math.max(0,skillK(g)+d));const n=ensureSkill(g);if(v&&v.day===sel)v.snap[n]=vals(S.lib[n]);save();return n}
 const styLbl=()=>!Object.values(S.plan).some(d=>d.ex.length)?'<b>Choose a plan</b> ▾':`<b>${esc(S.planName||'My plan')}</b> ▾`;
@@ -657,19 +666,19 @@ const originName=st=>!st||st==='gym'?'built by you':`based on ${styName(st)}`;
 const hasEx=pl=>!!pl&&Object.values(pl).some(d=>d&&d.ex&&d.ex.length);
 // ---- switching plans: ask whether to keep the old one as a saved plan ----
 let pendKeep=null;
-function captureOld(){if(HX.first||!hasEx(S.plan))return;pendKeep={from:S.style||'gym',plan:JSON.parse(JSON.stringify(S.plan)),sig:JSON.stringify(S.plan),name:S.planName||'',rx:rxOf(S.plan)}}
+function captureOld(){if(HX.first||!hasEx(S.plan))return;pendKeep={from:S.style||'gym',plan:JSON.parse(JSON.stringify(S.plan)),sig:JSON.stringify(S.plan),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib}}
 function askKeep(){const k=pendKeep;if(!k)return;if(JSON.stringify(S.plan)===k.sig){pendKeep=null;return}
-  if(S.plans&&k.from!==S.style)delete S.plans[k.from];   // the old plan lives in Your plans from here on
+  if(S.plans&&k.from!==S.style){delete S.plans[k.from];if(S.plansLib)delete S.plansLib[k.from]}   // the old plan lives in Your plans from here on
   HX.view='keep';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 // new plan becomes primary; the old primary is kept as a secondary plan (never silently deleted)
-function keepPrimary(){const k=pendKeep;pendKeep=null;if(!k)return;(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx});S.planName='';save()}
+function keepPrimary(){const k=pendKeep;pendKeep=null;if(!k)return;(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx,lib:k.lib});S.planName='';save()}
 // keep the old plan as primary; the new one is saved as a secondary plan
 function keepSecondary(){const k=pendKeep;pendKeep=null;if(!k)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
-  (S.saved=S.saved||[]).unshift({id:uid(),from:S.style,date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:'',rx:rxOf(S.plan)});
-  S.plans=S.plans||{};delete S.plans[S.style];S.plan=k.plan;S.style=k.from;S.planName=k.name||'';S.swap=null;applyRx(k.rx);save()}
+  (S.saved=S.saved||[]).unshift({id:uid(),from:S.style,date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:'',rx:rxOf(S.plan),lib:S.lib});
+  S.plans=S.plans||{};delete S.plans[S.style];S.plan=k.plan;S.lib=k.lib||{};ensureLibFor(S.plan);S.style=k.from;S.planName=k.name||'';S.swap=null;S.visit=null;applyRx(k.rx);save()}
 function restoreSaved(id){const L=S.saved||[],i=L.findIndex(x=>x.id===id);if(i<0)return;const sv=L[i];if(S.visit){commitEx(S.visit.cur);commitVisit()}
-  if(hasEx(S.plan))L[i]={id:uid(),from:S.style||'gym',date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:S.planName||'',rx:rxOf(S.plan)};else L.splice(i,1);
-  S.plans=S.plans||{};delete S.plans[sv.from];S.plan=JSON.parse(JSON.stringify(sv.plan));S.style=sv.from;S.planName=sv.name||'';S.swap=null;
+  if(hasEx(S.plan))L[i]={id:uid(),from:S.style||'gym',date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib};else L.splice(i,1);
+  S.plans=S.plans||{};delete S.plans[sv.from];S.plan=JSON.parse(JSON.stringify(sv.plan));S.lib=sv.lib||{};S.style=sv.from;S.planName=sv.name||'';S.swap=null;S.visit=null;
   ORDER.forEach(d=>{(S.plan[d]||{ex:[]}).ex.forEach(n=>{if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:undefined,real:true}})});applyRx(sv.rx);save()}
 const baseShown=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(skillCur(n),day,date));
 // ---- session length + supersets ----
@@ -951,7 +960,7 @@ const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-la
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig">${s.ow!==''?`${+s.ow===0?'BW':esc(s.ow)}${s.or!==''?` × ${esc(s.or)}`:' lb'}`:'—'}</span>
-    <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:startWeight(nameOfEx(ex))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>
+    <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:((prevHint(nameOfEx(ex))||{}).w||startWeight(nameOfEx(ex)))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':ex.unit==='min'?'minutes':'reps'}"><span>${ex.unit||'reps'}</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p></div>`}
 function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o)o.textContent=s.ow!==''?`${+s.ow===0?'BW':s.ow}${s.or!==''?` × ${s.or}`:' lb'}`:'—'}const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
@@ -1015,6 +1024,7 @@ function renderDay(){
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · tap ⋯ to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
       ${AR.fill.includes(n)?`<p class="meta fillb">＋ Added to fill your ${fmtM(cfg.min)} · <button class="lnk" data-act="unfill">Remove</button></p>`:''}
+      ${!ex.log.length&&!ex.mob?(()=>{const hp=prevHint(n);return hp?`<p class="meta" style="margin:2px 0 0">↺ On another plan you did about ${hp.w?hp.w+' lb × ':''}${hp.r} ${hp.unit==='sec'?'sec':hp.unit==='min'?'min':'reps'} (${nice(hp.date)}). Use it as a rough start.</p>`:''})():''}
       ${tgtHtml(ex,rr)}
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
@@ -1875,10 +1885,10 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan maxes out at ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='sgoal'||a==='sdays'){HX.sci=HX.sci||{};HX.sci[a==='sgoal'?'goal':'days']=a==='sgoal'?b.dataset.v:+b.dataset.v;hxRender();return}
-  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;captureOld();setTimeout(askKeep,500);S.sci={...HX.sci,days:HX.sci.wd.length,start:iso(new Date()),lvl:0};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Your AI plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;captureOld();setTimeout(askKeep,500);S.sci={...HX.sci,days:HX.sci.wd.length,start:iso(new Date()),lvl:0};if(S.plans)delete S.plans['p:sci'];setStyle('p:sci',S.style==='p:sci');closeHow();editing=false;renderDays();renderDay();toast('Your AI plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='pview'){HX.view='prog';HX.mode='models';HX.pi=progOrder().indexOf(b.dataset.k);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pprev'||a==='pnext'){HX.pi=(HX.pi||0)+(a==='pnext'?1:-1);hxRender();$('#howto .sbox').scrollTop=0;return}
-  if(a==='puse'){const st=b.dataset.st,k=st.slice(2);if(PROGRAMS[k]){if(!HX.mwd||!HX.mwd.length||HX.mwd.length>Object.keys(PROGRAMS[k].days).length)return;captureOld();setTimeout(askKeep,500);S.mdays=S.mdays||{};S.mdays[k]=HX.mwd.slice();if(S.plans)delete S.plans[st];if(S.style===st){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}}setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='puse'){const st=b.dataset.st,k=st.slice(2);if(PROGRAMS[k]){if(!HX.mwd||!HX.mwd.length||HX.mwd.length>Object.keys(PROGRAMS[k].days).length)return;captureOld();setTimeout(askKeep,500);S.mdays=S.mdays||{};S.mdays[k]=HX.mwd.slice();if(S.plans)delete S.plans[st]}setStyle(st,S.style===st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='progs'){HX.view='prog';HX.mode='';HX.pi=0;hxRender();return}
   if(a==='sty'&&b.dataset.st==='p:sci'){HX.view='prog';HX.mode='sci';HX.sci=null;hxRender();return}
   if(a==='sty'){const st=b.dataset.st;captureOld();setStyle(st);setTimeout(askKeep,500);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
@@ -2089,6 +2099,8 @@ $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(
 checkGain();
 // one-time cleanup: notes the app pre-filled from plans move to the plan tip line; notes you wrote stay
 Object.entries(S.lib).forEach(([n,e])=>{if(isMob(n)&&!e.mob){e.mob=true;e.unit='sec'}});
+if(!S.libSplit){try{S.libArchive=JSON.parse(JSON.stringify(S.lib));(S.saved||[]).forEach(x=>{if(!x.lib){x.lib={};ORDER.forEach(d=>((x.plan||{})[d]||{ex:[]}).ex.forEach(n=>{if(!x.lib[n])x.lib[n]={sets:blankSets(),log:[],db:undefined,real:true}}))}});
+  S.plansLib=S.plansLib||{};Object.keys(S.plans||{}).forEach(k=>{if(!S.plansLib[k])S.plansLib[k]={}})}catch(e){}S.libSplit=1;save()}
 if(!S.noteFix){try{const auto=new Set();Object.values(PROGRAMS).forEach(P=>Object.values(P.days).forEach(([l,rows])=>rows.forEach(r=>r[5]&&auto.add(r[5]))));
   const profs=[{},{exp:'new'},{exp:'y3'},{age:65},{sex:'f'}];Object.keys(SCI_GOALS).forEach(g=>profs.forEach(pr=>[2,3,4,5,6].forEach(n=>Object.values(genSci(g,n,pr,null)).forEach(([l,rows])=>rows.forEach(r=>r[5]&&auto.add(r[5]))))));
   Object.values(S.lib).forEach(e=>{if(e.note&&auto.has(e.note.trim())){if(!e.tip)e.tip=e.note.trim();e.note=''}})}catch(e){}S.noteFix=1;save()}
