@@ -286,6 +286,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .qtyb small{font-weight:600;color:var(--mute);font-size:11px}
 .qtyb{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 11px;font:700 14px inherit;min-height:34px;cursor:pointer}
 .qrow{display:flex;align-items:center;gap:8px}.qrow .txt{flex:1;min-width:0;text-align:center}.qrow>span{color:var(--mute);font-size:14px}.qrow .btn{min-width:48px}
+.tsug{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
 .swl{display:block;color:var(--org);margin-top:2px}
 .fillb{margin:2px 0 0;color:var(--ok)}
 .ex.ss{border-left:3px solid #fff}.ex.ss1{margin-bottom:6px!important}
@@ -1687,9 +1688,32 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     <button class="btn wide" data-act="shopreset">Uncheck everything</button><p class="note">Amounts are the plan's daily portions times the number of days. Meat, rice and oats are listed as raw or dry weight, even if you weigh them cooked.</p>`;
   return h;
 }
+// ---- Taste check: toppings and sauces vs the food they go with, using common serving ratios ----
+// sauce on meat & rice: 1 tbsp (17 g) per 4 oz (113 g) raw meat + ½ tbsp per cup of cooked rice/pasta (~45 g dry)
+// cheese: 1 slice (~20 g) per patty · ketchup 1 tbsp (15 g) per burger · mustard 1 tsp (5 g) per burger
+// honey/syrup on oats: 1 tsp (7 g) per ½ cup (40 g) dry · butter: 1 tbsp (14 g) per bagel, ½ tbsp per slice of bread · peanut butter: 1 tbsp (16 g) per slice
+// A suggestion only shows when an amount is more than about 35% off. Extra carbs from more sauce come out of the rice/oats in that meal.
+function tasteCheck(p){const out=[],W=x=>isWt(x),g=x=>+x.q||0;
+  p.meals.forEach(m=>{const I=m.items,find=re=>I.filter(x=>re.test(x.n)),sumW=L=>L.filter(W).reduce((a,x)=>a+g(x),0),cnt=L=>L.filter(x=>!W(x)).reduce((a,x)=>a+g(x),0);
+    const meat=sumW(find(/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|ground/i).filter(x=>!/burger|patt/i.test(x.n))),starch=find(/\brice\b|pasta|noodle|potato|quinoa/i).filter(W),starchDry=sumW(starch);
+    const pat=cnt(find(/patt|burger/i).filter(x=>!/\bbuns?\b|bread|roll/i.test(x.n))),oats=sumW(find(/\boats?\b|oatmeal/i)),bagel=cnt(find(/bagel/i)),bread=cnt(find(/bread|toast/i));
+    const add=(x,ideal,why,carbFrom)=>{if(!W(x)||!(ideal>0))return;const r=g(x)/ideal;if(r>0.65&&r<1.35)return;const to=Math.round(ideal);if(Math.abs(to-g(x))<3)return;
+      const dc=(+x.c||0)/g(x)*(to-g(x));let off=null;const base=carbFrom&&carbFrom.sort((a,b)=>g(b)-g(a))[0];
+      if(base&&dc>2&&+base.c>0){const nb=Math.round(g(base)-dc/((+base.c)/g(base)));if(nb>=g(base)*0.75)off={id:base.id,n:base.n,from:g(base),to:nb}}
+      out.push({id:x.id,n:x.n,from:g(x),to,why,off,cal:Math.round((+x.cal||0)/g(x)*(to-g(x))+(off?(+I.find(y=>y.id===off.id).cal)/off.from*(off.to-off.from):0))})};
+    find(/bbq|barbecue|teriyaki|sweet chili|buffalo|\bsauce\b/i).filter(x=>!/soy|hot sauce|worcester/i.test(x.n)).forEach(x=>{if(meat||starchDry)add(x,meat/113*17+starchDry/45*8.5,`about 1 tbsp per 4 oz of meat, plus a little for the ${starch.length?starch[0].n.split(',')[0].toLowerCase():'sides'}`,starch)});
+    if(pat){find(/cheese/i).filter(x=>!/cottage|cream cheese/i.test(x.n)).forEach(x=>add(x,pat*20,`about 1 slice per patty (${fmt(pat)} patties)`));
+      find(/ketchup/i).forEach(x=>add(x,pat*15,'about 1 tbsp per burger'));find(/mustard/i).forEach(x=>add(x,pat*5,'about 1 tsp per burger'))}
+    if(oats)find(/honey|syrup/i).forEach(x=>add(x,oats/40*7,`about 1 tsp per ½ cup of dry oats (${fmt(oats)} g)`));
+    if(bagel||bread)find(/^butter|\bbutter\b/i).filter(x=>!/peanut|almond/i.test(x.n)).forEach(x=>add(x,bagel*14+bread*7,bagel?'about 1 tbsp per bagel':'about ½ tbsp per slice'));
+    if(bread)find(/peanut butter|almond butter/i).forEach(x=>add(x,bread*16,'about 1 tbsp per slice'))});
+  return out}
+function tasteHtml(p){const L=tasteCheck(p);
+  return`<div class="meal" style="padding:12px 14px;margin:12px 0"><b>👅 Taste check</b>${L.length?L.map((s,i)=>`<div class="tsug"><p class="note" style="margin:6px 0 4px"><b>${esc(s.n.split(',')[0])}: ${fmt(s.from)} → ${fmt(s.to)} g</b> · ${esc(s.why)}.${s.off?` ${esc(s.off.n.split(',')[0])} ${fmt(s.off.from)} → ${fmt(s.off.to)} g to keep carbs the same.`:''} <span style="color:var(--mute)">(${s.cal>=0?'+':''}${s.cal} cal)</span></p><button class="btn sm" data-act="tasteapply" data-i="${i}">Apply</button></div>`).join('')+(L.length>1?`<button class="btn sm pri" data-act="tasteall" style="margin-top:8px">Apply all</button>`:''):`<p class="note" style="margin:4px 0 0">Your toppings and sauces are in good proportion to their foods.</p>`}</div>`}
 function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carbs',f:'Fat'};
   let h=`<label class="lbl" for="pName">Plan name</label><input class="txt" id="pName" maxlength="20" value="${esc(p.name)}">
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
+    ${tasteHtml(p)}
     <div class="row" style="justify-content:space-between"><span class="note">Plan adds up to ${macLine(t)}</span><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn sm" data-act="fitplan">Fit portions to goals</button><button class="btn sm" data-act="usetotals">Use as goals</button></div></div>`;
   h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="delmeal" aria-label="Delete ${esc(m.n)}">×</button></div>
     ${m.items.map((x,ii)=>`<div class="efood" data-ii="${ii}"><div class="eg">
@@ -1742,6 +1766,8 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'shopx':{const x=p.shop.extra.find(x=>x.id===row.dataset.sx);if(x)x.done=!x.done;break}
     case'delsx':p.shop.extra=p.shop.extra.filter(x=>x.id!==row.dataset.sx);break;
     case'shopreset':p.shop.done={};p.shop.sent={};p.shop.extra.forEach(x=>x.done=false);break;
+    case'tasteapply':case'tasteall':{const L=tasteCheck(p),pick=a==='tasteall'?L:[L[+b.dataset.i]];pick.forEach(s=>{if(!s)return;const x=allItems(p).find(y=>y.id===s.id);if(x)setQ(x,s.to);
+        if(s.off){const y=allItems(p).find(z=>z.id===s.off.id);if(y)setQ(y,s.off.to)}});msave();renderMeals();toast(pick.length>1?'Taste fixes applied':'Applied');return}
     case'newplan':{let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;
       const c={id:uid(),name:'Plan '+n,goal:{...p.goal},shop:{days:7,done:{},extra:[]},meals:['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}))};
       M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;
