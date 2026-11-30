@@ -990,6 +990,10 @@ const IDEAS=[
 let M;try{M=JSON.parse(localStorage.getItem(MKEY))}catch(e){}
 if(!M||!Array.isArray(M.plans)||!M.plans.length){const p=plan1();M={plans:[p],active:p.id,days:{}}}
 M.days=M.days||{};M.plans.forEach(p=>{p.shop=p.shop||{days:7,done:{},extra:[]}});
+// one-time cleanup: plans made before Nov 29 started as a copy of the plan you were on. Empty any plan that is still an exact copy.
+if(!M.blankFix){const sig=p=>JSON.stringify(p.meals.map(m=>[m.n,m.items.map(x=>[x.n,x.q,x.u])]));const first=M.plans[0];
+  M.plans.slice(1).forEach(p=>{if(first&&sig(p)===sig(first)){p.meals=['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}));p.shop={days:7,done:{},extra:[]}}});
+  M.blankFix=1;try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}setTimeout(()=>window.__sync&&window.__sync(),3000)}
 {const d=new Date(today);d.setDate(d.getDate()-90);const cut=iso(d);Object.keys(M.days).forEach(k=>{if(k<cut)delete M.days[k]})}
 const msave=()=>{try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
 if(!M.tidy1){const RN=[[/^dry oats$/i,'Rolled Oats',null,'dry'],[/^tillamook greek yogurt$/i,'Tillamook Greek Yogurt'],[/^frozen fruit$/i,'Frozen Mixed Fruit'],
