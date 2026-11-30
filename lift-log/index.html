@@ -1372,21 +1372,32 @@ function dayHtml(p){
 }
 // ---------- rebalance: unchecked gram-weighed foods are re-portioned for the day so it still lands on the day's macro goal ----------
 if(M.balance==null)M.balance=true;
+// Taste rules for adjusting:
+//  - sauces, sweeteners, spreads and toppings (BBQ sauce, honey, butter, cream, cheese, ketchup…) are never adjusted on their own:
+//    each one follows the main weighed food it goes with in that meal (the biggest one by calories), by the same factor,
+//    so rice + its sauce, oats + their honey and cream stay in proportion.
+//  - main weighed foods stay between half and one and a half times the planned amount: enough to steer the day, never a weird plate.
+//  - counted foods (patties, buns, bananas) are never changed: you set those with Qty.
+const ACC=/ketchup|mustard|sauce|syrup|dressing|mayo|seasoning|spice|salt|honey|jam|jelly|butter(?!milk)|cream|cheese|salsa|sugar|oil\b|relish|spread|whipped|creamer|glaze|gravy|pesto|hummus|guac/i;
+const isAcc=x=>ACC.test(x.n)&&!/peanut butter|almond butter|cottage cheese|cream of wheat|greek yogurt/i.test(x.n);
 function dayFactors(p,r,goal){const out={};if(!M.balance)return out;const items=allItems(p),fac=r.fac||{},un=items.filter(x=>!r.eaten[x.id]&&+x.q>0);
   const eatenL=[...items.filter(x=>r.eaten[x.id]).map(x=>({...x,k:r.eaten[x.id]*(fac[x.id]??1)})),...(r.extras||[])],q={};un.forEach(x=>q[x.id]=+x.q);
-  const rate=(x,k)=>(+x[k]||0)/x.q,isG=x=>['c','f','p'].some(k=>scalable(x,k)),G=un.filter(isG);
-  const solve=()=>{if(!G.length)return;G.forEach(x=>q[x.id]=+x.q);const fixed=addUp([...eatenL,...un.filter(x=>!isG(x)).map(x=>({...x,k:q[x.id]/x.q}))]);
+  const isG=x=>isWt(x)&&!isAcc(x)&&['c','f','p'].some(k=>scalable(x,k)),G=un.filter(isG);
+  // each unchecked accent follows the biggest unchecked main weighed food in its meal
+  const follow={};p.meals.forEach(m=>{const base=m.items.filter(x=>G.includes(x)).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];if(!base)return;
+    m.items.forEach(x=>{if(isAcc(x)&&un.includes(x)&&isWt(x))(follow[base.id]=follow[base.id]||[]).push(x)})});
+  const followers=new Set(Object.values(follow).flat());
+  const rate=(x,k)=>((+x[k]||0)+(follow[x.id]||[]).reduce((a,y)=>a+(+y[k]||0),0))/x.q;   // the main food carries its sauce/topping along
+  const fixedL=()=>[...eatenL,...un.filter(x=>!isG(x)&&!followers.has(x)).map(x=>({...x,k:1}))];
+  const lo=x=>x.q*0.5,hi=x=>x.q*1.5;
+  const solve=()=>{if(!G.length)return;G.forEach(x=>q[x.id]=+x.q);const fixed=addUp(fixedL());
     const tot=k=>fixed[k]+G.reduce((a,x)=>a+rate(x,k)*q[x.id],0),groups=['c','f','p'].map(k=>[k,G.filter(x=>scalable(x,k))]).filter(([k,L])=>L.length);
-    for(let it=0;it<25;it++)groups.forEach(([k,L])=>{const need=goal[k]-tot(k);if(Math.abs(need)<0.05)return;const live=L.filter(x=>q[x.id]>0||need>0);if(!live.length)return;
-      const sh=need/live.length;live.forEach(x=>{q[x.id]=Math.max(0,q[x.id]+sh/rate(x,k))})});
-    G.forEach(x=>{let v=Math.round(q[x.id]);if(v<Math.max(3,x.q*0.15))v=0;q[x.id]=v})};
-  const proj=()=>addUp([...eatenL,...un.map(x=>({...x,k:q[x.id]/x.q}))]),tol={c:4,f:3,p:4};
+    for(let it=0;it<30;it++)groups.forEach(([k,L])=>{const need=goal[k]-tot(k);if(Math.abs(need)<0.05)return;const live=L.filter(x=>need>0?q[x.id]<hi(x):q[x.id]>lo(x));if(!live.length)return;
+      const sh=need/live.length;live.forEach(x=>{q[x.id]=Math.min(hi(x),Math.max(lo(x),q[x.id]+sh/rate(x,k)))})});
+    G.forEach(x=>{q[x.id]=Math.round(q[x.id])})};
   solve();
-  // still over after resizing weighed foods: trim other foods a step at a time (half a serving, or 10% of a weighed portion), richest in the over macro first
-  for(let n=0;n<40;n++){const t=proj(),over=['c','f','p'].map(k=>[k,t[k]-goal[k]]).filter(([k,v])=>v>tol[k]).sort((a,b)=>b[1]-a[1])[0];if(!over)break;const k=over[0];
-    const cand=un.filter(x=>!isG(x)&&isWt(x)&&!COND.test(x.n)&&q[x.id]>0&&+x.cal>0&&+x[k]>0).sort((a,b)=>b[k]/b.cal-a[k]/a.cal)[0];if(!cand)break;
-    const step=['g','oz','ml'].includes(String(cand.u).toLowerCase())?Math.max(5,Math.round(cand.q*0.1/5)*5):/^(patty|patties|slice|slices|egg|eggs)$/i.test(cand.u)?1:0.5;q[cand.id]=Math.max(0,+(q[cand.id]-step).toFixed(2));solve()}
-  un.forEach(x=>{if(q[x.id]!==+x.q)out[x.id]=q[x.id]/x.q});return out}
+  G.forEach(x=>{const f=q[x.id]/x.q;if(f!==1)out[x.id]=f;(follow[x.id]||[]).forEach(y=>{const v=Math.round(y.q*f*2)/2;if(v!==+y.q)out[y.id]=v/y.q})});
+  return out}
 function freeze(p,r,ids){const live=dayFactors(p,r,dayGoal(p,mDate).g);r.fac=r.fac||{};ids.forEach(id=>{const f=live[id];if(f!=null&&f>0)r.fac[id]=f;else delete r.fac[id]})}
 
 // ---------- food search + barcode (Open Food Facts) ----------
