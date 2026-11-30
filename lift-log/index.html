@@ -320,6 +320,7 @@ input::-webkit-date-and-time-value{text-align:left}
   </section>
   <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
     <span class="cap" style="margin:6px 0">General</span><button class="btn wide" id="setProf">Your profile</button>
+    <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
     <button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
     <button class="btn wide" id="setTips">Show tips again</button>
@@ -1007,7 +1008,7 @@ function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st
   return''}
 function renderDay(){
   const p=S.plan[sel];
-  let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
+  let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
   if(!editing)h+=sciBanner();
   if(editing){
     h+=`<label class="lbl" for="dayLabel">Day name</label><input class="txt" id="dayLabel" maxlength="24" placeholder="e.g. Legs, Push, Cardio" value="${esc(p.label)}">`;
@@ -1863,6 +1864,8 @@ function hxRender(){const b=$('#hxBody');let h='';
       `<button class="btn sm" data-hx="progs" style="margin-top:14px">‹ Back to plans</button>`}
   else if(HX.view==='ren'){const x=HX.pid?(S.saved||[]).find(y=>y.id===HX.pid):null;$('#hxTitle').textContent='Rename plan';
     h=`<input id="renIn" class="txt" maxlength="30" value="${esc(x?savedName(x):(S.planName||'My plan'))}" aria-label="Plan name"><button class="btn wide pri" data-hx="rensave" style="margin-top:10px">Save name</button><button class="btn sm" data-hx="progs" style="margin-top:12px">‹ Back to plans</button>`}
+  else if(HX.view==='editday'){$('#hxTitle').textContent='Edit workouts';
+    h=`<p class="note" style="margin:0 2px 12px">Pick a day to add, remove or reorder its exercises. Rest days can get a workout too.</p>`+ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="editpick" data-d="${d}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span></button>`}).join('')}
   else if(HX.view==='dur'){$('#hxTitle').textContent=`${FULL[sel]} workout length`;const c=dayCfg(sel),full=(()=>{const m=c.min;c.min=null;const r=arrange();c.min=m;return r.mins})(),age=+(S.profile||{}).age||30;
     h=`<p class="note" style="margin:0 2px 12px">Everything takes about <b>${full} min</b>${c.ss?' with supersets':''}, including a 5 min warm-up. Rest times come from each exercise and your age (${age}). If you pick less time, FORM skips the smallest moves first and always keeps your main lifts.${fillable()?' If you pick more, FORM adds moves to fill it: muscles that need more sets this week, natural partners of today\'s lifts, never what you train tomorrow, then easy cardio.':''}</p><div class="durs">`+
     [0,30,45,60,75,90,120].map(m=>`<button class="styopt" data-hx="dur" data-v="${m}" aria-pressed="${(c.min||0)===m}"><b>${m?m+' min':'No limit'}</b>${(c.min||0)===m?' ✓':''}${m&&m<full?`<small>Skips some moves to fit</small>`:m&&m>full+5&&fillable()?`<small>Adds moves to fill it</small>`:m?`<small>Fits everything</small>`:''}</button>`).join('')+`</div>${c.ss?'':'<p class="note" style="margin:10px 2px 0">Tip: turn on supersets to fit more into less time.</p>'}`}
@@ -1897,6 +1900,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='pdelyes'){const x=(S.saved||[]).find(y=>y.id===HX.pid);S.saved=(S.saved||[]).filter(y=>y.id!==HX.pid);save();HX.view='prog';HX.mode='';hxRender();toast(`Deleted ${x?savedName(x):'plan'}`);return}
   if(a==='more'){HX.view='style';HX.back=1;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='back'){HX.view='prog';HX.mode='';HX.back=0;hxRender();return}
+  if(a==='editpick'){const d=b.dataset.d;closeHow();const x=document.querySelector(`#days [data-d="${d}"]`);if(x&&d!==sel)x.click();sel=d;editing=true;renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});return}
   if(a==='mode'){const v=b.dataset.v;if(v==='own'){if((S.style||'gym')!=='gym'){captureOld();setStyle('gym');setTimeout(askKeep,400);renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
@@ -2114,6 +2118,7 @@ function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S
 $('#tour').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
 const bigUp=()=>{document.documentElement.classList.toggle('big',!!S.bigText);const b=$('#setBig');if(b){b.textContent=`Larger text: ${S.bigText?'On':'Off'}`;b.setAttribute('aria-pressed',!!S.bigText)}};bigUp();
 $('#setBig').addEventListener('click',()=>{S.bigText=!S.bigText;save();bigUp()});
+$('#setEdit').addEventListener('click',()=>{closeSet();HX.view='editday';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()});
 $('#setTips').addEventListener('click',()=>{delete S.tips;save();$('#settings').hidden=true;document.body.style.overflow='';renderDay();toast('Tips are back on the Workout tab')});
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(0)});
 checkGain();
