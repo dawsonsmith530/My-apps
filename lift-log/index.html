@@ -275,6 +275,8 @@ input::-webkit-date-and-time-value{text-align:left}
 .ico.undo1{font-size:22px;color:var(--ink)}.ico.undo1[hidden]{display:none}
 @keyframes flashU{0%{box-shadow:0 0 0 3px #f0a646;background:rgba(240,166,70,.25)}100%{box-shadow:0 0 0 0 transparent;background:transparent}}
 .flash{animation:flashU 2.2s ease-out;border-radius:12px}
+.armed{box-shadow:0 0 0 3px #f0a646!important;border-radius:12px;background:rgba(240,166,70,.18)!important}
+.ico.undo1.armed{color:#f0a646;background:rgba(240,166,70,.18)}
 .ex.ss{border-left:3px solid #fff}.ex.ss1{margin-bottom:6px!important}
 .durs button{display:block;width:100%;text-align:left}
 </style>
@@ -850,6 +852,16 @@ function undoEx(n){const ex=S.lib[n];if(!ex)return false;const h=ex.hist||(ex.hi
     v.done=v.done||{};if(f.d)v.done[n]=true;else delete v.done[n];v.touched=v.touched||{};if(f.t)v.touched[n]=true;else delete v.touched[n];v.snap[n]=vals(ex)}
   const cells=[];sn.sets.forEach((x,j)=>{const b=before.sets[j]||{};['cw','cr'].forEach(k=>{if((x[k]??'')!==(b[k]??''))cells.push({j,k,from:b[k]??'',to:x[k]??''})});if((x.adj||0)!==(b.adj||0))cells.push({j,k:'adj'})});
   save();return{session:before.logLen>sn.logLen?(JSON.parse(before.last||'{}').date||''):'',cells}}
+function peekUndo(n){const ex=S.lib[n];if(!ex)return null;const c=snapEx(n),h=ex.hist||[];let i=h.length-1;while(i>=0&&sameSnap(h[i],c))i--;
+  if(i<0)return legacyOk(n)?{session:ex.log[ex.log.length-1].date,cells:[]}:null;const sn=h[i],cells=[];
+  sn.sets.forEach((x,j)=>{const b=c.sets[j]||{};['cw','cr'].forEach(k=>{if((x[k]??'')!==(b[k]??''))cells.push({j,k,from:b[k]??'',to:x[k]??''})});if((x.adj||0)!==(b.adj||0))cells.push({j,k:'adj'})});
+  return{session:c.logLen>sn.logLen?(JSON.parse(c.last||'{}').date||''):'',cells}}
+function undoTargets(n,r){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el)return[];const hit=[];if(r.session)hit.push(el);
+  r.cells.forEach(c=>{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(!row)return;const t=c.k==='adj'?row.querySelector('.step'):row.querySelector(`input[data-k="${c.k}"]`);if(t)hit.push(c.k==='adj'?t:t.closest('label'))});return hit}
+const undoText=(n,r)=>{const u=r.cells[0],ex=S.lib[n],unit=ex.unit||'reps',show=v=>v===''?'empty':v;
+  return r.session?`your ${nice(r.session)} ${n} session`:u?(u.k==='adj'?`the stuck count on set ${u.j+1}`:`set ${u.j+1} ${u.k==='cw'?'weight':unit}: ${show(u.from)} → ${show(u.to)}`)+(r.cells.length>1?` (+${r.cells.length-1} more)`:''):'the last change'};
+let undoArm=null;
+function disarmUndo(){if(!undoArm)return;clearTimeout(undoArm.t);document.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed'));undoArm=null}
 function flashUndo(n,r){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el)return;
   const hit=[];if(r.session)hit.push(el);r.cells.forEach(c=>{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(!row)return;const t=c.k==='adj'?row.querySelector('.step'):row.querySelector(`input[data-k="${c.k}"]`);if(t)hit.push(c.k==='adj'?t:t.closest('label'))});
   hit.forEach(x=>{x.classList.remove('flash');void x.offsetWidth;x.classList.add('flash')});if(hit[0])hit[0].scrollIntoView({block:'center',behavior:'smooth'});
@@ -952,7 +964,7 @@ function renderDay(){
 }
 $('#styBtn').addEventListener('click',()=>openProgs(false));
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,'proud');sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
-$('#day').addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('.ex input[data-k]')&&!editing){const c=t.closest('.ex');if(c)recordEx(exAt(+c.dataset.i))}});
+$('#day').addEventListener('focusin',e=>{disarmUndo();const t=e.target;if(t.matches&&t.matches('.ex input[data-k]')&&!editing){const c=t.closest('.ex');if(c)recordEx(exAt(+c.dataset.i))}});
 $('#day').addEventListener('input',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing&&e.target.matches('input[data-k]')){const u=c.querySelector('.undo1');if(u)u.hidden=false}});
 $('#day').addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing){const u=c.querySelector('.undo1');if(u)u.hidden=!canUndo(exAt(+c.dataset.i))}});
 $('#day').addEventListener('input',e=>{const t=e.target;
@@ -979,9 +991,12 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.dataset.tip){(S.tips=S.tips||{})[t.dataset.tip]=1;save();renderDay();return}
-  const b=t.closest('[data-act]');if(!b)return;
+  const b=t.closest('[data-act]');if(!b||b.dataset.act!=='undo1')disarmUndo();if(!b)return;
   if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
-  if(b.dataset.act==='undo1'){const n=exAt(+b.closest('.ex').dataset.i);const r=undoEx(n);if(r){renderDay();if(typeof renderProgress==='function')renderProgress();toast(flashUndo(n,r))}return}
+  if(b.dataset.act==='undo1'){const n=exAt(+b.closest('.ex').dataset.i);if(!undoArm||undoArm.n!==n){disarmUndo();const pv=peekUndo(n);if(!pv){toast('Nothing to undo');return}
+      const hit=undoTargets(n,pv);hit.forEach(x=>x.classList.add('armed'));b.classList.add('armed');if(hit[0]&&hit[0]!==b.closest('.ex'))hit[0].scrollIntoView({block:'center',behavior:'smooth'});
+      undoArm={n,t:setTimeout(disarmUndo,5000)};toast(`Tap ↶ again to undo ${undoText(n,pv)}`);return}
+    disarmUndo();const r=undoEx(n);if(r){renderDay();if(typeof renderProgress==='function')renderProgress();toast(flashUndo(n,r))}return}
   if(b.dataset.act==='more'){openActions(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='note'){const n=exAt(+b.closest('.ex').dataset.i);if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
     if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
