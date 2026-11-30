@@ -416,7 +416,7 @@ let popT=null;function mascotPop(msg,mood){msg=withName(msg);let el=$('#mpop');i
 const exAt=i=>editing?S.plan[sel].ex[i]:shownList()[i];
 const swapOf=(n,day=sel,date=todayIso)=>(S.swap&&S.swap.date===date&&S.swap.day===day&&S.swap.map[n])||n;
 // ---- training styles (gym / calisthenics / advanced) and skill phases ----
-const STYLES={gym:['Gym','Your own plan with weights and machines.'],cal:['Calisthenics','Bodyweight work you can do at the gym: pull-ups, dips, push-ups, rows, split squats.'],adv:['Advanced calisthenics','Power skills: muscle-ups, levers, handstand push-ups, L-sits, pistols. Each skill has 4 phases from easiest to the goal.']};
+const STYLES={gym:['My plan','Your own plan with weights and machines.'],cal:['Calisthenics','Bodyweight work you can do at the gym: pull-ups, dips, push-ups, rows, split squats.'],adv:['Advanced calisthenics','Power skills: muscle-ups, levers, handstand push-ups, L-sits, pistols. Each skill has 4 phases from easiest to the goal.']};
 const CAL={Lower:[['Jump Squat',8,12],['Bulgarian Split Squat (Bodyweight)',10,15],['Walking Lunge',10,16],['Single-Leg Glute Bridge',10,15],['Single-Leg Calf Raise',12,20],['Hanging Knee Raise',10,15]],
   'Upper A':[['Push-Up',12,25],['Dips',8,15],['Pike Push-Up',8,12],['Inverted Row',8,15],['Chin-Up',6,12],['Plank',30,60,'sec']],
   'Upper B':[['Pull-Up',6,12],['Inverted Row',8,15],['Diamond Push-Up',10,20],['Hanging Leg Raise',8,15],['Side Plank',30,60,'sec']]};
@@ -491,8 +491,10 @@ function sciHtml(){const pr=S.profile||{},g0=(S.sci&&S.sci.goal)||(SCI_GOALS[pr.
   <p class="note" style="margin:0 2px 10px">${okN?'':'<b style="color:#ff7a84">Pick 2 to 6 days.</b> '}${sc.wd.length>=rec[0]&&sc.wd.length<=rec[1]?'✓ ':''}Recommended: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${facts?`<br>${facts}`:''}</p>
   ${weekHtml(days,row)}
   <button class="btn wide pri" data-hx="suse"${okN?'':' disabled'}>Use this plan</button>`}
-function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>c?' <span style="color:var(--ok);font-size:12px;font-weight:700">CURRENT</span>':'';
-  return`<p class="note" style="margin:0 2px 12px">How do you want to train? You can switch anytime.</p>
+function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>'';
+  const sv=(S.saved||[]),mine=hasEx(S.plan)||sv.length?`<span class="cap" style="margin:2px 0 6px">Your plans</span>`+(hasEx(S.plan)?`<div class="styopt" aria-pressed="true"><b>My plan</b> <span style="color:var(--ok);font-size:12px;font-weight:700">CURRENT</span><small>${esc(originName(S.style))[0].toUpperCase()+esc(originName(S.style)).slice(1)}</small></div>`:'')+
+    sv.map(x=>`<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="styopt" style="flex:1" data-hx="restore" data-id="${x.id}"><b>Saved plan</b><small>${esc(originName(x.from))[0].toUpperCase()+esc(originName(x.from)).slice(1)} · saved ${nice(x.date)}</small></button><button class="ico" data-hx="delsaved" data-id="${x.id}" aria-label="Delete saved plan">×</button></div>`).join('')+`<span class="cap" style="margin:14px 0 6px">Start something new</span>`:'';
+  return mine+`<p class="note" style="margin:0 2px 12px">How do you want to train? You can switch anytime.</p>
   <button class="styopt" data-hx="mode" data-v="sci"><b>Let AI build it</b>${on(cur==='p:sci')}<small>A science-based plan built around your goals.</small></button>
   <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b>${on(cur==='gym'&&Object.values(S.plan).some(d=>d.ex.length))}<small>Pick your exercises, sets, and schedule.</small></button>
   ${n?`<button class="styopt" data-hx="mode" data-v="models"><b>Follow a pro</b>${on(cur.startsWith('p:')&&!!PROGRAMS[cur.slice(2)])}<small>Run a program from a fitness influencer.</small></button>`:''}
@@ -628,7 +630,19 @@ function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){co
   if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});save()}
 function moveSkill(g,d){const v=S.visit,old=skillCur(g);if(v&&v.day===sel){commitEx(old);if(v.cur===old)v.cur=null}
   S.skill=S.skill||{};S.skill[g]=Math.min(3,Math.max(0,skillK(g)+d));const n=ensureSkill(g);if(v&&v.day===sel)v.snap[n]=vals(S.lib[n]);save();return n}
-const styLbl=()=>(!S.style||S.style==='gym')&&!Object.values(S.plan).some(d=>d.ex.length)?'<b>Choose a plan</b> ▾':`Plan: <b>${esc(styName(S.style))}</b> ▾`;
+const styLbl=()=>!Object.values(S.plan).some(d=>d.ex.length)?'<b>Choose a plan</b> ▾':'<b>My plan</b> ▾';
+// where a plan came from, for the plan menu and saved plans
+const originName=st=>!st||st==='gym'?'built by you':`based on ${styName(st)}`;
+const hasEx=pl=>!!pl&&Object.values(pl).some(d=>d&&d.ex&&d.ex.length);
+// ---- switching plans: ask whether to keep the old one as a saved plan ----
+let pendKeep=null;
+function captureOld(){if(HX.first||!hasEx(S.plan))return;pendKeep={from:S.style||'gym',plan:JSON.parse(JSON.stringify(S.plan)),sig:JSON.stringify(S.plan)}}
+function askKeep(){const k=pendKeep;if(!k)return;if(JSON.stringify(S.plan)===k.sig){pendKeep=null;return}
+  if(S.plans&&k.from!==S.style)delete S.plans[k.from];   // the old plan now lives in Saved plans only if you keep it
+  HX.view='keep';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
+function restoreSaved(id){const L=S.saved||[],i=L.findIndex(x=>x.id===id);if(i<0)return;const sv=L[i];captureOld();if(S.visit){commitEx(S.visit.cur);commitVisit()}
+  L.splice(i,1);S.plans=S.plans||{};delete S.plans[sv.from];S.plan=JSON.parse(JSON.stringify(sv.plan));S.style=sv.from;S.swap=null;
+  ORDER.forEach(d=>{(S.plan[d]||{ex:[]}).ex.forEach(n=>{if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:undefined,real:true}})});save()}
 const baseShown=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(skillCur(n),day,date));
 // ---- session length + supersets ----
 // Rest: heavy (≤6 reps) 3 min, compound 2 min, isolation 75 s (ACSM / NSCA rest-interval guidance), or the plan's own "Rest x–y min" note.
@@ -1678,7 +1692,7 @@ function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],
   A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
   if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
-function closeHow(){$('#howto').hidden=true;document.body.style.overflow='';if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
+function closeHow(){if(HX.view==='keep'&&pendKeep){const k=pendKeep;pendKeep=null;(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan});save();toast('Old plan saved. Find it under Choose a plan.')}$('#howto').hidden=true;document.body.style.overflow='';if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
 async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];hxRender();return}const w=norm(q).split(' ').filter(Boolean);
   HX.list=(EXDB||[]).filter(x=>!['stretching','cardio'].includes(x.ct)&&(!m||x.pm.includes(m)||(m==='back'&&x.pm.some(t=>['lats','middle back','lower back','traps'].includes(t))))&&w.every(t=>norm(x.n+' '+x.pm.join(' ')+' '+x.eq).includes(t))).slice(0,40).map(locItem);
@@ -1708,6 +1722,9 @@ function styleHtml(){const cur=S.style||'gym',opt=(k,t,d,x='')=>`<button class="
 function hxRender(){const b=$('#hxBody');let h='';
   if(HX.view==='days'){$('#hxTitle').textContent='Pick a day';h=ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="pickday" data-d="${d}" aria-pressed="${d===sel}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span>${d===todayKey?'<em>TODAY</em>':''}</button>`}).join('')}
   else if(HX.view==='prog'){$('#hxTitle').textContent=HX.mode==='sci'?'AI-built plan':HX.mode==='models'?'Follow a pro':'Choose a plan';h=progHtml()}
+  else if(HX.view==='keep'){$('#hxTitle').textContent='Keep your old plan?';const k=pendKeep||{};
+    h=`<p class="note" style="margin:0 2px 14px">You're on a new plan now. Want to keep your old one (${esc(originName(k.from))}) so you can switch back anytime? Your workout history stays either way.</p>
+    <button class="btn wide pri" data-hx="keepY">Keep it as a saved plan</button><button class="btn wide" data-hx="keepN" style="margin-top:8px">Delete it</button>`}
   else if(HX.view==='dur'){$('#hxTitle').textContent=`${FULL[sel]} workout length`;const c=dayCfg(sel),full=(()=>{const m=c.min,a=c.all;c.min=null;const r=arrange();c.min=m;c.all=a;return r.mins})(),age=+(S.profile||{}).age||30;
     h=`<p class="note" style="margin:0 2px 12px">Everything takes about <b>${full} min</b>${c.ss?' with supersets':''}, including a 5 min warm-up. Rest times come from each exercise and your age (${age}). If you pick less time, FORM skips the smallest moves first and always keeps your main lifts.</p><div class="durs">`+
     [0,30,45,60,75,90,120].map(m=>`<button class="styopt" data-hx="dur" data-v="${m}" aria-pressed="${(c.min||0)===m}"><b>${m?m+' min':'No limit'}</b>${(c.min||0)===m?' ✓':''}${m&&m<full?`<small>Skips some moves to fit</small>`:m?`<small>Fits everything</small>`:''}</button>`).join('')+`</div>${c.ss?'':'<p class="note" style="margin:10px 2px 0">Tip: turn on supersets to fit more into less time.</p>'}`}
@@ -1731,20 +1748,24 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='bar'){const e=S.lib[HX.name];e.bar=e.bar==='excl'?'incl':e.bar==='incl'?undefined:'excl';save();hxRender();renderDay();return}
   if(a==='backact'){HX.view='actions';hxRender();return}
   if(a==='dur'){const c=dayCfg(sel),m=+b.dataset.v;c.min=m||null;delete c.all;save();closeHow();renderDay();toast(m?`${FULL[sel]} set to ${m} min`:'No time limit');return}
+  if(a==='keepY'){const k=pendKeep;pendKeep=null;if(k){(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan});save()}closeHow();toast('Saved. Find it under Choose a plan.');return}
+  if(a==='keepN'){pendKeep=null;closeHow();toast('Old plan deleted');return}
+  if(a==='restore'){restoreSaved(b.dataset.id);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast('Switched to your saved plan');setTimeout(askKeep,400);return}
+  if(a==='delsaved'){S.saved=(S.saved||[]).filter(x=>x.id!==b.dataset.id);save();hxRender();toast('Saved plan deleted');return}
   if(a==='more'){HX.view='style';HX.back=1;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='back'){HX.view='prog';HX.mode='';HX.back=0;hxRender();return}
-  if(a==='mode'){const v=b.dataset.v;if(v==='own'){if((S.style||'gym')!=='gym'){setStyle('gym');renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
+  if(a==='mode'){const v=b.dataset.v;if(v==='own'){if((S.style||'gym')!=='gym'){captureOld();setStyle('gym');setTimeout(askKeep,400);renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan maxes out at ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='sgoal'||a==='sdays'){HX.sci=HX.sci||{};HX.sci[a==='sgoal'?'goal':'days']=a==='sgoal'?b.dataset.v:+b.dataset.v;hxRender();return}
-  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;S.sci={...HX.sci,days:HX.sci.wd.length,start:iso(new Date()),lvl:0};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Your AI plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;captureOld();setTimeout(askKeep,500);S.sci={...HX.sci,days:HX.sci.wd.length,start:iso(new Date()),lvl:0};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Your AI plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='pview'){HX.view='prog';HX.mode='models';HX.pi=progOrder().indexOf(b.dataset.k);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pprev'||a==='pnext'){HX.pi=(HX.pi||0)+(a==='pnext'?1:-1);hxRender();$('#howto .sbox').scrollTop=0;return}
-  if(a==='puse'){const st=b.dataset.st,k=st.slice(2);if(PROGRAMS[k]){if(!HX.mwd||!HX.mwd.length||HX.mwd.length>Object.keys(PROGRAMS[k].days).length)return;S.mdays=S.mdays||{};S.mdays[k]=HX.mwd.slice();if(S.plans)delete S.plans[st];if(S.style===st){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}}setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='puse'){const st=b.dataset.st,k=st.slice(2);if(PROGRAMS[k]){if(!HX.mwd||!HX.mwd.length||HX.mwd.length>Object.keys(PROGRAMS[k].days).length)return;captureOld();setTimeout(askKeep,500);S.mdays=S.mdays||{};S.mdays[k]=HX.mwd.slice();if(S.plans)delete S.plans[st];if(S.style===st){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}}setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='progs'){HX.view='prog';HX.mode='';HX.pi=0;hxRender();return}
   if(a==='sty'&&b.dataset.st==='p:sci'){HX.view='prog';HX.mode='sci';HX.sci=null;hxRender();return}
-  if(a==='sty'){const st=b.dataset.st;setStyle(st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
+  if(a==='sty'){const st=b.dataset.st;captureOld();setStyle(st);setTimeout(askKeep,500);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
