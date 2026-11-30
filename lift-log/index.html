@@ -286,6 +286,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .qtyb small{font-weight:600;color:var(--mute);font-size:11px}
 .qtyb{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 11px;font:700 14px inherit;min-height:34px;cursor:pointer}
 .qrow{display:flex;align-items:center;gap:8px}.qrow .txt{flex:1;min-width:0;text-align:center}.qrow>span{color:var(--mute);font-size:14px}.qrow .btn{min-width:48px}
+.ctab .same{color:var(--ok);font-size:12px}.ctab .diff{color:#f0a646;font-size:12px}
 .ctab{width:100%;border-collapse:collapse;font-size:14px}.ctab th,.ctab td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.ctab th{color:var(--mute);font-weight:600}
 .aiwave{position:fixed;inset:0;z-index:200;pointer-events:all;overflow:hidden;background:rgba(6,10,8,.35);display:flex;align-items:center;justify-content:center;transition:opacity .25s}
 .aiwave.out{opacity:0}
@@ -1561,15 +1562,18 @@ function shRender(){const b=$('#shBody');let h='';
       <div class="xg">${[['g','Serving (g)'],['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label class="lf"><small>${l}</small><input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}"${k==='cal'?' required':''}${val(k)}></label>`).join('')}</div>
       <button class="btn wide">Save food</button></form>`}
   else if(SH.view==='clean'){const r=SH.clean,G=r.goal,B=r.before,A=r.after,tolk={cal:40,p:5,c:8,f:3};
-    const row=(k,l,u)=>{const same=Math.abs(A[k]-B[k])<=tolk[k];
-      return`<tr><td>${l}</td><td>${G[k]>0?fmt(Math.round(G[k]))+u:'—'}</td><td>${fmt(Math.round(B[k]))}${u}</td><td><b>${fmt(Math.round(A[k]))}${u}</b> ${same?'✓':''}</td></tr>`};
+    const dif=k=>{const d=A[k]-B[k];return Math.abs(d)<(k==='cal'?3:0.6)?0:Math.round(d)||Math.sign(d)};   // under 3 cal / 0.6 g counts as the same
+    const row=(k,l,u)=>{const d=dif(k);
+      return`<tr><td>${l}</td><td>${G[k]>0?fmt(Math.round(G[k]))+u:'—'}</td><td>${fmt(Math.round(B[k]))}${u}</td><td><b>${fmt(Math.round(d===0?B[k]:A[k]))}${u}</b> ${d===0?'<span class="same">same</span>':`<span class="diff">${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`}</td></tr>`};
+    const exact=['cal','p','c','f'].every(k=>dif(k)===0);
     const moved=['cal','p','c','f'].filter(k=>Math.abs(A[k]-B[k])>tolk[k]),off=['p','c','f'].filter(k=>G[k]>0&&Math.abs(B[k]-G[k])>tolk[k]);
     const byMeal={};r.changes.forEach(c=>(byMeal[c.meal]=byMeal[c.meal]||[]).push(c));
-    h=`<p class="note" style="margin:0 2px 10px"><b>What AI clean-up does:</b> it keeps the same foods and only resizes weighed portions, so toppings and sauces match the food they go with (sauce for your chicken and rice, honey and cream for your oats, a slice of cheese per patty). Each meal stays about the same size, and your daily calories, protein, carbs and fat stay the same. Foods you count, like patties and buns, keep your Qty. Nothing changes until you approve.</p>
+    h=`<p class="note" style="margin:0 2px 10px"><b>What AI clean-up does:</b> it keeps the same foods and only resizes weighed portions, so toppings and sauces match the food they go with (sauce for your chicken and rice, honey and cream for your oats, a slice of cheese per patty). Each meal stays about the same size, and your daily calories, protein, carbs and fat stay where they are (to the gram where possible). Foods you count, like patties and buns, keep your Qty. Nothing changes until you approve.</p>
     <table class="ctab"><tr><th></th><th>Goal</th><th>Now</th><th>After</th></tr>${row('cal','Calories','')}${row('p','Protein',' g')}${row('c','Carbs',' g')}${row('f','Fat',' g')}</table>
-    ${moved.length?`<p class="note" style="margin:8px 2px 0">Heads up: ${moved.map(k=>({cal:'calories',p:'protein',c:'carbs',f:'fat'})[k]).join(' and ')} moved a little more than usual to keep the portions sensible.</p>`:`<p class="note" style="margin:8px 2px 0">✓ Your macros stay the same. They're just spread differently.</p>`}
+    ${moved.length?`<p class="note" style="margin:8px 2px 0">Heads up: ${moved.map(k=>({cal:'calories',p:'protein',c:'carbs',f:'fat'})[k]).join(' and ')} moved a little more than usual to keep the portions sensible.</p>`:(exact?`<p class="note" style="margin:8px 2px 0">✓ Your calories, protein, carbs and fat stay the same (within 2 calories and half a gram). They're just spread differently.</p>`:`<p class="note" style="margin:8px 2px 0">Your totals stay within ${['cal','p','c','f'].filter(k=>dif(k)!==0).map(k=>{const d=Math.abs(dif(k));return k==='cal'?d+' cal':d+' g '+({p:'protein',c:'carbs',f:'fat'})[k]}).join(', ')} of where they are now. That's as close as whole-gram portions allow.</p>`)}
     ${off.length?`<p class="note" style="margin:6px 2px 0;color:var(--mute)">Your plan was already ${off.map(k=>`${fmt(Math.abs(Math.round(B[k]-G[k])))} g ${B[k]>G[k]?'over':'under'} your ${({p:'protein',c:'carbs',f:'fat'})[k]} goal`).join(' and ')}. AI clean-up doesn't change that, so taste isn't traded away to chase it. To close it, change foods with a set count (like patties) with Qty, or use Fit portions to goals.</p>`:''}
-    ${Object.entries(byMeal).map(([m,L])=>`<span class="cap" style="margin:14px 0 4px">${esc(m)}</span>${L.map(c=>`<p class="note" style="margin:2px 2px 4px"><b>${esc(c.n.split(',')[0])}</b> ${fmt(c.from)} → <b>${fmt(c.to)} ${esc(c.u)}</b>${c.why?` <span style="color:var(--mute)">· ${esc(c.why)}</span>`:''}</p>`).join('')}`).join('')}
+    ${Object.entries(byMeal).filter(([m,L])=>L.some(c=>!c.tiny)).map(([m,L])=>`<span class="cap" style="margin:14px 0 4px">${esc(m)}</span>${L.filter(c=>!c.tiny).map(c=>`<p class="note" style="margin:2px 2px 4px"><b>${esc(c.n.split(',')[0])}</b> ${fmt(c.from)} → <b>${fmt(c.to)} ${esc(c.u)}</b>${c.why?` <span style="color:var(--mute)">· ${esc(c.why)}</span>`:''}</p>`).join('')}`).join('')}
+    ${r.changes.some(c=>c.tiny)?`<p class="note" style="margin:12px 2px 0;color:var(--mute)">Fine-tuning to keep totals exact: ${r.changes.filter(c=>c.tiny).map(c=>`${esc(c.n.split(',')[0])} ${fmt(c.from)} → ${fmt(c.to)} ${esc(c.u)}`).join(' · ')}</p>`:''}
     <button class="btn pri wide" data-sh="cleanok" style="margin-top:14px">Approve changes</button><button class="btn wide" data-sh="close" style="margin-top:8px">Cancel</button>`}
   else if(SH.view==='qty'){const x=allItems(curPlan()).find(i=>i.id===SH.qid);if(!x){closeSheet();return}
     const q0=+x.q||1,per={cal:x.cal/q0,p:x.p/q0,c:x.c/q0,f:x.f/q0},n=SH.qn??q0,g=gppOf(x),tot={cal:per.cal*n,p:per.p*n,c:per.c*n,f:per.f*n},U=unitLabel(x.u,2),u1=x.u||'piece';
@@ -1782,8 +1786,19 @@ function cleanPlan(p){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p|
     for(const x of vars){for(const sg of[1,-1]){const nv=Math.min(hi[x.id],Math.max(lo[x.id],v[x.id]+sg*step[x.id]));if(nv===v[x.id])continue;const o=v[x.id];v[x.id]=nv;const c=cost(v);if(c<best-1e-9){best=c;moved=true;break}v[x.id]=o}}
     if(!moved){let any=false;vars.forEach(x=>{if(step[x.id]>0.25){step[x.id]/=2;any=true}});if(!any)break}}
   vars.forEach(x=>{v[x.id]=v[x.id]>=10?Math.round(v[x.id]):Math.round(v[x.id]*2)/2});
+  // final polish after rounding to whole grams: nudge amounts 1 g at a time (½ g for small toppings) until the day's
+  // calories, protein, carbs and fat match what you had, as exactly as whole grams allow
+  const miss=w=>{const t=tot(w);return 40*((t.p-T0.p)**2+(t.c-T0.c)**2+(t.f-T0.f)**2)+3*((t.cal-T0.cal)/4)**2+0.02*cost(w)};
+  {let m=miss(v);for(let it=0;it<400;it++){let bestM=m,bx=null,bv=0;
+    for(const x of vars){const st=v[x.id]>=10?1:0.5;for(const sg of[1,-1]){const nv=v[x.id]+sg*st;if(nv<lo[x.id]-1||nv>hi[x.id]+1||nv<=0)continue;const o=v[x.id];v[x.id]=nv;const mm=miss(v);v[x.id]=o;if(mm<bestM-1e-9){bestM=mm;bx=x;bv=nv}}}
+    if(!bx){// try two foods at once (one up, one down): closes gaps a single 1 g step can't
+      let pm=m,pa=null;for(let i=0;i<vars.length;i++)for(let j=0;j<vars.length;j++){if(i===j)continue;const x=vars[i],y=vars[j],sx=v[x.id]>=10?1:0.5,sy=v[y.id]>=10?1:0.5;
+        for(const [gx,gy] of [[1,-1],[1,1],[2,-1],[1,-2]]){const ox=v[x.id],oy=v[y.id],nx=ox+gx*sx,ny=oy+gy*sy;if(nx<=0||ny<=0||nx<lo[x.id]-1||nx>hi[x.id]+1||ny<lo[y.id]-1||ny>hi[y.id]+1)continue;
+          v[x.id]=nx;v[y.id]=ny;const mm=miss(v);v[x.id]=ox;v[y.id]=oy;if(mm<pm-1e-9){pm=mm;pa=[x.id,nx,y.id,ny]}}}
+      if(!pa)break;v[pa[0]]=pa[1];v[pa[2]]=pa[3];m=pm;continue}
+    v[bx.id]=bv;m=bestM}}
   const before=addUp(items),after=tot(v),changes=[];
-  p.meals.forEach(m=>m.items.forEach(x=>{if(!v0[x.id])return;const to=v[x.id],from=+x.q;if(Math.abs(to-from)<1||Math.abs(to-from)/from<0.03)return;changes.push({id:x.id,meal:m.n,n:x.n,from,to,u:x.u,why:acc.has(x.id)?R[x.id].why:''})}));
+  p.meals.forEach(m=>m.items.forEach(x=>{if(!v0[x.id])return;const to=v[x.id],from=+x.q;if(to===from)return;changes.push({id:x.id,meal:m.n,n:x.n,from,to,u:x.u,why:acc.has(x.id)?R[x.id].why:'',tiny:Math.abs(to-from)<=2&&Math.abs(to-from)/from<0.03})}));
   return{changes,before,after,goal:G}}
 // green wave across the screen while AI clean-up works, with what it's checking
 function aiWave(done){const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,o=document.createElement('div');o.className='aiwave'+(reduce?' calm':'');
