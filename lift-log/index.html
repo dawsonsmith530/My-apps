@@ -278,6 +278,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .flash{animation:flashU 2.2s ease-out;border-radius:12px}
 .armed{box-shadow:0 0 0 3px #f0a646!important;border-radius:12px;background:rgba(240,166,70,.18)!important}
 .ico.undo1.armed{color:#f0a646;background:rgba(240,166,70,.18)}
+.mobrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 2px}
 .ex.ss{border-left:3px solid #fff}.ex.ss1{margin-bottom:6px!important}
 .durs button{display:block;width:100%;text-align:left}
 </style>
@@ -516,9 +517,10 @@ function progHtml(){if(!HX.mode)return pathHtml();if(HX.mode==='sci')return sciH
 function openProgs(first){HX.back=0;HX.view='prog';HX.mode='';HX.pi=0;HX.sci=null;HX.first=!!first;HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 const CARDIO_U={'Treadmill Intervals':'mph','Treadmill Easy Run':'mph','Long Run':'mph','Rowing Machine Intervals':'lvl','Stationary Bike Intervals':'lvl','Stationary Bike':'lvl'};
 let lastRx=null;
+const isMob=n=>/stretch|90\/90|mobility|foam roll|child'?s pose|pigeon|cat.?cow|world'?s greatest/i.test(n);
 function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];if(lastRx)lastRx[n]={rr:r[2]>=99?null:[lo,hi],n:sets,amrap:r[2]>=99,tip:r[5]||''};
   if(!e){e=S.lib[n]={sets:Array.from({length:sets},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true};e.rr=[lo,hi]}
-  if(r[5])e.tip=r[5];else delete e.tip;if(r[2]>=99){e.rr=undefined;e.amrap=true}if(k==='b')e.bw=true;if(k==='s')e.unit='sec';if(k==='c'){e.unit='min';e.wu=CARDIO_U[n]||'mph'}if(k==='a')e.wu='assist lb';return n}
+  if(r[5])e.tip=r[5];else delete e.tip;if(r[2]>=99){e.rr=undefined;e.amrap=true}if(k==='b')e.bw=true;if(k==='s')e.unit='sec';if(k==='m'){e.unit='sec';e.mob=true}if(k==='c'){e.unit='min';e.wu=CARDIO_U[n]||'mph'}if(k==='a')e.wu='assist lb';return n}
 
 // ---- science-based plan generator ----
 // Rules: every muscle trained at least 2x/week (frequency meta-analysis), ~10+ hard sets per muscle per week for growth (volume
@@ -574,7 +576,7 @@ function genSci(goal,n,pr,wd){if(!SCI_GOALS[goal])goal='muscle';if(wd&&wd.length
       habA:['Full body A',[row('Goblet Squat',10,12,2,'',REST.m),row('Dumbbell Bench Press',10,12,2,'',REST.c),row('Lat Pulldown',10,12,2,'',REST.c),row('Romanian Deadlift',10,12,2,'','Light dumbbells are fine. '+REST.c),row('Plank',20,30,2,'s','Seconds.')]],
       habB:['Full body B',[row('Leg Press',10,12,2,'',REST.m),row('Seated Dumbbell Shoulder Press',10,12,2,'',REST.c),row('Seated Cable Row',10,12,2,'',REST.c),row('Barbell Glute Bridge',10,12,2,'',REST.c),row('Dead Bug',8,10,2,'b','Each side.')]],
       habC:['Full body C',[row('Dumbbell Walking Lunge',8,10,2,'','Each leg.'),row('Push-Up',6,12,2,'b','Knees or hands on a bench is fine.'),row('Single-Arm Dumbbell Row',10,12,2,'','Each arm.'),row('Lying Leg Curl',10,12,2),row('Dumbbell Lateral Raise',12,15,2)]],
-      walk:['Walk + stretch',[cardio('Incline Treadmill Walk',15,25,'Easy pace. Outside walks count.'),row('Cat Stretch',30,45,2,'s','Seconds.'),row('90/90 Hamstring',30,45,2,'s','Seconds. Each side.')]]};
+      walk:['Walk + stretch',[cardio('Incline Treadmill Walk',15,25,'Easy pace. Outside walks count.'),row('Cat Stretch',30,45,2,'m',''),row('90/90 Hamstring',30,45,2,'m','Each side.')]]};
     const L=goal==='athletic'?{2:['athA','athB'],3:['athA','athC','athB'],4:['athA','athB','athC','athD'],5:['athA','athB','athC','athE','athD'],6:['athA','athB','athC','athE','athB','athD']}[n]
       :{2:['habA','habB'],3:['habA','habB','habC'],4:['habA','habB','habC','walk'],5:['habA','walk','habB','walk','habC'],6:['habA','walk','habB','walk','habC','walk']}[n];
     const seen={};use.forEach((d,i)=>{const k=L[i],[lab,rows]=A[k];seen[k]=(seen[k]||0)+1;days[d]=[seen[k]>1?lab+' 2':lab,rows.map(r=>r.slice())]});
@@ -618,11 +620,11 @@ function genSci(goal,n,pr,wd){if(!SCI_GOALS[goal])goal='muscle';if(wd&&wd.length
   if(goal==='fat'||goal==='health'){const T=150,per=goal==='fat'?[30,40]:[20,30];let got=0;
     liftDays.forEach(d=>{days[d][1].push(cardio(goal==='fat'?'Incline Treadmill Walk':'Stationary Bike',per[0],per[1],'Moderate pace: you can talk, not sing. After lifting.'));got+=(per[0]+per[1])/2});
     const off=goal==='health'?use.filter(d=>!liftDays.includes(d)):[];
-    off.forEach(d=>{days[d]=['Cardio + mobility',[cardio('Incline Treadmill Walk',30,40,'Brisk walk, bike, hike or swim all count.'),row('Cat Stretch',30,45,2,'s','Seconds.'),row('90/90 Hamstring',30,45,2,'s','Seconds. Each side.')]];got+=35});
+    off.forEach(d=>{days[d]=['Cardio + mobility',[cardio('Incline Treadmill Walk',30,40,'Brisk walk, bike, hike or swim all count.'),row('Cat Stretch',30,45,2,'m',''),row('90/90 Hamstring',30,45,2,'m','Each side.')]];got+=35});
     // still short? add easy cardio on rest days, spaced out
     const free=ORDER.filter(d=>!days[d]),pick=[];free.forEach(d=>{const i=ORDER.indexOf(d);if(!pick.some(p=>Math.abs(ORDER.indexOf(p)-i)<2))pick.push(d)});
     while(T-got>=20&&pick.length){const d=pick.shift();days[d]=['Easy cardio',[cardio('Incline Treadmill Walk',35,45,'Brisk walk, bike, hike or swim all count. Keep it easy.')]];got+=40}
-    if(goal==='health')liftDays.forEach(d=>days[d][1].push(row('Cat Stretch',30,45,2,'s','Seconds. Mobility to finish.')))}
+    if(goal==='health')liftDays.forEach(d=>days[d][1].push(row('Cat Stretch',30,45,2,'m','Mobility to finish.')))}
   return days}
 function sciSummary(days){const v={},f={};Object.values(days).forEach(([l,rows])=>{const seen=new Set();rows.forEach(r=>{const m=MUS_OF[r[0]];if(!m)return;v[m]=(v[m]||0)+(r[3]||3);seen.add(m)});seen.forEach(m=>f[m]=(f[m]||0)+1)});
   let cardio=0;Object.values(days).forEach(([l,rows])=>rows.forEach(r=>{if(r[4]==='c')cardio+=r[1]}));return{v,f,cardio}}
@@ -709,7 +711,7 @@ function ssScore(a,b){const A=exMeta(a),B=exMeta(b),x=A.m,y=B.m;if(x===y||x==='o
 function arrange(day=sel,date=todayIso){const base=baseShown(day,date),cfg=dayCfg(day),age=+(S.profile||{}).age||30;
   // 1) supersets
   let units=base.map(n=>[n]);
-  if(cfg.ss){const ok=n=>{const M=exMeta(n);return!M.cardio&&!M.heavy&&!M.power&&!(S.lib[n]||{}).amrap&&!/back squat|front squat|^deadlift|barbell deadlift|trap bar deadlift/i.test(n)},used=new Set();units=[];
+  if(cfg.ss){const ok=n=>{const M=exMeta(n);return!(S.lib[n]||{}).mob&&!isMob(n)&&!M.cardio&&!M.heavy&&!M.power&&!(S.lib[n]||{}).amrap&&!/back squat|front squat|^deadlift|barbell deadlift|trap bar deadlift/i.test(n)},used=new Set();units=[];
     base.forEach((n,i)=>{if(used.has(n))return;used.add(n);if(!ok(n)){units.push([n]);return}
       let best=null,bs=0;base.slice(i+1).forEach((m,j)=>{if(used.has(m)||!ok(m))return;const s=ssScore(n,m)-j*0.05;if(s>bs){bs=s;best=m}});
       if(best&&bs>=1){used.add(best);units.push([n,best])}else units.push([n])})}
@@ -909,7 +911,7 @@ function setHtml(s,j,ex){const v=setView(ex,j);
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p></div>`}
 function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o)o.textContent=s.ow!==''?`${+s.ow===0?'BW':s.ow}${s.or!==''?` × ${s.or}`:' lb'}`:'—'}const v=setView(ex,j),fx=el.classList.contains('fix');el.className='set '+v.cls+(fx?' fix':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
 
-const tgtHtml=(ex,rr)=>ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
+const tgtHtml=(ex,rr)=>ex.mob?'':ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':ex.unit==='min'?'min':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
   return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
 const TIPS=[['log','Type the weight and reps you did today. When you move to the next exercise, FORM saves it for you. Your first session becomes your Original numbers; after that, every session updates Current.'],
@@ -963,14 +965,14 @@ function renderDay(){
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n],M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
-      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${canUndo(n)?'':' hidden'} aria-label="Undo last change to ${esc(n)}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}">⋯</button></div>
+      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${canUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo last change to ${esc(n)}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}">⋯</button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · tap ⋯ to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
       ${tgtHtml(ex,rr)}
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
-      ${M.cardio?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
-      <div class="sg h"><span></span><span>Original</span><span>Weight</span><span>Reps</span></div>
-      ${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}</div>`}).join('');
+      ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
+      ${ex.mob||isMob(n)?(()=>{const dn=((S.mobDone||{})[todayIso]||{})[n];const r=ex.rr||[30,45];return`<div class="mobrow"><span class="meta" style="margin:0">Hold ${r[0]}–${r[1]} sec · ${ex.sets.length} round${ex.sets.length>1?'s':''}</span><button class="chipb${dn?' on':''}" data-act="mobdone" aria-pressed="${!!dn}">${dn?'✓ Done':'Mark done'}</button></div>`})():
+      `<div class="sg h"><span></span><span>Original</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}</div>`}).join('');
   }
   $('#day').innerHTML=h;
 }
@@ -1009,6 +1011,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       const hit=undoTargets(n,pv);hit.forEach(x=>x.classList.add('armed'));b.classList.add('armed');if(hit[0]&&hit[0]!==b.closest('.ex'))hit[0].scrollIntoView({block:'center',behavior:'smooth'});
       undoArm={n,t:setTimeout(disarmUndo,5000)};toast(`Tap ↶ again to undo ${undoText(n,pv)}`);return}
     disarmUndo();const r=undoEx(n);if(r){renderDay();if(typeof renderProgress==='function')renderProgress();toast(flashUndo(n,r))}return}
+  if(b.dataset.act==='mobdone'){const n=exAt(+b.closest('.ex').dataset.i),D=(S.mobDone=S.mobDone||{}),d=(D[todayIso]=D[todayIso]||{});if(d[n])delete d[n];else d[n]=1;Object.keys(D).forEach(k=>{if(k<todayIso&&Object.keys(D).length>30)delete D[k]});save();renderDay();return}
   if(b.dataset.act==='more'){openActions(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='note'){const n=exAt(+b.closest('.ex').dataset.i);if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
     if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
@@ -2036,6 +2039,7 @@ $('#setTips').addEventListener('click',()=>{delete S.tips;save();$('#settings').
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(0)});
 checkGain();
 // one-time cleanup: notes the app pre-filled from plans move to the plan tip line; notes you wrote stay
+Object.entries(S.lib).forEach(([n,e])=>{if(isMob(n)&&!e.mob){e.mob=true;e.unit='sec'}});
 if(!S.noteFix){try{const auto=new Set();Object.values(PROGRAMS).forEach(P=>Object.values(P.days).forEach(([l,rows])=>rows.forEach(r=>r[5]&&auto.add(r[5]))));
   const profs=[{},{exp:'new'},{exp:'y3'},{age:65},{sex:'f'}];Object.keys(SCI_GOALS).forEach(g=>profs.forEach(pr=>[2,3,4,5,6].forEach(n=>Object.values(genSci(g,n,pr,null)).forEach(([l,rows])=>rows.forEach(r=>r[5]&&auto.add(r[5]))))));
   Object.values(S.lib).forEach(e=>{if(e.note&&auto.has(e.note.trim())){if(!e.tip)e.tip=e.note.trim();e.note=''}})}catch(e){}S.noteFix=1;save()}
