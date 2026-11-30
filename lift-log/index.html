@@ -279,6 +279,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .armed{box-shadow:0 0 0 3px #f0a646!important;border-radius:12px;background:rgba(240,166,70,.18)!important}
 .ico.undo1.armed{color:#f0a646;background:rgba(240,166,70,.18)}
 .mobrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 2px}
+.fillb{margin:2px 0 0;color:var(--ok)}
 .ex.ss{border-left:3px solid #fff}.ex.ss1{margin-bottom:6px!important}
 .durs button{display:block;width:100%;text-align:left}
 </style>
@@ -686,7 +687,7 @@ function exMeta(n){const lo=n.toLowerCase(),e=S.lib[n]||{},x=exOf(n)||(EXDB?EXDB
   if(!m)m=x&&x.pm&&x.pm[0]?MUSG[x.pm[0]]||'other':'other';
   let eq=x&&x.eq||'';if(/cable|pulldown|pushdown|face pull|pallof/.test(lo))eq='cable';else if(/machine|leg press|leg extension|leg curl|pec deck|butterfly|hack/.test(lo))eq='machine';else if(/dumbbell|db /.test(lo))eq='dumbbell';else if(/barbell|ez-bar|e-z/.test(lo))eq='barbell';
   if(eq==='e-z curl bar')eq='barbell';
-  const cardio=e.unit==='min',sec=e.unit==='sec',rr=e.rr||(cardio||sec?[30,45]:recRange(e,n)),comp=x?x.mc==='compound':/squat|press|row|deadlift|pull|lunge|dip|thrust|clean|push-up|chin/.test(lo);
+  const cardio=e.unit==='min',sec=e.unit==='sec',rr=e.rr||(cardio||sec?[30,45]:(()=>{try{return S.lib[n]?recRange(e,n):[10,12]}catch(_){return[10,12]}})()),comp=x?x.mc==='compound':/squat|press|row|deadlift|pull|lunge|dip|thrust|clean|push-up|chin/.test(lo);
   const power=/box jump|jump squat|slam|swing|clean|snatch|push press/.test(lo),heavy=!cardio&&!sec&&rr[0]<=5&&comp;
   const up=['chest','back','shoulders','biceps','triceps','arms'].includes(m),low=['quads','hams','glutes','calves','lowback'].includes(m);
   return{m,eq,cardio,sec,rr,comp,power,heavy,up,low}}
@@ -708,26 +709,70 @@ function ssScore(a,b){const A=exMeta(a),B=exMeta(b),x=A.m,y=B.m;if(x===y||x==='o
   if(LEGS.includes(x)&&LEGS.includes(y)&&!ANTAG.some(([p,q])=>x===p&&y===q||x===q&&y===p))return 0;   // two leg moves, except quads + hamstrings
   let s=ANTAG.some(([p,q])=>x===p&&y===q||x===q&&y===p)?3:(A.up&&B.low||A.low&&B.up||x==='core'||y==='core'||x==='calves'||y==='calves')?2:(PRESS.includes(x)&&PULL.includes(y)||PULL.includes(x)&&PRESS.includes(y))?2.5:iso2?1.5:1;
   if(A.eq&&A.eq===B.eq)s+=0.5;return s}
+// ---- filling a workout up to the length you picked (your own plans and AI plans; pro routines stay as written) ----
+// Rules: (1) muscles under their weekly set target first (muscle 10-20 sets/wk, Schoenfeld/Pelland); (2) natural partners of today's work
+// (push day: triceps + side delts; pull day: biceps + rear delts; legs: calves + core); (3) never a muscle you train hard tomorrow (recovery);
+// (4) about 10 hard sets per muscle per session at most (6 for beginners and 60+): past that, extra sets add little;
+// (5) time left after that becomes easy steady cardio (heart health, WHO/AHA) and, from 50+, a few minutes of mobility.
+const FILL_POOL={chest:['Cable Chest Fly','Incline Dumbbell Bench Press','Machine Chest Press','Push-Up'],back:['Seated Cable Row','Single-Arm Dumbbell Row','Lat Pulldown','Straight-Arm Pulldown'],
+  shoulders:['Dumbbell Lateral Raise','Face Pull','Reverse Machine Flyes'],biceps:['EZ-Bar Curl','Dumbbell Hammer Curl','Incline Dumbbell Curl'],triceps:['Cable Triceps Pushdown','Overhead Cable Triceps Extension'],
+  quads:['Leg Extension','Leg Press','Goblet Squat'],hams:['Lying Leg Curl','Seated Leg Curl','Romanian Deadlift'],glutes:['Barbell Hip Thrust','Barbell Glute Bridge'],calves:['Standing Calf Raise','Seated Calf Raise'],
+  core:['Hanging Leg Raise','Cable Crunch','Pallof Press','Plank','Dead Bug']};
+const PARTNERS={chest:['triceps','shoulders'],shoulders:['triceps','shoulders'],triceps:['shoulders'],back:['biceps','shoulders'],biceps:['back'],quads:['calves','core'],hams:['calves','core','glutes'],glutes:['core','hams']};
+const fillable=()=>{const st=S.style||'gym';return!(st.startsWith('p:')&&PROGRAMS[st.slice(2)])&&!['cal','adv'].includes(st)};
+const fillMemo=new Map();
+function computeFill(day,base,cfg,pairFn,timeFn){const pr=S.profile||{},age=+pr.age||30,goal=S.style==='p:sci'&&S.sci?S.sci.goal:(pr.goal||'muscle'),easy=pr.exp==='new'||age>=60;
+  const key=JSON.stringify([day,base,cfg.min,cfg.ss,cfg.skip,age,goal,easy,ORDER.map(d=>S.plan[d].ex)]);if(fillMemo.has(key))return fillMemo.get(key).slice();
+  const cap=cfg.min*60,skip=cfg.skip||{},prim=n=>exMeta(n).m,setsOf=n=>exMeta(n).cardio||isMob(n)?0:nSets(n);
+  // weekly hard sets per muscle (primary 1, secondary 0.5)
+  const wk={};ORDER.forEach(d=>(S.plan[d].ex||[]).forEach(n=>{const m=prim(n);wk[m]=(wk[m]||0)+setsOf(n);const mx=MUSX[n]||{};Object.entries(mx).forEach(([k,v])=>{if(v<1){const g={Quads:'quads',Hamstrings:'hams',Glutes:'glutes',Chest:'chest',Back:'back',Shoulders:'shoulders',Biceps:'biceps',Triceps:'triceps'}[k];if(g)wk[g]=(wk[g]||0)+v*setsOf(n)}})}));
+  const tgt={muscle:12,fat:10,strength:8,health:6,athletic:6,habit:4}[goal]||10,sessCap=easy?6:10;
+  const i=ORDER.indexOf(day),tom=S.plan[ORDER[(i+1)%7]],tomM=new Set((tom&&tom.ex||[]).filter(n=>!exMeta(n).cardio&&!isMob(n)).map(prim));
+  const fill=[],today=()=>base.concat(fill),sess=m=>today().filter(n=>prim(n)===m).reduce((a,n)=>a+setsOf(n),0);
+  const dayM=new Set(base.filter(n=>!exMeta(n).cardio&&!isMob(n)).map(prim)),eqs=new Set(base.map(n=>exMeta(n).eq));
+  const rr={muscle:[10,15],fat:[12,15],strength:[8,12],health:[10,15],athletic:[8,12],habit:[10,12]}[goal]||[10,15],nS=easy?2:3;
+  const ensure=n=>{if(!S.lib[n])S.lib[n]={sets:Array.from({length:nS},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true,rr:/plank/i.test(n)?[30,45]:rr.slice()};
+    if(/plank/i.test(n))S.lib[n].unit='sec';if(/push-up|hanging leg raise|dead bug/i.test(n))S.lib[n].bw=true};
+  const fits=list=>timeFn(pairFn(list))<=cap;
+  const nFill={},liftDay=dayM.size>0;   // cardio / mobility days only get more cardio, never lifting
+  for(let guard=0;guard<12&&liftDay;guard++){
+    const cands=Object.keys(FILL_POOL).map(m=>{if(tomM.has(m)&&m!=='core')return null;if(sess(m)>=(['core','calves'].includes(m)?6:sessCap))return null;if((wk[m]||0)>=20)return null;
+      if((nFill[m]||0)>=(dayM.has(m)&&(wk[m]||0)<tgt?2:1))return null;
+      let sc=0;if(dayM.has(m)&&(wk[m]||0)<tgt)sc=3+((tgt-(wk[m]||0))*0.15);else if([...dayM].some(d=>(PARTNERS[d]||[]).includes(m)))sc=2;else if(m==='core')sc=1.5;else if(m==='calves')sc=1;else if((wk[m]||0)<tgt&&!dayM.size)sc=1.2;else sc=0;
+      return sc>=1?[m,sc]:null}).filter(Boolean).sort((a,b)=>b[1]-a[1]);
+    let added=false;
+    for(const [m] of cands){const opts=FILL_POOL[m].filter(n=>!today().includes(n)&&!skip[n]).sort((a,b)=>(eqs.has(exMeta(b).eq)?1:0)-(eqs.has(exMeta(a).eq)?1:0));
+      for(const n of opts){ensure(n);if(fits(today().concat([n]))){fill.push(n);wk[m]=(wk[m]||0)+setsOf(n);nFill[m]=(nFill[m]||0)+1;added=true;break}}if(added)break}
+    if(!added)break}
+  // time still left: easy cardio, then mobility from age 50 (or for health goals)
+  const left=()=>cap-timeFn(pairFn(today()));
+  if(left()>=600&&!skip['Stationary Bike']&&!today().includes('Stationary Bike')){const n='Stationary Bike';ensure(n);const e=S.lib[n];e.unit='min';e.wu=e.wu||'lvl';e.sets=e.sets.slice(0,1);
+    const mins=Math.max(10,Math.min(30,Math.floor((left()-120)/60/5)*5));e.rr=[mins,mins];e.tip='Easy pace: you can talk in full sentences. Good for your heart and recovery.';fill.push(n)}
+  if((age>=50||goal==='health')&&left()>=240&&!skip['Cat Stretch']&&!today().includes('Cat Stretch')){const n='Cat Stretch';ensure(n);Object.assign(S.lib[n],{mob:true,unit:'sec',rr:[30,45]});S.lib[n].sets=S.lib[n].sets.slice(0,2);fill.push(n)}
+  if(fillMemo.size>60)fillMemo.clear();fillMemo.set(key,fill.slice());return fill}
+function pairUnits(list,cfg){if(!cfg.ss)return list.map(n=>[n]);
+  const ok=n=>{const M=exMeta(n);return!(S.lib[n]||{}).mob&&!isMob(n)&&!M.cardio&&!M.heavy&&!M.power&&!(S.lib[n]||{}).amrap&&!/back squat|front squat|^deadlift|barbell deadlift|trap bar deadlift/i.test(n)},used=new Set(),units=[];
+  list.forEach((n,i)=>{if(used.has(n))return;used.add(n);if(!ok(n)){units.push([n]);return}
+    let best=null,bs=0;list.slice(i+1).forEach((m,j)=>{if(used.has(m)||!ok(m))return;const s=ssScore(n,m)-j*0.05;if(s>bs){bs=s;best=m}});
+    if(best&&bs>=1){used.add(best);units.push([n,best])}else units.push([n])});return units}
+const unitsTime=units=>(units.some(u=>u.some(n=>!exMeta(n).cardio))?300:0)+units.reduce((a,u)=>a+(u.length===2?pairTime(u[0],u[1]):exTime(u[0])),0);   // + 5 min warm-up
 function arrange(day=sel,date=todayIso){const base=baseShown(day,date),cfg=dayCfg(day),age=+(S.profile||{}).age||30;
-  // 1) supersets
-  let units=base.map(n=>[n]);
-  if(cfg.ss){const ok=n=>{const M=exMeta(n);return!(S.lib[n]||{}).mob&&!isMob(n)&&!M.cardio&&!M.heavy&&!M.power&&!(S.lib[n]||{}).amrap&&!/back squat|front squat|^deadlift|barbell deadlift|trap bar deadlift/i.test(n)},used=new Set();units=[];
-    base.forEach((n,i)=>{if(used.has(n))return;used.add(n);if(!ok(n)){units.push([n]);return}
-      let best=null,bs=0;base.slice(i+1).forEach((m,j)=>{if(used.has(m)||!ok(m))return;const s=ssScore(n,m)-j*0.05;if(s>bs){bs=s;best=m}});
-      if(best&&bs>=1){used.add(best);units.push([n,best])}else units.push([n])})}
+  // 1) under the time you picked? fill it (your own plans and AI plans only)
+  const fill=cfg.min&&cfg.all!==date&&base.length&&fillable()&&!editing?computeFill(day,base,cfg,l=>pairUnits(l,cfg),unitsTime):[];
+  const list=base.concat(fill);
+  // 2) supersets
+  let units=pairUnits(list,cfg);
   const uT=u=>u.length===2?pairTime(u[0],u[1]):exTime(u[0]);
-  const warm=base.some(n=>!exMeta(n).cardio)?300:0;   // 5 min warm-up
-  let total=warm+units.reduce((a,u)=>a+uT(u),0),cut=[];
-  // 2) fit the time limit: drop isolation moves from the end first, then cardio, then extra compounds. Never the first move.
-  if(cfg.min&&cfg.all!==date){const cap=cfg.min*60,pri=n=>{const M=exMeta(n);return M.cardio?2:M.comp?3:1},pos=n=>base.indexOf(n),tot=()=>warm+units.reduce((a,u)=>a+uT(u),0);
-    // drop one move at a time: isolation from the end first, then cardio, then compounds. Never the first move.
+  let total=unitsTime(units),cut=[];
+  // 3) over the time you picked? drop isolation moves from the end first, then cardio, then extra compounds. Never the first move.
+  if(cfg.min&&cfg.all!==date&&!fill.length){const cap=cfg.min*60,pri=n=>{const M=exMeta(n);return M.cardio?2:M.comp?3:1},pos=n=>base.indexOf(n),tot=()=>unitsTime(units);
     while(tot()>cap){let bu=-1,bn=null,bp=9;units.forEach((u,i)=>u.forEach(n=>{if(i===0&&u[0]===n)return;const p=pri(n);if(p<bp||(p===bp&&pos(n)>pos(bn))){bp=p;bn=n;bu=i}}));
       if(!bn)break;const u=units[bu];if(u.length===2)units[bu]=u.filter(x=>x!==bn);else units.splice(bu,1);cut.push(bn)}
     // add back anything that still fits, as a single move in its original spot
     cut.sort((x,y)=>pos(x)-pos(y));cut=cut.filter(n=>{if(tot()+exTime(n)>cap)return true;const i=units.findIndex(u=>pos(u[0])>pos(n));units.splice(i<0?units.length:i,0,[n]);return false});
     total=tot()}
   const tags={};let L=0;units.forEach(u=>{if(u.length===2){const c='ABCDEFGH'[L++];tags[u[0]]=[c,1,u[1]];tags[u[1]]=[c,2,u[0]]}});
-  return{list:units.flat(),tags,cut,mins:Math.round(total/60),age}}
+  return{list:units.flat(),tags,cut,fill,mins:Math.round(total/60),age}}
 const shownList=(day=sel,date=todayIso)=>arrange(day,date).list;
 const mainOf=n=>{const m=S.swap&&S.swap.date===todayIso&&S.swap.day===sel&&Object.keys(S.swap.map).find(k=>S.swap.map[k]===n);return m||null};
 // one-time: OR exercises become saved backups behind their main lift
@@ -960,6 +1005,7 @@ function renderDay(){
      h+=stuck?mascotCard(`${stuck[0]}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'nudge'):mascotCard(dayPick(LINES.start,sel),'flex')}
     const AR=arrange(),cfg=dayCfg(sel),fmtM=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
     h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button></div>`;
+    if(AR.fill.length)h+=`<p class="note" style="margin:0 2px 12px">Added ${AR.fill.length} move${AR.fill.length>1?'s':''} to fill ${fmtM(cfg.min)}, picked for the muscles that need it this week and kept off what you train tomorrow.${Object.keys(cfg.skip||{}).length?` <button class="lnk" id="unskip">Reset removed moves</button>`:''}</p>`;
     if(AR.cut.length)h+=`<p class="note" style="margin:0 2px 12px">To fit ${fmtM(cfg.min)}, skipping ${AR.cut.map(esc).join(', ')}. <button class="lnk" id="cutAll">Show all</button></p>`;
     h+=tipHtml(shown);
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n],M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
@@ -968,6 +1014,7 @@ function renderDay(){
       return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${canUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo last change to ${esc(n)}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}">⋯</button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · tap ⋯ to keep it</p>`:''}${ex.bar?`<p class="meta" style="margin:2px 0 0">${ex.bar==='excl'?'Weights exclude the bar':'Weights include the bar'}</p>`:''}
+      ${AR.fill.includes(n)?`<p class="meta fillb">＋ Added to fill your ${fmtM(cfg.min)} · <button class="lnk" data-act="unfill">Remove</button></p>`:''}
       ${tgtHtml(ex,rr)}
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
@@ -1000,6 +1047,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='browseProgs'){openProgs(false);return}
   if(t.id==='durBtn'){HX.view='dur';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender();return}
   if(t.id==='ssBtn'){const c=dayCfg(sel);c.ss=!c.ss;save();renderDay();toast(c.ss?'Supersets on for '+FULL[sel]:'Supersets off');return}
+  if(t.id==='unskip'){delete dayCfg(sel).skip;save();renderDay();return}
   if(t.id==='cutAll'){dayCfg(sel).all=todayIso;save();renderDay();return}
   if(t.id==='lvlUp'){S.sci.lvlSeen=1;save();openProgs(false);HX.mode='sci';hxRender();return}
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
@@ -1012,6 +1060,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       undoArm={n,t:setTimeout(disarmUndo,5000)};toast(`Tap ↶ again to undo ${undoText(n,pv)}`);return}
     disarmUndo();const r=undoEx(n);if(r){renderDay();if(typeof renderProgress==='function')renderProgress();toast(flashUndo(n,r))}return}
   if(b.dataset.act==='mobdone'){const n=exAt(+b.closest('.ex').dataset.i),D=(S.mobDone=S.mobDone||{}),d=(D[todayIso]=D[todayIso]||{});if(d[n])delete d[n];else d[n]=1;Object.keys(D).forEach(k=>{if(k<todayIso&&Object.keys(D).length>30)delete D[k]});save();renderDay();return}
+  if(b.dataset.act==='unfill'){const n=exAt(+b.closest('.ex').dataset.i),c=dayCfg(sel);(c.skip=c.skip||{})[n]=1;save();renderDay();toast(`Removed ${n}. FORM won't add it to ${FULL[sel]} again.`);return}
   if(b.dataset.act==='more'){openActions(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='note'){const n=exAt(+b.closest('.ex').dataset.i);if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
     if(openNotes.has(n)){const ta=[...document.querySelectorAll('#day .ntxt')].find(x=>x.dataset.note===n);ta&&ta.focus()}return}
@@ -1787,9 +1836,9 @@ function hxRender(){const b=$('#hxBody');let h='';
       `<button class="btn sm" data-hx="progs" style="margin-top:14px">‹ Back to plans</button>`}
   else if(HX.view==='ren'){const x=HX.pid?(S.saved||[]).find(y=>y.id===HX.pid):null;$('#hxTitle').textContent='Rename plan';
     h=`<input id="renIn" class="txt" maxlength="30" value="${esc(x?savedName(x):(S.planName||'My plan'))}" aria-label="Plan name"><button class="btn wide pri" data-hx="rensave" style="margin-top:10px">Save name</button><button class="btn sm" data-hx="progs" style="margin-top:12px">‹ Back to plans</button>`}
-  else if(HX.view==='dur'){$('#hxTitle').textContent=`${FULL[sel]} workout length`;const c=dayCfg(sel),full=(()=>{const m=c.min,a=c.all;c.min=null;const r=arrange();c.min=m;c.all=a;return r.mins})(),age=+(S.profile||{}).age||30;
-    h=`<p class="note" style="margin:0 2px 12px">Everything takes about <b>${full} min</b>${c.ss?' with supersets':''}, including a 5 min warm-up. Rest times come from each exercise and your age (${age}). If you pick less time, FORM skips the smallest moves first and always keeps your main lifts.</p><div class="durs">`+
-    [0,30,45,60,75,90,120].map(m=>`<button class="styopt" data-hx="dur" data-v="${m}" aria-pressed="${(c.min||0)===m}"><b>${m?m+' min':'No limit'}</b>${(c.min||0)===m?' ✓':''}${m&&m<full?`<small>Skips some moves to fit</small>`:m?`<small>Fits everything</small>`:''}</button>`).join('')+`</div>${c.ss?'':'<p class="note" style="margin:10px 2px 0">Tip: turn on supersets to fit more into less time.</p>'}`}
+  else if(HX.view==='dur'){$('#hxTitle').textContent=`${FULL[sel]} workout length`;const c=dayCfg(sel),full=(()=>{const m=c.min;c.min=null;const r=arrange();c.min=m;return r.mins})(),age=+(S.profile||{}).age||30;
+    h=`<p class="note" style="margin:0 2px 12px">Everything takes about <b>${full} min</b>${c.ss?' with supersets':''}, including a 5 min warm-up. Rest times come from each exercise and your age (${age}). If you pick less time, FORM skips the smallest moves first and always keeps your main lifts.${fillable()?' If you pick more, FORM adds moves to fill it: muscles that need more sets this week, natural partners of today\'s lifts, never what you train tomorrow, then easy cardio.':''}</p><div class="durs">`+
+    [0,30,45,60,75,90,120].map(m=>`<button class="styopt" data-hx="dur" data-v="${m}" aria-pressed="${(c.min||0)===m}"><b>${m?m+' min':'No limit'}</b>${(c.min||0)===m?' ✓':''}${m&&m<full?`<small>Skips some moves to fit</small>`:m&&m>full+5&&fillable()?`<small>Adds moves to fill it</small>`:m?`<small>Fits everything</small>`:''}</button>`).join('')+`</div>${c.ss?'':'<p class="note" style="margin:10px 2px 0">Tip: turn on supersets to fit more into less time.</p>'}`}
   else if(HX.view==='style'){$('#hxTitle').textContent=HX.back?'More plans':HX.first?'Starting program':'Training plan';h=styleHtml()}
   else if(HX.view==='swap'){$('#hxTitle').textContent=`Swap ${HX.name}`;h=swapHtml(HX.name)}
   else if(HX.view==='actions'){$('#hxTitle').textContent=HX.name;const ex=S.lib[HX.name],v=S.visit,changed=v&&v.day===sel&&v.edited[HX.name],reo=v&&v.reopen[HX.name],last=ex&&ex.log[ex.log.length-1];
