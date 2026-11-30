@@ -268,6 +268,7 @@ input,select,textarea{font-size:max(16px,1em)}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;line-height:44px}
 input::-webkit-date-and-time-value{text-align:left}
 .w2,.sbox label{min-width:0}
+.sgoals button{white-space:normal!important;line-height:1.2;padding:10px 8px;min-height:44px}
 </style>
 </head>
 <body>
@@ -471,15 +472,17 @@ const FITTXT={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',healt
 const progOrder=()=>{const sex=(S.profile&&S.profile.sex)||'m',g=(S.profile&&S.profile.goal)||'muscle';return Object.keys(PROGRAMS).filter(k=>PROGRAMS[k].sex===sex).sort((x,y)=>((FIT[x]||[]).includes(g)?0:1)-((FIT[y]||[]).includes(g)?0:1))};
 const wdPick=(a,sel)=>`<div class="wdp" role="group" aria-label="Training days">${ORDER.map(d=>`<button data-hx="${a}" data-d="${d}" aria-pressed="${sel.includes(d)}">${d}</button>`).join('')}</div>`;
 const weekHtml=(days,row)=>`<div class="wkm">${ORDER.map(d=>{const x=days[d];return x?`<details><summary><b>${d}</b><span>${esc(x[0])}</span></summary><ul>${x[1].map(row).join('')}</ul></details>`:`<div class="wkr"><b>${d}</b><span>Rest</span></div>`}).join('')}</div>`;
-function sciHtml(){const pr=S.profile||{},sc=HX.sci||(HX.sci={goal:(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),wd:(S.sci&&S.sci.wd)||SCI_DAYS[(S.sci&&S.sci.days)||sciRec(pr)[0]].slice()}),rec=sciRec(pr),okN=sc.wd.length>=2&&sc.wd.length<=6,days=genSci(sc.goal,okN?sc.wd.length:3,pr,okN?sc.wd:null),sm=sciSummary(days);
-  const chip=(a,v,t,on)=>`<button data-hx="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`,age=+pr.age||30;
-  const why={muscle:'About 10+ hard sets per muscle each week, each muscle twice a week, mostly 6–15 reps close to failure.',strength:'Heavy main lifts for 3–6 reps with more rest, plus lighter accessory work for muscle.',
-    fat:'Keep lifting heavy so the weight you lose is fat, not muscle, and add cardio. The calorie deficit comes from your meal plan.',health:'All major muscles twice a week with moderate weights, plus regular cardio.'}[sc.goal];
-  const row=r=>`<li>${esc(r[0])} <span style="color:var(--mute)">· ${r[4]==='c'?`${r[1]}–${r[2]} min`:`${r[3]} × ${r[1]}–${r[2]}`}</span></li>`;
+function sciHtml(){const pr=S.profile||{},g0=(S.sci&&S.sci.goal)||(SCI_GOALS[pr.goal]?pr.goal:'muscle'),sc=HX.sci||(HX.sci={goal:g0,wd:(S.sci&&S.sci.wd)||SCI_DAYS[(S.sci&&S.sci.days)||sciRec(pr,g0)[0]].slice()}),rec=sciRec(pr,sc.goal),okN=sc.wd.length>=2&&sc.wd.length<=6,days=genSci(sc.goal,okN?sc.wd.length:3,pr,okN?sc.wd:null);
+  const chip=(a,v,t,on)=>`<button data-hx="${a}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  let cm=0;Object.values(days).forEach(([l,rows])=>rows.forEach(r=>{if(r[4]==='c')cm+=(r[1]+r[2])/2}));cm=Math.round(cm/5)*5;
+  const extra=Object.keys(days).filter(d=>!sc.wd.includes(d)).length,dl=SCI_DELOAD[sc.goal];
+  const facts=[cm?`About ${cm} min cardio a week`:'',extra?`${extra} easy cardio day${extra>1?'s':''} added`:'',dl?`Lighter week every ${dl}th week`:''].filter(Boolean).join(' · ');
+  const row=r=>`<li>${esc(r[0])} <span style="color:var(--mute)">· ${r[4]==='c'?`${r[1]}–${r[2]} min`:`${r[3]} × ${r[1]}${r[2]!==r[1]?'–'+r[2]:''}${r[4]==='s'?' sec':''}`}</span></li>`;
   return`<button class="btn sm" data-hx="mode" data-v="" style="margin-bottom:12px">‹ Back</button>
-  <span class="cap" style="margin:4px 0 6px">Goal</span><div class="seg g2" style="margin:0 0 10px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
+  <span class="cap" style="margin:4px 0 6px">What's your main goal?</span><div class="seg g2 sgoals" style="margin:0 0 6px">${Object.entries(SCI_GOALS).map(([k,t])=>chip('sgoal',k,t,sc.goal===k)).join('')}</div>
+  <p class="note" style="margin:0 2px 12px">${esc(SCI_DESC[sc.goal])}</p>
   <span class="cap" style="margin:10px 0 6px">Training days</span>${wdPick('swd',sc.wd)}
-  <p class="note" style="margin:0 2px 10px">${okN?'':'<b style="color:#ff7a84">Pick 2 to 6 days.</b> '}${sc.wd.length>=rec[0]&&sc.wd.length<=rec[1]?'✓ ':''}Recommended: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days</p>
+  <p class="note" style="margin:0 2px 10px">${okN?'':'<b style="color:#ff7a84">Pick 2 to 6 days.</b> '}${sc.wd.length>=rec[0]&&sc.wd.length<=rec[1]?'✓ ':''}Recommended: ${rec[0]===rec[1]?rec[0]:rec[0]+'–'+rec[1]} days${facts?`<br>${facts}`:''}</p>
   ${weekHtml(days,row)}
   <button class="btn wide pri" data-hx="suse"${okN?'':' disabled'}>Use this plan</button>`}
 function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>c?' <span style="color:var(--ok);font-size:12px;font-weight:700">CURRENT</span>':'';
@@ -506,43 +509,105 @@ function ensureProg(r){const [n,lo,hi,sets=3,k]=r;let e=S.lib[n];
 // Rules: every muscle trained at least 2x/week (frequency meta-analysis), ~10+ hard sets per muscle per week for growth (volume
 // dose-response; ACSM 2026), heavier loads for strength, lifting kept during fat loss with 150-300 min/week of cardio (AHA),
 // newer and older lifters start with fewer sets and higher reps. Men and women adapt alike, so sex doesn't change the plan.
+const SCI_GOALS={fat:'Get lean and toned',muscle:'Build muscle',strength:'Get stronger',health:'Boost energy and health',athletic:'Get athletic',habit:'Just get consistent'};
+const SCI_DESC={fat:'Lose fat and look tighter while keeping your muscle.',muscle:'Add size with focused lifting and progressive weights.',strength:'Lift heavier on the big lifts: squat, bench and deadlift.',
+  health:'Feel better, sleep better and move well with balanced training.',athletic:'Build endurance, speed and power for sports, races or events.',habit:'Short, simple workouts to build the habit. Great for beginners.'};
+// Deload every N weeks (planned lighter week; common practice in periodized programs). 0 = none.
+const SCI_DELOAD={strength:5,muscle:6,athletic:6,fat:0,health:0,habit:0};
+function sciRec(pr,goal){const age=+pr.age||30,exp=pr.exp||'lt1';if(goal==='habit')return[2,3];if(goal==='health')return age>=60?[2,3]:[3,4];if(goal==='athletic')return exp==='new'?[3,3]:[3,4];
+  if(age>=60)return[2,3];if(exp==='new')return[3,3];if(exp==='lt1')return[3,4];return[4,5]}
+// Muscles each exercise trains: 1 = primary, 0.5 = secondary (indirect sets count about half for growth).
+const MUSX={'Barbell Back Squat':{Quads:1,Glutes:.5},'Goblet Squat':{Quads:1,Glutes:.5},'Leg Press':{Quads:1,Glutes:.5},'Leg Extension':{Quads:1},'Dumbbell Bulgarian Split Squat':{Quads:1,Glutes:.5},'Dumbbell Walking Lunge':{Quads:1,Glutes:.5},
+  'Romanian Deadlift':{Hamstrings:1,Glutes:.5},'Deadlift':{Hamstrings:1,Glutes:.5,Back:.5},'Trap Bar Deadlift':{Quads:.5,Hamstrings:1,Glutes:.5},'Lying Leg Curl':{Hamstrings:1},'Seated Leg Curl':{Hamstrings:1},'Barbell Hip Thrust':{Glutes:1,Hamstrings:.5},'Barbell Glute Bridge':{Glutes:1},'Standing Calf Raise':{Calves:1},
+  'Barbell Bench Press':{Chest:1,Triceps:.5,Shoulders:.5},'Dumbbell Bench Press':{Chest:1,Triceps:.5,Shoulders:.5},'Machine Chest Press':{Chest:1,Triceps:.5},'Incline Dumbbell Bench Press':{Chest:1,Shoulders:.5,Triceps:.5},'Cable Chest Fly':{Chest:1},'Push-Up':{Chest:1,Triceps:.5},
+  'Seated Cable Row':{Back:1,Biceps:.5},'Single-Arm Dumbbell Row':{Back:1,Biceps:.5},'Wide-Grip Lat Pulldown':{Back:1,Biceps:.5},'Lat Pulldown':{Back:1,Biceps:.5},'Pull-Up (Bodyweight)':{Back:1,Biceps:.5},
+  'Seated Dumbbell Shoulder Press':{Shoulders:1,Triceps:.5},'Standing Barbell Overhead Press':{Shoulders:1,Triceps:.5},'Push Press':{Shoulders:1,Triceps:.5},'Dumbbell Lateral Raise':{Shoulders:1},'Face Pull':{Shoulders:1},
+  'EZ-Bar Curl':{Biceps:1},'Front Box Jump':{Quads:.5,Glutes:.5},'Jump Squat':{Quads:.5,Glutes:.5},'Overhead Slam':{Back:.5,Shoulders:.5},'One-Arm Kettlebell Swings':{Hamstrings:1,Glutes:1},'Trap Bar Deadlift':{Quads:.5,Hamstrings:1,Glutes:.5},'Dumbbell Walking Lunge':{Quads:1,Glutes:.5},'Barbell Glute Bridge':{Glutes:1},'Nordic Curl':{Hamstrings:1},'Incline Dumbbell Curl':{Biceps:1},'Dumbbell Hammer Curl':{Biceps:1},'Cable Triceps Pushdown':{Triceps:1},'Overhead Cable Triceps Extension':{Triceps:1}};
+const MUS_OF={};Object.entries(MUSX).forEach(([n,m])=>{const k=Object.keys(m).find(x=>m[x]===1);MUS_OF[n]=['Quads','Hamstrings','Glutes','Calves'].includes(k)?'Lower body':['Biceps','Triceps'].includes(k)?'Arms':k});
+const MUS_ISO={Quads:'Leg Extension',Hamstrings:'Lying Leg Curl',Glutes:'Barbell Hip Thrust',Chest:'Cable Chest Fly',Back:'Seated Cable Row',Shoulders:'Dumbbell Lateral Raise',Biceps:'EZ-Bar Curl',Triceps:'Cable Triceps Pushdown'};
 const SCI_DAYS={2:['Mon','Thu'],3:['Mon','Wed','Fri'],4:['Mon','Tue','Thu','Fri'],5:['Mon','Tue','Thu','Fri','Sat'],6:['Mon','Tue','Wed','Thu','Fri','Sat']};
-const MUS_OF={'Barbell Back Squat':'Lower body','Leg Press':'Lower body','Goblet Squat':'Lower body','Leg Extension':'Lower body','Dumbbell Bulgarian Split Squat':'Lower body','Dumbbell Walking Lunge':'Lower body','Romanian Deadlift':'Lower body','Deadlift':'Lower body','Lying Leg Curl':'Lower body','Seated Leg Curl':'Lower body','Barbell Hip Thrust':'Lower body','Standing Calf Raise':'Lower body',
-  'Barbell Bench Press':'Chest','Dumbbell Bench Press':'Chest','Machine Chest Press':'Chest','Incline Dumbbell Bench Press':'Chest','Cable Chest Fly':'Chest',
-  'Seated Cable Row':'Back','Single-Arm Dumbbell Row':'Back','Wide-Grip Lat Pulldown':'Back','Pull-Up (Bodyweight)':'Back',
-  'Seated Dumbbell Shoulder Press':'Shoulders','Standing Barbell Overhead Press':'Shoulders','Dumbbell Lateral Raise':'Shoulders','Face Pull':'Shoulders',
-  'EZ-Bar Curl':'Arms','Incline Dumbbell Curl':'Arms','Dumbbell Hammer Curl':'Arms','Cable Triceps Pushdown':'Arms','Overhead Cable Triceps Extension':'Arms'};
-const SCI_GOALS={muscle:'Build muscle',fat:'Lose fat',strength:'Get stronger',health:'Overall health'};
-function sciRec(pr){const age=+pr.age||30,exp=pr.exp||'lt1';if(age>=60)return[2,3];if(exp==='new')return[3,3];if(exp==='lt1')return[3,4];return[4,5]}
-function genSci(goal,n,pr,wd){if(wd&&wd.length>=2&&wd.length<=6){wd=ORDER.filter(d=>wd.includes(d));n=wd.length}else wd=null;pr=pr||{};const age=+pr.age||30,exp=pr.exp||'lt1',sex=pr.sex||'m',easy=exp==='new'||age>=60,adv=exp==='y3';
-  // m = main compound, c = compound, i = isolation
+// Rules, by goal (sources: ACSM resistance-training guidelines; Schoenfeld/Pelland volume and frequency meta-analyses;
+// WHO & AHA 150-300 min/week moderate aerobic activity; ACSM 150-250+ min/week for fat loss):
+//  muscle   - each muscle 2x/week, 10-20 hard sets/muscle/week, 6-15 reps near failure, 1-3 min rest, deload every 6 weeks
+//  fat      - same lifting (keeps muscle in a deficit) at 8+ sets/muscle, plus 150+ min/week cardio
+//  strength - heavy top set (3-5 reps) + back-off sets on squat/bench/deadlift/press, 3-5 min rest, deload every 5 weeks
+//  health   - 2-3 full-body days, 4+ sets/muscle, 8-12 reps, 150 min/week moderate cardio, mobility
+//  athletic - power (jumps, throws, swings), heavy compounds, carries/sled, intervals, a weekly easy run
+//  habit    - 2-3 short (30-40 min) full-body days, 2 sets of simple moves; extra days are light walks
+function genSci(goal,n,pr,wd){if(!SCI_GOALS[goal])goal='muscle';if(wd&&wd.length>=2&&wd.length<=6){wd=ORDER.filter(d=>wd.includes(d));n=wd.length}else wd=null;n=Math.max(2,Math.min(6,n||3));pr=pr||{};
+  const age=+pr.age||30,exp=pr.exp||'lt1',sex=pr.sex||'m',easy=exp==='new'||age>=60,adv=exp==='y3';
+  const days={},use=wd||SCI_DAYS[n];
+  const REST={strength:{m:'Rest 3–5 min.',c:'Rest 2–3 min.',i:'Rest 1–2 min.'},muscle:{m:'Rest 2–3 min.',c:'Rest 1.5–2 min.',i:'Rest 1–1.5 min.'},fat:{m:'Rest 2–3 min.',c:'Rest 1.5–2 min.',i:'Rest 1 min.'},
+    health:{m:'Rest 1.5–2 min.',c:'Rest 1–2 min.',i:'Rest 1 min.'},athletic:{p:'Rest 2 min. Every rep fast and explosive.',m:'Rest 2–3 min.',c:'Rest 1.5–2 min.',i:'Rest 1 min.'},habit:{m:'Rest about 1 min.',c:'Rest about 1 min.',i:'Rest about 1 min.'}}[goal];
+  const row=(ex,lo,hi,sets,kind,note)=>[ex,lo,hi,sets,kind||'',note||''];
+  const cardio=(ex,lo,hi,note)=>row(ex,lo,hi,1,'c',note);
+  const auditVol=(tgt,liftDays,isoReps,rest)=>{const groups=['Quads','Hamstrings','Glutes','Chest','Back','Shoulders','Biceps','Triceps'];
+    const vol=m=>Object.values(days).reduce((a,[l,rows])=>a+rows.reduce((b,r)=>b+((MUSX[r[0]]||{})[m]||0)*(r[4]==='c'||r[4]==='s'?0:r[3]),0),0);
+    groups.forEach(m=>{let guard=0;while(vol(m)<tgt&&guard++<40){
+      const cand=liftDays.flatMap(d=>days[d][1]).filter(r=>(MUSX[r[0]]||{})[m]===1&&r[3]<5&&r[4]!=='s'&&r[4]!=='c').sort((a,b)=>a[3]-b[3])[0];
+      if(cand){cand[3]++;continue}
+      // nothing left to grow: add the muscle's isolation move to the lightest lifting day that doesn't have it
+      const isoEx=MUS_ISO[m],dd=liftDays.filter(d=>!days[d][1].some(r=>r[0]===isoEx)).sort((a,b)=>days[a][1].reduce((s,r)=>s+r[3],0)-days[b][1].reduce((s,r)=>s+r[3],0))[0];
+      if(!dd)break;days[dd][1].push(row(isoEx,isoReps[0],isoReps[1],2,'',rest))}})};
+  if(goal==='athletic'||goal==='habit'){
+    const A={
+      athA:['Power + lower',[row('Front Box Jump',3,5,3,'b',REST.p),row(easy?'Goblet Squat':'Barbell Back Squat',4,6,easy?3:4,'',REST.m),row('Romanian Deadlift',6,8,3,'',REST.c),row('Dumbbell Walking Lunge',8,10,3,'','Each leg. '+REST.c),row('Plank',30,45,3,'s','Seconds. Brace hard.')]],
+      athB:['Power + upper',[row('Overhead Slam',5,6,3,'',REST.p),row(easy?'Dumbbell Bench Press':'Barbell Bench Press',4,6,easy?3:4,'',REST.m),row('Pull-Up (Bodyweight)',5,8,4,'b',REST.c),row('Single-Arm Dumbbell Row',8,10,3,'',REST.c),row("Farmer's Walk",30,45,3,'s','Seconds. Heavy, walk tall.')]],
+      athC:['Conditioning',[cardio('Rowing Machine Intervals',15,20,'Hard 30 sec, easy 90 sec. Repeat. Bike or treadmill works too.'),row('One-Arm Kettlebell Swings',10,12,3,'','Each arm. '+REST.p),row('Sled Push',20,30,4,'s','Seconds. No sled? Do walking lunges.'),row('Hanging Leg Raise',8,12,3,'b',REST.i)]],
+      athD:['Easy run',[cardio('Treadmill Easy Run',25,40,'Conversational pace. Builds your aerobic base. Run outside if you can.')]],
+      athE:['Power + hinge',[row('Jump Squat',4,6,3,'b',REST.p),row(easy?'Trap Bar Deadlift':'Deadlift',3,5,easy?3:4,'',REST.m),row('Push Press',4,6,3,'',REST.c),row('Dumbbell Bulgarian Split Squat',6,8,3,'','Each leg. '+REST.c),row('Pallof Press',10,12,3,'','Each side.')]],
+      habA:['Full body A',[row('Goblet Squat',10,12,2,'',REST.m),row('Dumbbell Bench Press',10,12,2,'',REST.c),row('Lat Pulldown',10,12,2,'',REST.c),row('Romanian Deadlift',10,12,2,'','Light dumbbells are fine. '+REST.c),row('Plank',20,30,2,'s','Seconds.')]],
+      habB:['Full body B',[row('Leg Press',10,12,2,'',REST.m),row('Seated Dumbbell Shoulder Press',10,12,2,'',REST.c),row('Seated Cable Row',10,12,2,'',REST.c),row('Barbell Glute Bridge',10,12,2,'',REST.c),row('Dead Bug',8,10,2,'b','Each side.')]],
+      habC:['Full body C',[row('Dumbbell Walking Lunge',8,10,2,'','Each leg.'),row('Push-Up',6,12,2,'b','Knees or hands on a bench is fine.'),row('Single-Arm Dumbbell Row',10,12,2,'','Each arm.'),row('Lying Leg Curl',10,12,2),row('Dumbbell Lateral Raise',12,15,2)]],
+      walk:['Walk + stretch',[cardio('Incline Treadmill Walk',15,25,'Easy pace. Outside walks count.'),row('Cat Stretch',30,45,2,'s','Seconds.'),row('90/90 Hamstring',30,45,2,'s','Seconds. Each side.')]]};
+    const L=goal==='athletic'?{2:['athA','athB'],3:['athA','athC','athB'],4:['athA','athB','athC','athD'],5:['athA','athB','athC','athE','athD'],6:['athA','athB','athC','athE','athB','athD']}[n]
+      :{2:['habA','habB'],3:['habA','habB','habC'],4:['habA','habB','habC','walk'],5:['habA','walk','habB','walk','habC'],6:['habA','walk','habB','walk','habC','walk']}[n];
+    const seen={};use.forEach((d,i)=>{const k=L[i],[lab,rows]=A[k];seen[k]=(seen[k]||0)+1;days[d]=[seen[k]>1?lab+' 2':lab,rows.map(r=>r.slice())]});
+    if(goal==='athletic'&&n===2)days[use[1]][1].push(cardio('Treadmill Intervals',12,15,'Hard 30 sec, easy 90 sec. Repeat.'));
+    if(goal==='athletic'&&n<=3){const free=ORDER.filter(d=>!days[d]),i0=ORDER.indexOf(use[use.length-1]),d=free.find(x=>ORDER.indexOf(x)>i0+1)||free.find(x=>!use.some(u=>Math.abs(ORDER.indexOf(u)-ORDER.indexOf(x))<2))||free[free.length-1];
+      if(d)days[d]=['Easy run',[cardio('Treadmill Easy Run',25,40,'Conversational pace. Builds your aerobic base. Run outside if you can.')]]}
+    if(goal==='athletic'){const lift=use.filter(d=>days[d][0]!=='Easy run');days[lift[0]][1].splice(3,0,row('Nordic Curl',3,6,3,'b','Slow on the way down. Protects your hamstrings when sprinting. Use a band or partial reps if needed.'));auditVol(easy?4:6,lift,[10,15],REST.i)}
+    return days}
+  // ---- muscle, fat, strength, health: lifting sessions ----
   const big={squat:easy?'Goblet Squat':'Barbell Back Squat',hinge:easy?'Romanian Deadlift':goal==='strength'||adv?'Deadlift':'Romanian Deadlift',bench:easy?'Dumbbell Bench Press':'Barbell Bench Press',
     ohp:goal==='strength'&&!easy?'Standing Barbell Overhead Press':'Seated Dumbbell Shoulder Press',vpull:easy?'Wide-Grip Lat Pulldown':'Pull-Up (Bodyweight)'};
+  const hingeM=big.hinge==='Romanian Deadlift'?'Barbell Hip Thrust':big.hinge;
   const S0={fbA:[['m',big.squat],['m',big.bench],['c','Seated Cable Row'],['c','Romanian Deadlift'],['i','Dumbbell Lateral Raise'],['i','EZ-Bar Curl']],
-    fbB:[['m',big.hinge==='Romanian Deadlift'?'Barbell Hip Thrust':big.hinge],['m',big.ohp],['c','Wide-Grip Lat Pulldown'],['c','Dumbbell Bulgarian Split Squat'],['c','Incline Dumbbell Bench Press'],['i','Cable Triceps Pushdown']],
+    fbB:[['m',hingeM],['m',big.ohp],['c','Wide-Grip Lat Pulldown'],['c','Dumbbell Bulgarian Split Squat'],['c','Incline Dumbbell Bench Press'],['i','Cable Triceps Pushdown']],
     fbC:[['c','Leg Press'],['c','Machine Chest Press'],['c','Single-Arm Dumbbell Row'],['i','Lying Leg Curl'],['i','Face Pull'],['i','Dumbbell Hammer Curl'],['i','Overhead Cable Triceps Extension']],
     upA:[['m',big.bench],['c','Seated Cable Row'],['m',big.ohp],['c','Wide-Grip Lat Pulldown'],['i','EZ-Bar Curl'],['i','Cable Triceps Pushdown']],
     loA:[['m',big.squat],['c','Romanian Deadlift'],['i','Leg Extension'],['i','Lying Leg Curl'],['i','Standing Calf Raise']],
     upB:[['c','Incline Dumbbell Bench Press'],['c',big.vpull],['c','Single-Arm Dumbbell Row'],['i','Dumbbell Lateral Raise'],['i','Incline Dumbbell Curl'],['i','Overhead Cable Triceps Extension']],
-    loB:[['m',big.hinge==='Romanian Deadlift'?'Barbell Hip Thrust':big.hinge],['c','Leg Press'],['c','Dumbbell Bulgarian Split Squat'],['i','Seated Leg Curl'],['i','Standing Calf Raise']],
+    loB:[['m',hingeM],['c','Leg Press'],['c','Dumbbell Bulgarian Split Squat'],['i','Seated Leg Curl'],['i','Standing Calf Raise']],
     push:[['c','Incline Dumbbell Bench Press'],['c','Machine Chest Press'],['c','Seated Dumbbell Shoulder Press'],['i','Dumbbell Lateral Raise'],['i','Overhead Cable Triceps Extension']],
     pull:[['c','Wide-Grip Lat Pulldown'],['c','Single-Arm Dumbbell Row'],['i','Face Pull'],['i','Incline Dumbbell Curl'],['i','Dumbbell Hammer Curl']],
     legs:[['c','Leg Press'],['m','Barbell Hip Thrust'],['c','Dumbbell Bulgarian Split Squat'],['i','Seated Leg Curl'],['i','Standing Calf Raise']],
     pushA:[['m',big.bench],['m',big.ohp],['i','Cable Chest Fly'],['i','Dumbbell Lateral Raise'],['i','Cable Triceps Pushdown']],
     pullA:[['c',big.vpull],['c','Seated Cable Row'],['i','Face Pull'],['i','EZ-Bar Curl']]};
-  const LAYOUT={2:[['Full body A','fbA'],['Full body B','fbB']],3:[['Full body A','fbA'],['Full body B','fbB'],['Full body C','fbC']],
+  const LAYOUT={1:[['Full body','fbA']],2:[['Full body A','fbA'],['Full body B','fbB']],3:[['Full body A','fbA'],['Full body B','fbB'],['Full body C','fbC']],
     4:[['Upper A','upA'],['Lower A','loA'],['Upper B','upB'],['Lower B','loB']],5:[['Upper','upA'],['Lower','loA'],['Push','push'],['Pull','pull'],['Legs','legs']],
     6:[['Push A','pushA'],['Pull A','pullA'],['Legs A','loA'],['Push B','push'],['Pull B','pull'],['Legs B','loB']]};
-  if(sex==='f'&&n<=3)S0.fbC=S0.fbC.map(x=>x[1]==='Leg Press'?['m','Barbell Hip Thrust']:x);   // hip thrust is a common priority; it's a preference, not a science difference
-  const R={strength:{m:[3,6],c:[6,10],i:[10,12]},muscle:{m:[6,10],c:[8,12],i:[10,15]},fat:{m:[6,10],c:[8,12],i:[12,15]},health:{m:[8,12],c:[8,12],i:[12,15]}}[goal];
-  const sets=k=>{let x=easy?2:3;if(n<=2)x++;if(k==='m'&&(goal==='strength'||adv))x++;if(adv&&k==='c'&&n<=3)x++;return Math.min(5,x)};
+  if(sex==='f'&&n<=3)S0.fbC=S0.fbC.map(x=>x[1]==='Leg Press'?['m','Barbell Hip Thrust']:x);   // hip thrust is a common priority; a preference, not a science difference
+  // health: 2-3 full-body lifting days; any extra chosen days become cardio + mobility days
+  const liftN=goal==='health'?Math.min(n,3):n,liftDays=goal==='health'&&n>3?use.filter((d,i)=>[0,2,4].includes(i)).slice(0,3):use;
+  const R={strength:{m:[3,5],c:[6,8],i:[8,12]},muscle:{m:[6,10],c:[8,12],i:[10,15]},fat:{m:[6,10],c:[8,12],i:[12,15]},health:{m:[8,12],c:[8,12],i:[12,15]}}[goal];
+  const sets=k=>{let x=easy?2:3;if(goal==='health')x=2;if(liftN<=2)x++;if(k==='m'&&(goal==='strength'||adv))x++;if(adv&&k==='c'&&liftN<=3)x++;return Math.min(5,x)};
   const reps=k=>easy&&goal!=='strength'?(k==='i'?[12,15]:[10,12]):R[k];
-  const days={};(wd||SCI_DAYS[n]).forEach((d,i)=>{const [lab,key]=LAYOUT[n][i];const rows=S0[key].map(([k,ex])=>{const [lo,hi]=reps(k);return[ex,lo,hi,sets(k),ex==='Pull-Up (Bodyweight)'?'b':'']});
-    if(goal==='fat')rows.push(['Incline Treadmill Walk',20,30,1,'c']);if(goal==='health'&&i%2===0)rows.push(['Stationary Bike',20,30,1,'c']);days[d]=[lab,rows]});
-  // top up chest, back and shoulders to 10+ weekly sets (8+ for new or older lifters), spread across their exercises
-  const tgt=easy?8:10,all=Object.values(days).flatMap(([l,rows])=>rows);
-  ['Chest','Back','Shoulders'].forEach(m=>{const R=all.filter(r=>MUS_OF[r[0]]===m);let k=0,guard=0;const tot=()=>R.reduce((a,r)=>a+r[3],0);
-    while(R.length&&tot()<tgt&&guard++<30){const r=R[k++%R.length];if(r[3]<5)r[3]++}});
+  const TOP='Work up to one heavy top set, then do the rest about 10% lighter. ';
+  const MAINS=['Barbell Back Squat','Barbell Bench Press','Deadlift','Standing Barbell Overhead Press'];
+  liftDays.forEach((d,i)=>{const [lab,key]=LAYOUT[liftN][i];days[d]=[lab,S0[key].map(([k,ex])=>{const [lo,hi]=reps(k);
+    const note=(goal==='strength'&&k==='m'&&MAINS.includes(ex)?TOP:'')+REST[k];return row(ex,lo,hi,sets(k),ex==='Pull-Up (Bodyweight)'?'b':'',note)})]});
+  // ---- weekly volume audit: every muscle gets at least the target hard sets per week (fewer on 2-day plans to keep sessions reasonable) ----
+  auditVol({muscle:easy?8:10,fat:easy?6:8,strength:easy?6:8,health:4}[goal]-(liftN<=2&&goal!=='health'?2:0),liftDays,reps('i'),REST.i);
+  // ---- cardio: fat loss and health aim for 150+ min/week moderate cardio (WHO/AHA/ACSM) ----
+  if(goal==='fat'||goal==='health'){const T=150,per=goal==='fat'?[30,40]:[20,30];let got=0;
+    liftDays.forEach(d=>{days[d][1].push(cardio(goal==='fat'?'Incline Treadmill Walk':'Stationary Bike',per[0],per[1],'Moderate pace: you can talk, not sing. After lifting.'));got+=(per[0]+per[1])/2});
+    const off=goal==='health'?use.filter(d=>!liftDays.includes(d)):[];
+    off.forEach(d=>{days[d]=['Cardio + mobility',[cardio('Incline Treadmill Walk',30,40,'Brisk walk, bike, hike or swim all count.'),row('Cat Stretch',30,45,2,'s','Seconds.'),row('90/90 Hamstring',30,45,2,'s','Seconds. Each side.')]];got+=35});
+    // still short? add easy cardio on rest days, spaced out
+    const free=ORDER.filter(d=>!days[d]),pick=[];free.forEach(d=>{const i=ORDER.indexOf(d);if(!pick.some(p=>Math.abs(ORDER.indexOf(p)-i)<2))pick.push(d)});
+    while(T-got>=20&&pick.length){const d=pick.shift();days[d]=['Easy cardio',[cardio('Incline Treadmill Walk',35,45,'Brisk walk, bike, hike or swim all count. Keep it easy.')]];got+=40}
+    if(goal==='health')liftDays.forEach(d=>days[d][1].push(row('Cat Stretch',30,45,2,'s','Seconds. Mobility to finish.')))}
   return days}
 function sciSummary(days){const v={},f={};Object.values(days).forEach(([l,rows])=>{const seen=new Set();rows.forEach(r=>{const m=MUS_OF[r[0]];if(!m)return;v[m]=(v[m]||0)+(r[3]||3);seen.add(m)});seen.forEach(m=>f[m]=(f[m]||0)+1)});
   let cardio=0;Object.values(days).forEach(([l,rows])=>rows.forEach(r=>{if(r[4]==='c')cardio+=r[1]}));return{v,f,cardio}}
@@ -551,7 +616,7 @@ function buildProgram(id){const plan={};ORDER.forEach(d=>plan[d]={label:'',ex:[]
     Object.entries(T.days).forEach(([d,x])=>plan[d]={label:x.label,ex:x.ex.filter(n=>S.lib[n])});return plan}
   const P=id==='sci'?{days:genSci((S.sci||{}).goal||'muscle',(S.sci||{}).days||3,S.profile,(S.sci||{}).wd)}:PROGRAMS[id];if(!P)return plan;const ents=Object.entries(P.days),my=id!=='sci'&&S.mdays&&S.mdays[id]&&S.mdays[id].length&&S.mdays[id].length<=ents.length?S.mdays[id]:null;
   (my?ents.slice(0,my.length):ents).forEach(([d,[label,rows]],i)=>plan[my?my[i]:d]={label,ex:rows.map(ensureProg)});return plan}
-const styName=st=>st&&st.startsWith('p:')?(st==='p:orig'?'Original FORM split':st==='p:sci'?`Science-based · ${SCI_GOALS[(S.sci||{}).goal||'muscle']}`:PROGRAMS[st.slice(2)]?PROGRAMS[st.slice(2)].n:'Program'):STYLES[st||'gym'][0];
+const styName=st=>st&&st.startsWith('p:')?(st==='p:orig'?'Original FORM split':st==='p:sci'?`AI · ${SCI_GOALS[(S.sci||{}).goal||'muscle']||'Build muscle'}`:PROGRAMS[st.slice(2)]?PROGRAMS[st.slice(2)].n:'Program'):STYLES[st||'gym'][0];
 function setStyle(st){const cur=S.style||'gym';if(st===cur)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
   S.plans=S.plans||{};S.plans[cur]=S.plan;S.plan=S.plans[st]||(st.startsWith('p:')?buildProgram(st.slice(2)):buildStylePlan(st));delete S.plans[st];S.style=st;S.swap=null;
   if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});save()}
@@ -725,9 +790,17 @@ function renderDays(){$('#styBtn').innerHTML=styLbl();
   const any=Object.values(S.plan).some(x=>x.ex.length);$('#days').hidden=!any;
   $('#days').innerHTML=ORDER.map(d=>{const w=S.plan[d].ex.length;return`<button data-d="${d}" aria-pressed="${d===sel}" class="${[d===todayKey?'today':'',w?'':'off'].join(' ').trim()}" aria-label="${FULL[d]}${w?'':', rest day'}">${d}</button>`}).join('');
 }
+// AI-plan banners: planned lighter (deload) weeks, and a level-up nudge for "Just get consistent"
+function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st=S.sci.start;if(!st)return'';
+  const wk=Math.floor((new Date(todayIso+'T12:00')-new Date(st+'T12:00'))/864e5/7)+1,dl=SCI_DELOAD[g];
+  if(dl&&wk%dl===0)return`<div class="tip"><p><b>Lighter week (week ${wk}).</b> Same weights, about half the sets, and stop 2–3 reps short of failure. It lets your body recover so you come back stronger next week.</p></div>`;
+  if(g==='habit'&&!S.sci.lvlSeen){const names=new Set(Object.values(S.plan).flatMap(d=>d.ex)),dates=new Set();names.forEach(n=>((S.lib[n]||{}).log||[]).forEach(e=>{if(e.date>=st)dates.add(e.date)}));
+    if(dates.size>=12)return`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>${dates.size} workouts done. The habit is built! 🎉</b> Ready to pick a bigger goal?</p><div class="row" style="gap:8px"><button class="btn sm pri" id="lvlUp">Pick a new goal</button><button class="btn sm" id="lvlNo">Not yet</button></div></div>`}
+  return''}
 function renderDay(){
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`:`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
+  if(!editing)h+=sciBanner();
   if(editing){
     h+=`<label class="lbl" for="dayLabel">Day name</label><input class="txt" id="dayLabel" maxlength="24" placeholder="e.g. Legs, Push, Cardio" value="${esc(p.label)}">`;
     h+=p.ex.map((n,i)=>{const ex=S.lib[n];return`<div class="ex" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico" data-act="up" aria-label="Move up">↑</button><button class="ico" data-act="del" aria-label="Remove ${esc(n)} from ${FULL[sel]}">×</button></div>
@@ -780,6 +853,8 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='toToday'){const b=document.querySelector(`#days [data-d="${todayKey}"]`);if(b)b.click();return}
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
   if(t.id==='browseProgs'){openProgs(false);return}
+  if(t.id==='lvlUp'){S.sci.lvlSeen=1;save();openProgs(false);HX.mode='sci';hxRender();return}
+  if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.dataset.tip){(S.tips=S.tips||{})[t.dataset.tip]=1;save();renderDay();return}
   const b=t.closest('[data-act]');if(!b)return;
@@ -1572,7 +1647,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan maxes out at ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='sgoal'||a==='sdays'){HX.sci=HX.sci||{};HX.sci[a==='sgoal'?'goal':'days']=a==='sgoal'?b.dataset.v:+b.dataset.v;hxRender();return}
-  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;S.sci={...HX.sci,days:HX.sci.wd.length};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Science-based plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
+  if(a==='suse'){if(!(HX.sci.wd.length>=2&&HX.sci.wd.length<=6))return;S.sci={...HX.sci,days:HX.sci.wd.length,start:iso(new Date()),lvl:0};if(S.plans)delete S.plans['p:sci'];if(S.style==='p:sci'){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}setStyle('p:sci');closeHow();editing=false;renderDays();renderDay();toast('Your AI plan is on');if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
   if(a==='pview'){HX.view='prog';HX.mode='models';HX.pi=progOrder().indexOf(b.dataset.k);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pprev'||a==='pnext'){HX.pi=(HX.pi||0)+(a==='pnext'?1:-1);hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='puse'){const st=b.dataset.st,k=st.slice(2);if(PROGRAMS[k]){if(!HX.mwd||!HX.mwd.length||HX.mwd.length>Object.keys(PROGRAMS[k].days).length)return;S.mdays=S.mdays||{};S.mdays[k]=HX.mwd.slice();if(S.plans)delete S.plans[st];if(S.style===st){S.style='gym';S.plan=(S.plans&&S.plans.gym)||S.plan;if(S.plans)delete S.plans.gym}}setStyle(st);closeHow();editing=false;renderDays();renderDay();toast(`${styName(st)}'s routine is on`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)}return}
