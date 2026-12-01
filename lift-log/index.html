@@ -1429,10 +1429,11 @@ function projDay(p,r,goal){const live=dayFactors(p,r,goal),ate=eatenTotals(p,r);
 const OTOL={cal:40,p:8,c:8,f:3},MN={cal:'calories',p:'protein',c:'carbs',f:'fat'};
 function overCheck(p,r){const g=dayGoal(p,mDate).g,{tot}=projDay(p,r,g),over=['f','c','p','cal'].filter(k=>g[k]>0&&tot[k]-g[k]>OTOL[k]);if(!over.length)return null;
   const miss=t=>['p','c','f'].reduce((a,k)=>a+Math.max(0,Math.abs(t[k]-g[k])-OTOL[k])*(k==='f'?9:4),0)+Math.max(0,Math.abs(t.cal-g.cal)-OTOL.cal),m0=miss(tot);
-  const opts=allItems(p).filter(x=>!r.eaten[x.id]&&!skipPart(r,x)&&!mSwap(r,x)&&+x.cal>0).flatMap(x=>[1,...(isCount(x)&&+x.q>=2?[1/x.q]:[])].map(fr=>{const r2={...r,skip:{...(r.skip||{}),[x.id]:fr}},t=projDay(p,r2,g).tot;
-      return{id:x.id,fr,lbl:fr<1?`Skip 1 ${unitLabel(x.u,1)} of ${x.n.split(',')[0]}`:`Skip ${x.n.split(',')[0]}`,amt:fr<1?`have ${fmt(x.q-1)} instead of ${fmt(x.q)}`:amt(x),t,m:miss(t)}}))
+  const opts=allItems(p).filter(x=>!r.eaten[x.id]&&!skipPart(r,x)&&!mSwap(r,x)&&+x.cal>0).flatMap(x=>[1,...(isCount(x)&&+x.q>=2?[1/x.q]:[])].map(fr=>{const r2={...r,skip:{...(r.skip||{}),[x.id]:fr}},P2=projDay(p,r2,g),t=P2.tot,base=projDay(p,r,g).live,mv=allItems(p).filter(y=>y.id!==x.id&&!r.eaten[y.id]&&Math.abs((P2.live[y.id]??1)-(base[y.id]??1))*(+y.q)>=1).map(y=>`${y.n.split(',')[0]} ${fmt(Math.round(y.q*(P2.live[y.id]??1)))} ${unitLabel(y.u,2)}`);
+      return{id:x.id,fr,mv,lbl:fr<1?`Skip 1 ${unitLabel(x.u,1)} of ${x.n.split(',')[0]}`:`Skip ${x.n.split(',')[0]}`,amt:fr<1?`have ${fmt(x.q-1)} instead of ${fmt(x.q)}`:amt(x),t,m:miss(t)}}))
     .filter(o=>o.m<m0-20).sort((a,b)=>a.m-b.m).slice(0,3);
   return{g,tot,over,opts}}
+const macRow=(t,g)=>['p','c','f','cal'].map(k=>{const d=t[k]-g[k],ok=Math.abs(d)<=OTOL[k];return`${k==='cal'?'Calories':MN[k][0].toUpperCase()+MN[k].slice(1)} ${ok?'✓':`${d>0?'+':'−'}${fmt(Math.abs(Math.round(d)))}${k==='cal'?'':' g'}`}`}).join(' · ');
 const endLine=(t,g)=>{const L=['cal','p','c','f'].map(k=>{const d=t[k]-g[k];return Math.abs(d)<=OTOL[k]?null:`${fmt(Math.abs(Math.round(d)))}${k==='cal'?' cal':' g '+MN[k]} ${d>0?'over':'under'}`}).filter(Boolean);return L.length?L.join(', '):'on your goals'};
 function freeze(p,r,ids){const live=dayFactors(p,r,dayGoal(p,mDate).g);r.fac=r.fac||{};ids.forEach(id=>{const f=live[id];if(f!=null&&f>0)r.fac[id]=f;else delete r.fac[id]})}
 
@@ -1597,8 +1598,8 @@ function shRender(){const b=$('#shBody');let h='';
       <div class="xg">${[['g','Serving (g)'],['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label class="lf"><small>${l}</small><input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}"${k==='cal'?' required':''}${val(k)}></label>`).join('')}</div>
       <button class="btn wide">Save food</button></form>`}
   else if(SH.view==='over'){const o=SH.over;
-    h=`<p style="margin:0 2px 10px">At this rate you'll finish today <b>${endLine(o.tot,o.g)}</b>. Your portions already shifted as much as they sensibly can.</p>
-    ${o.opts.length?`<span class="cap" style="margin:6px 0 6px">Skip something today?</span>${o.opts.map(x=>`<button class="btn wide" data-sh="skipit" data-id="${x.id}" data-fr="${x.fr}" style="text-align:left;margin-bottom:8px"><b>${esc(x.lbl)}</b> <span style="color:var(--mute)">(${esc(x.amt)})</span><br><small style="color:var(--mute)">You'd finish ${endLine(x.t,o.g)}${M.balance?'. Other portions adjust to make up the rest':''}</small></button>`).join('')}`:`<p class="note" style="margin:0 2px 10px">Nothing left in today's plan would bring it closer.</p>`}
+    h=`<p style="margin:0 2px 10px">At this rate you'll finish today <b>${endLine(o.tot,o.g)}</b>. Your portions already shifted as much as they sensibly can.</p><p class="note" style="margin:-4px 2px 10px">Each option shows where your day would end. Protein is protected: if you skip a protein food, your other protein portions go up to cover it.</p>
+    ${o.opts.length?`<span class="cap" style="margin:6px 0 6px">Skip something today?</span>${o.opts.map(x=>`<button class="btn wide" data-sh="skipit" data-id="${x.id}" data-fr="${x.fr}" style="text-align:left;margin-bottom:8px"><b>${esc(x.lbl)}</b> <span style="color:var(--mute)">(${esc(x.amt)})</span><br><small style="color:var(--mute)">${macRow(x.t,o.g)}${x.mv.length?`<br>To cover it: ${esc(x.mv.slice(0,3).join(', '))}`:''}</small></button>`).join('')}`:`<p class="note" style="margin:0 2px 10px">Nothing left in today's plan would bring it closer.</p>`}
     <button class="btn ${o.opts.length?'':'pri '}wide" data-sh="close" style="margin-top:4px">Keep my day as is</button>`}
   else if(SH.view==='clean'){const r=SH.clean,G=r.goal,B=r.before,A=r.after,tolk={cal:40,p:5,c:8,f:3};
     const dif=k=>{const d=A[k]-B[k];return Math.abs(d)<(k==='cal'?3:0.6)?0:Math.round(d)||Math.sign(d)};   // under 3 cal / 0.6 g counts as the same
