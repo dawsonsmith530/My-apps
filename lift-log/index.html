@@ -355,6 +355,7 @@ b.lk{color:var(--ok)}b.nx{color:#ff7a84}
 .balc.off{opacity:.5}.balt{width:28px;height:28px;flex:none;border-radius:8px;border:2px solid var(--ok);background:var(--ok);color:#0a0a0c;font-weight:800;padding:0}.balc.off .balt{background:transparent;border-color:#3c3c45}.balc .lnk{flex:none;font-size:12.5px}
 .balsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.balsum>div{background:var(--bg);border-radius:12px;padding:8px;text-align:center}.balsum small{display:block;font-size:11px;color:var(--mute)}.balsum b{font-size:16px}
 .stpick{display:flex;align-items:center;gap:10px;margin:12px 0 0}.stpick>span{color:var(--mute);font-size:13px;font-weight:600}
+.mbnut{margin:0 0 6px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--ok) 35%,#2a2a31);border-radius:14px;font-size:13.5px}.mbnut small{display:block;color:var(--mute);margin-top:3px;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -2313,11 +2314,21 @@ function mbHtml(){const st=MB.step,nav=(next,lbl)=>`<div class="row" style="flex
     <p class="note" style="margin:8px 2px 0">You can change any number. Calories update from your macros.</p>`+nav('n5','Pick my meals')}
   if(st===5){const S2=mbSlots(),ch=mbChosen(),tot=ch.reduce((a,o)=>o?{cal:a.cal+o.cal,p:a.p+o.p,c:a.c+o.c,f:a.f+o.f}:a,{cal:0,p:0,c:0,f:0}),t=MB.tg;
     let h=dots+`<div class="mbtot"><span class="cap" style="margin:0 0 4px">Your day adds up to</span><b>${fmt(Math.round(tot.cal))}</b> / ${fmt(t.cal)} cal · <b>${Math.round(tot.p)}</b>/${t.p}P <b>${Math.round(tot.c)}</b>/${t.c}C <b>${Math.round(tot.f)}</b>/${t.f}F</div><p class="note" style="margin:4px 2px 8px">Tap a meal to choose it. Portions are already sized to your targets.</p>`;
+    {const s0=nutSum(ch.filter(Boolean).flatMap(mbNutList)),T=dri(t.cal),G=dgaAt(t.cal),ok=NUTS.filter(([k])=>NLIM[k]?s0.tot[k]<=T[k]:s0.tot[k]>=T[k]*0.8),low=NUTS.filter(([k])=>!NLIM[k]&&s0.tot[k]<T[k]*0.8).map(([k,n])=>n.startsWith('Vitamin')?n:n.toLowerCase());
+     h+=`<div class="mbnut"><b>🥦 ${ok.length} of ${NUTS.length}</b> vitamins, minerals and limits on target · ${fmt(Math.round(s0.grp.veg*10)/10)} of ${G.veg} vegetable servings${low.length?`<small>Lower: ${esc(low.slice(0,4).join(', '))}. After you create the plan, Nutrients → Balance my plan can add sides to close these.</small>`:'<small>The starting picks are the mix that covers the most.</small>'}</div>`}
     S2.forEach(([ty,lbl],si)=>{const L=mbOpts(si),pg=MB.page[si]||0,sel=Math.min(MB.pick[si]||0,L.length-1),start=(pg*3)%Math.max(1,L.length),show=[...new Set([sel,...[0,1,2].map(j=>(start+j)%L.length)])].slice(0,4);
       h+=`<div class="mbslot"><div class="mh"><h3>${lbl}</h3>${L.length>3?`<button class="btn sm" data-sh="mb" data-mb="more" data-i="${si}">↻ More ideas</button>`:''}</div>`+(L.length?show.map(i=>{const o=L[i];return`<button class="mbmeal${i===sel?' on':''}" data-sh="mb" data-mb="pick" data-i="${si}" data-o="${i}"><b>${i===sel?'✓ ':''}${esc(mbName(o))}</b><small>${o.items.map(x=>{const d=FD[x.k];return d.u&&d.s.toLowerCase().includes(d.u)?esc(mbAmt(x)):`${esc(mbAmt(x))} ${esc(d.s)}`}).join(' · ')}</small><small>${macLine(o)}</small></button>`}).join(''):`<p class="note">Nothing fits your choices for this meal. Go back and allow a few more foods.</p>`)+`</div>`});
     return h+`<label class="lbl" for="mbName">Plan name</label><input class="txt" id="mbName" data-mbf="name" maxlength="24" value="${esc(MB.name||mbDefName())}">`+nav('make','✓ Create my plan')}
   return''}
 const mbDefName=()=>(MB_GOAL[MB.goal]||['My'])[0].replace(/ and .*/,'')+' plan';
+// default picks: the mix of meals (one per slot) that best covers your vitamins, minerals and food groups, favoring foods you love
+const mbNutList=o=>o.items.map(x=>({x:{n:FD[x.k].n,cal:mbRate(x.k,0)*x.q,nk:NDB[x.k]?x.k:undefined},k:1}));
+function mbBest(){const S2=mbSlots(),L=S2.map((s,i)=>mbOpts(i).slice(0,5)),kcal=MB.tg.cal,pk=o=>(o.items.find(x=>FD_GRP[0].includes(x.k))||{}).k;if(L.some(l=>!l.length))return{};
+  let best=null,bs=1e9;const idx=L.map(()=>0);
+  const go=si=>{if(si===L.length){const ch=idx.map((k,i)=>L[i][k]),list=ch.flatMap(mbNutList);let sc=balScore(nutSum(list),kcal)-ch.reduce((a,o)=>a+o.sc*0.05,0);
+      const mains=ch.filter((o,i)=>S2[i][0]==='m').map(pk);if(mains.length>1&&new Set(mains).size<mains.length)sc+=0.6;if(sc<bs){bs=sc;best=idx.slice()}return}
+    for(let k=0;k<L[si].length;k++){idx[si]=k;go(si+1)}};go(0);
+  const pick={};best.forEach((k,i)=>{const o=L[i][k];pick[i]=Math.max(0,mbOpts(i).findIndex(x=>x.i===o.i))});return pick}
 function mbMake(){const S2=mbSlots(),ch=mbChosen(),T=MB.tg,r1=v=>Math.round(v*10)/10;
   const meals=S2.map(([ty,lbl],si)=>({id:uid(),n:lbl,items:(ch[si]?ch[si].items:[]).map(x=>{const d=FD[x.k],g=d.u?x.q*d.g:x.q,m=d.m.map(v=>v*g/100);
     const o=it(d.n,x.q,d.u||'g',r1(m[0]),r1(m[1]),r1(m[2]),r1(m[3]));if(d.u)o.gpp=d.g;if(d.sk){o.sk=d.sk;o.st=d.st}return o})}));
@@ -2332,7 +2343,7 @@ function mbClick(b){const a=b.dataset.mb,y=$('#sheet .sbox').scrollTop;let keep=
   else if(a==='n2'){if(!(+MB.w>=70&&+MB.w<=600)||!(+MB.age>=13&&+MB.age<=100)){toast('Enter your weight and age');return}MB.step=2;keep=false}
   else if(a==='n3'){MB.step=3;keep=false}
   else if(a==='n4'){MB.tg=mbTargets();MB.step=4;MB.pick={};keep=false}
-  else if(a==='n5'){const t=MB.tg;if(!(t.p>0&&t.c>=0&&t.f>0)){toast('Check your targets');return}MB.step=5;keep=false}
+  else if(a==='n5'){const t=MB.tg;if(!(t.p>0&&t.c>=0&&t.f>0)){toast('Check your targets');return}MB.step=5;keep=false;try{MB.pick=mbBest()}catch(e){MB.pick={}}}
   else if(a==='pick'){MB.pick[+b.dataset.i]=+b.dataset.o}
   else if(a==='more'){const i=+b.dataset.i;MB.page[i]=(MB.page[i]||0)+1}
   else if(a==='make'){mbMake();return}
