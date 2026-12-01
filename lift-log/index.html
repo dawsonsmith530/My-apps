@@ -1582,10 +1582,17 @@ function shRender(){const b=$('#shBody');let h='';
     const dif=k=>{const d=A[k]-B[k];return Math.abs(d)<(k==='cal'?3:0.6)?0:Math.round(d)||Math.sign(d)};   // under 3 cal / 0.6 g counts as the same
     const row=(k,l,u)=>{const d=dif(k);
       return`<tr><td>${l}</td><td>${G[k]>0?fmt(Math.round(G[k]))+u:'—'}</td><td>${fmt(Math.round(B[k]))}${u}</td><td><b>${fmt(Math.round(d===0?B[k]:A[k]))}${u}</b> ${d===0?'<span class="same">same</span>':`<span class="diff">${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`}</td></tr>`};
+    const sw=r.swap,tolG={cal:15,p:2,c:3,f:2},still=sw?['cal','p','c','f'].filter(k=>G[k]>0&&Math.abs(A[k]-G[k])>tolG[k]):[];
     const exact=['cal','p','c','f'].every(k=>dif(k)===0);
     const moved=['cal','p','c','f'].filter(k=>Math.abs(A[k]-B[k])>tolk[k]),off=['p','c','f'].filter(k=>G[k]>0&&Math.abs(B[k]-G[k])>tolk[k]);
     const byMeal={};r.changes.forEach(c=>(byMeal[c.meal]=byMeal[c.meal]||[]).push(c));
-    h=`<p class="note" style="margin:0 2px 10px"><b>What AI clean-up does:</b> it keeps the same foods and only resizes weighed portions, so toppings and sauces match the food they go with (sauce for your chicken and rice, honey and cream for your oats, a slice of cheese per patty). Each meal stays about the same size, and your daily calories, protein, carbs and fat stay where they are (to the gram where possible). Foods you count, like patties and buns, keep your Qty. Nothing changes until you approve.</p>
+    if(sw){const nm={cal:'calories',p:'protein',c:'carbs',f:'fat'};h=`<p class="note" style="margin:0 2px 10px"><b>${esc(sw.was)} → ${esc(sw.now)}</b> is now in your plan. Your goals stay the same, so these portions shift to make up the difference. Same foods, just more of some and less of others. Foods you count (patties, buns) keep your Qty.</p>
+    <table class="ctab"><tr><th></th><th>Goal</th><th>With swap</th><th>After</th></tr>${row('cal','Calories','')}${row('p','Protein',' g')}${row('c','Carbs',' g')}${row('f','Fat',' g')}</table>
+    ${still.length?`<p class="note" style="margin:8px 2px 0">This gets as close as sensible portions allow. ${still.map(k=>`${nm[k]} ends ${fmt(Math.abs(Math.round(A[k]-G[k])))}${k==='cal'?'':' g'} ${A[k]>G[k]?'over':'under'}`).join(', ')}. Changing a counted food with Qty can close the rest.</p>`:`<p class="note" style="margin:8px 2px 0">✓ Back on your goals (within a few calories and grams).</p>`}
+    ${Object.entries(byMeal).map(([m,L])=>`<span class="cap" style="margin:14px 0 4px">${esc(m)}</span>${L.map(c=>`<p class="note" style="margin:2px 2px 4px"><b>${esc(c.n.split(',')[0])}</b> ${fmt(c.from)} → <b>${fmt(c.to)} ${esc(c.u)}</b>${c.why?` <span style="color:var(--mute)">· ${esc(c.why)}</span>`:''}</p>`).join('')}`).join('')}
+    <button class="btn pri wide" data-sh="cleanok" style="margin-top:14px">Approve changes</button><button class="btn wide" data-sh="close" style="margin-top:8px">Not now</button>
+    <p class="note" style="margin:8px 2px 0;color:var(--mute)">Not now keeps the swap. Your goals don't change either way, and each day's portions still adjust to your goals as you eat.</p>`}
+    else h=`<p class="note" style="margin:0 2px 10px"><b>What AI clean-up does:</b> it keeps the same foods and only resizes weighed portions, so toppings and sauces match the food they go with (sauce for your chicken and rice, honey and cream for your oats, a slice of cheese per patty). Each meal stays about the same size, and your daily calories, protein, carbs and fat stay where they are (to the gram where possible). Foods you count, like patties and buns, keep your Qty. Nothing changes until you approve.</p>
     <table class="ctab"><tr><th></th><th>Goal</th><th>Now</th><th>After</th></tr>${row('cal','Calories','')}${row('p','Protein',' g')}${row('c','Carbs',' g')}${row('f','Fat',' g')}</table>
     ${moved.length?`<p class="note" style="margin:8px 2px 0">Heads up: ${moved.map(k=>({cal:'calories',p:'protein',c:'carbs',f:'fat'})[k]).join(' and ')} moved a little more than usual to keep the portions sensible.</p>`:(exact?`<p class="note" style="margin:8px 2px 0">✓ Your calories, protein, carbs and fat stay the same (within 2 calories and half a gram). They're just spread differently.</p>`:`<p class="note" style="margin:8px 2px 0">Your totals stay within ${['cal','p','c','f'].filter(k=>dif(k)!==0).map(k=>{const d=Math.abs(dif(k));return k==='cal'?d+' cal':d+' g '+({p:'protein',c:'carbs',f:'fat'})[k]}).join(', ')} of where they are now. That's as close as whole-gram portions allow.</p>`)}
     ${off.length?`<p class="note" style="margin:6px 2px 0;color:var(--mute)">Your plan was already ${off.map(k=>`${fmt(Math.abs(Math.round(B[k]-G[k])))} g ${B[k]>G[k]?'over':'under'} your ${({p:'protein',c:'carbs',f:'fat'})[k]} goal`).join(' and ')}. AI clean-up doesn't change that, so taste isn't traded away to chase it. To close it, change foods with a set count (like patties) with Qty, or use Fit portions to goals.</p>`:''}
@@ -1605,7 +1612,7 @@ function shRender(){const b=$('#shBody');let h='';
       <div class="xg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}">`).join('')}</div>
       <button class="btn pri wide">${SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':'↺ Swap it in for today'):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button></form><p class="note">It's saved to your recent foods for next time.</p>`}
   if(SH.swapFor&&!['scan','qty','clean'].includes(SH.view))h=`<div class="seg g2 swpmode" role="group" aria-label="How long to swap" style="margin:0 0 12px"><button data-sh="swpday" aria-pressed="${!SH.swapPerm}">Today only</button><button data-sh="swpperm" aria-pressed="${!!SH.swapPerm}">Permanently</button></div>${SH.swapPerm?'<p class="note" style="margin:-4px 2px 12px">Replaces it in this meal plan from now on, using the nutrition from the label or database for the amount you pick. Your shopping list updates too.</p>':''}`+h;
-  b.innerHTML=h;$('#shTitle').textContent=SH.view==='clean'?'✨ AI clean-up':SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
+  b.innerHTML=h;$('#shTitle').textContent=SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
 const shMacHtml=m=>[['Cal',m.cal,''],['Protein',m.p,'g'],['Carbs',m.c,'g'],['Fat',m.f,'g']].map(([l,v,u])=>`<div><small>${l}</small><b>${fmt(Math.round(v*(u?10:1))/(u?10:1))}${u}</b></div>`).join('');
 async function runSearch(){const q=SH.q.trim();if(q.length<3)return;if(shCache[q]){SH.remote=shCache[q];SH.loading=false;shRender();return}
   SH.loading=true;SH.err='';shRender();try{const L=await bigSearch(q);shCache[q]=L;if(SH.q.trim()===q){SH.remote=L}}catch(e){SH.err="Couldn't reach the food database. Check your connection, or add it yourself below."}
@@ -1625,7 +1632,11 @@ function addFood(f,m){const r=rec();const pcU=SH.unit==='piece'&&pieceOf(f),labe
       Object.assign(x,{n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),q:+SH.amt,u:nu,cal:r1(m.cal*10)/10,p:r1(m.p*10)/10,c:r1(m.c*10)/10,f:r1(m.f*10)/10});
       if(f.sv&&nu==='serving'&&f.sv.g)x.gpp=+f.sv.g;if(pcU&&f.sv&&f.sv.g)x.gpp=+f.sv.g/pcU.n;
       if(r.swap)delete r.swap[id];if(r.fac)delete r.fac[id];M.cleanUndo=null;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(y=>y.key!==f.key)].slice(0,30);
-      SH.swapFor=null;SH.swapPerm=false;msave();closeSheet();renderMeals();const t=addUp(allItems(pl));toast(`${was.split(',')[0]} → ${x.n.split(',')[0]} in ${pl.name}. Plan now ${fmt(r1(t.cal))} cal · ${fmt(r1(t.p))}P ${fmt(r1(t.c))}C ${fmt(r1(t.f))}F`)}return}
+      SH.swapFor=null;SH.swapPerm=false;msave();renderMeals();
+      // your goals never change from a swap: offer to resize the other portions so the plan lands back on them
+      const rc=cleanPlan(pl,true),G=pl.goal,gap=t=>['p','c','f'].reduce((a,k)=>a+(G[k]>0?Math.abs(t[k]-G[k])*(k==='f'?9:4):0),0)+(G.cal>0?Math.abs(t.cal-G.cal):0);
+      if(rc&&rc.changes.length&&gap(rc.after)<gap(rc.before)-8){SH.clean={...rc,swap:{was:was.split(',')[0],now:x.n.split(',')[0]}};SH.view='clean';shRender();return}
+      closeSheet();toast(`${was.split(',')[0]} → ${x.n.split(',')[0]} in ${pl.name}. Your goals stay the same.`)}return}
   if(SH.swapFor){const id=SH.swapFor,was=(allItems(curPlan()).find(x=>x.id===id)||{}).n||'';(r.swap=r.swap||{})[id]={n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
     if(r.fac)delete r.fac[id];M.swapTip=1;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);SH.swapFor=null;msave();closeSheet();renderMeals();toast(`Swapped ${was} for ${f.n} today`);return}
   r.extras.push({id:uid(),n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10});
@@ -1778,7 +1789,7 @@ function tasteCheck(p){const out=[],W=x=>isWt(x),g=x=>+x.q||0;
 //      butter 1 tbsp (14 g) per bagel, ½ tbsp per slice · peanut butter 1 tbsp (16 g) per slice
 //   3. staying close to your current portions (main foods stay within 0.6x–1.5x)
 // Solved with a pattern search (try ± a step on each amount, keep what lowers the cost, halve the step, repeat).
-function cleanPlan(p){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p||0,c:+p.goal.c||0,f:+p.goal.f||0},W=x=>isWt(x)&&+x.q>0&&+x.cal>=0;
+function cleanPlan(p,toGoal){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p||0,c:+p.goal.c||0,f:+p.goal.f||0},W=x=>isWt(x)&&+x.q>0&&+x.cal>=0;
   const vars=[],v0={},per={};items.forEach(x=>{per[x.id]={cal:(+x.cal||0)/(+x.q||1),p:(+x.p||0)/(+x.q||1),c:(+x.c||0)/(+x.q||1),f:(+x.f||0)/(+x.q||1)};if(W(x)){vars.push(x);v0[x.id]=+x.q}});
   if(!vars.length)return null;
   const acc=new Set(vars.filter(isAcc).map(x=>x.id)),mealOf={};p.meals.forEach(m=>m.items.forEach(x=>mealOf[x.id]=m));
@@ -1786,6 +1797,7 @@ function cleanPlan(p){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p|
   const rule=x=>{const m=mealOf[x.id],I=m.items,re=r=>I.filter(y=>r.test(y.n)),cnt=L=>L.filter(y=>!isWt(y)).reduce((a,y)=>a+(+y.q||0),0),pat=cnt(re(/patt|burger/i).filter(y=>!/\bbuns?\b|bread|roll/i.test(y.n))),
       bagel=cnt(re(/bagel/i)),bread=cnt(re(/bread|toast/i)),meat=re(/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|ground/i).filter(y=>isWt(y)&&!acc.has(y.id)),starch=re(/\brice\b|pasta|noodle|potato|quinoa/i).filter(y=>isWt(y)&&!acc.has(y.id)),oats=re(/\boats?\b|oatmeal/i).filter(y=>isWt(y)&&!acc.has(y.id)),n=x.n;
     const sum=(L,v)=>L.reduce((a,y)=>a+v[y.id],0);
+    if(!toGoal){ // after a swap, toppings just stay in step with their food; the full taste reset is AI clean-up's job
     if(/bbq|barbecue|teriyaki|sweet chili|buffalo|\bsauce\b/i.test(n)&&!/soy|hot sauce|worcester/i.test(n)&&(meat.length||starch.length))return{f:v=>sum(meat,v)*17/113+sum(starch,v)*8.5/45,why:`matched to the ${[meat[0],starch[0]].filter(Boolean).map(y=>y.n.split(',')[0].toLowerCase()).join(' and ')}`};
     if(/honey|syrup/i.test(n)&&oats.length)return{f:v=>sum(oats,v)*7/40,why:'about 1 tsp per ½ cup of dry oats'};
     if(/cream|milk|creamer/i.test(n)&&oats.length)return{f:v=>sum(oats,v)*10/40,why:'a splash for that much oatmeal'};
@@ -1794,6 +1806,7 @@ function cleanPlan(p){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p|
     if(/mustard/i.test(n)&&pat)return{f:()=>pat*5,why:'about 1 tsp per burger'};
     if(/peanut butter|almond butter/i.test(n)&&bread)return{f:()=>bread*16,why:'about 1 tbsp per slice'};
     if(/butter/i.test(n)&&(bagel||bread))return{f:()=>bagel*14+bread*7,why:bagel?'about 1 tbsp per bagel':'about ½ tbsp per slice'};
+    }
     // no known pairing: keep today's ratio to the biggest food in the meal
     const b=I.filter(y=>isWt(y)&&!acc.has(y.id)).sort((a,c)=>(+c.cal||0)-(+a.cal||0))[0];return b?{f:v=>(+x.q)*v[b.id]/(+b.q),why:'kept in step with the '+b.n.split(',')[0].toLowerCase()}:{f:()=>+x.q,why:''}};
   const R={};vars.forEach(x=>{if(acc.has(x.id))R[x.id]=rule(x)});
@@ -1802,7 +1815,7 @@ function cleanPlan(p){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.goal.p|
   const tot=v=>{const t={...fixedT};vars.forEach(x=>['cal','p','c','f'].forEach(k=>t[k]+=per[x.id][k]*v[x.id]));return t};
   // guard rails: no macro may end up further from its goal than it is now (beyond a small rounding allowance), and each meal keeps
   // about the same calories, so a change is made up for on the same plate (more sauce → a bit less rice), not somewhere else in the day.
-  const T0=tot(v0),tolk={cal:25,p:3,c:5,f:2},mealCal=(m,v)=>m.items.reduce((a,x)=>a+(v0[x.id]?per[x.id].cal*v[x.id]:(+x.cal||0)),0),MC0={};p.meals.forEach(m=>MC0[m.id]=mealCal(m,v0));
+  const T0=toGoal?(()=>{const t=tot(v0);['cal','p','c','f'].forEach(k=>{if(G[k]>0)t[k]=G[k]});return t})():tot(v0),tolk={cal:25,p:3,c:5,f:2},mealCal=(m,v)=>m.items.reduce((a,x)=>a+(v0[x.id]?per[x.id].cal*v[x.id]:(+x.cal||0)),0),MC0={};p.meals.forEach(m=>MC0[m.id]=mealCal(m,v0));
   const cost=v=>{const t=tot(v);let e=0;['p','c','f','cal'].forEach(k=>{const d=Math.abs(t[k]-T0[k]),sc=Math.max(T0[k],20);e+=(k==='cal'?1000:2000)*(d/sc)**2;
       const worse=d-tolk[k];if(worse>0)e+=1e6*(worse/sc)**2});
     p.meals.forEach(m=>{if(MC0[m.id]>50)e+=40*((mealCal(m,v)-MC0[m.id])/MC0[m.id])**2});
