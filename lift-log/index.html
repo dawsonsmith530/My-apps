@@ -418,6 +418,7 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.set.lg .n{background:var(--ok);border-color:var(--ok);color:#0a0a0c}
 /* focus mode: one exercise open at a time */
 .ex.exc{padding:0;margin:8px 0}.exrow{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;color:var(--ink);text-align:left;padding:14px 16px;font:inherit;cursor:pointer;min-height:64px}
 .exrow .exn{width:30px;height:30px;border-radius:50%;border:1.5px solid #3a3a42;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none;color:var(--mute)}
@@ -1170,8 +1171,12 @@ function startVisit(){S.visit={id:vid(),day:sel,date:todayIso,edited:{},snap:{},
 // Live logging: as you type, this visit's session for the exercise is written straight into its history (marked live with the visit id),
 // so tags, stuck counts and the Progress chart update right away. Moving on just finalizes it.
 const isLive=(x,v)=>!!(v&&v.id&&x&&x.live&&x.live===v.id);
+// a set only counts once you've entered it this visit (typed in it, or tapped in and left last time's numbers as they are).
+// Last session's numbers sitting in the boxes never count on their own.
+const markSet=(n,j)=>{const v=S.visit;if(!v)return;((v.sets=v.sets||{})[n]=v.sets[n]||{})[j]=1};
+function visitVals(n,v){const ex=S.lib[n],{w,r}=vals(ex);if(v.fix||v.reopen[n])return{w,r};const T=(v.sets||{})[n]||{};return{w:w.map((x,j)=>T[j]?x:''),r:r.map((x,j)=>T[j]?x:'')}}
 function liveLog(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||editing)return;if(!v.id)v.id=vid();if(!v.edited[n]&&!v.reopen[n])return;
-  const d=v.reopen[n]||v.date,{w,r}=vals(ex),i=ex.log.findIndex(x=>isLive(x,v)&&x.date===d);
+  const d=v.reopen[n]||v.date,{w,r}=visitVals(n,v),i=ex.log.findIndex(x=>isLive(x,v)&&x.date===d);
   if(!w.some(x=>x!=='')){if(i>=0)ex.log.splice(i,1);return}
   const e={...(i>=0?ex.log[i]:{}),date:d,w,r,live:v.id};if(i>=0)ex.log[i]=e;else ex.log.push(e)}
 // the very first session on an exercise becomes its Baseline: the numbers move over and the boxes clear for next time
@@ -1195,7 +1200,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=!v.fix&&DAYS[new
   const skip=n=>{const ex=S.lib[n];if(ex&&ex.alt&&plan.includes(ex.alt)&&!used(n))return true;return plan.some(m=>m!==n&&(S.lib[m]||{}).alt===n&&used(m)&&!used(n))};
   plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
     if(v.edited[n]||v.reopen[n]){liveLog(n);return}
-    if(sched&&used(n)&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date)){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
+    if(sched&&used(n)&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date)){const V=visitVals(n,v);if(!V.w.some(x=>x!==''))return;ex.log.push({date:d,w:V.w,r:V.r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
   // finalize every live session from this visit; first sessions become the Baseline
   Object.keys(S.lib).forEach(n=>{if(finalizeEx(n,v)){const ex=S.lib[n];if(v.fix){const L=ex.log[ex.log.length-1];if(L)ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''})}else toBaseline(ex)}});
   S.visit=null;save()}
@@ -1371,7 +1376,7 @@ function renderDay(){
       `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${lastOpen?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:'Finish workout ✓'}</button>`:''}</div>`}).join('');
     {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(n)}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
   }
-  $('#day').innerHTML=h;
+  $('#day').innerHTML=h;if(typeof markRows==='function')markRows();
 }
 $('#styBtn').addEventListener('click',()=>openProgs(false));
 $('#day').addEventListener('click',e=>{const b=e.target.closest('#trainNow');if(!b)return;const nx=b.dataset.nx;swapDays(todayKey,nx,false);renderDays();renderDay();toast(`${FULL[nx]}'s workout moved to today, this week only`)});
@@ -1435,7 +1440,7 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   const sg0=t.dataset.k==='cw'&&bwOK(ex)?bwSign(ex,+row.dataset.s):1;s[t.dataset.k]=num(t.value);if(t.dataset.k==='cw'&&bwOK(ex)&&s.cw!=='')s.cw=sg0*Math.abs(s.cw);
   // reps typed with the weight left on its suggestion: use the suggested weight (0 for bodyweight)
   if(!editing&&t.dataset.k==='cr'&&s.cr!==''&&s.cw===''){const wi=row.querySelector('[data-k=cw]'),ph=wi&&wi.placeholder;const v=ph!==''&&ph!=null&&!isNaN(+ph)?(bwOK(ex)?bwSign(ex,+row.dataset.s)*Math.abs(+ph):+ph):(ex.bw?0:'');if(v!==''){s.cw=v;if(wi&&wi.tagName==='INPUT')wi.value=v}const bb=row.querySelector('.bwb');if(bb)bb.classList.remove('sug')}
-  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;liveLog(n);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
+  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;markSet(n,j);row.classList.add('lg');liveLog(n);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
     const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
 $('#day').addEventListener('focusout',e=>{const t=e.target;if(!t.matches||!t.matches('[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;const n=exAt(+el.dataset.i),ex=S.lib[n],j=+t.closest('[data-s]').dataset.s;
   if(bwOK(ex)&&(t.value===''||+t.value===0)&&(bwAdd.has(n+'#'+j)||+t.value===0&&t.value!=='')){bwAdd.delete(n+'#'+j);if(t.value!=='')ex.sets[j].cw=0;setTimeout(renderDay,0)}});
@@ -3420,6 +3425,10 @@ $('#home').addEventListener('submit',e=>{e.preventDefault();const i=e.target.que
   S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody();renderHome();toast('Weight logged');checkGain();renderMeals()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pw]');if(!b)return;goTab(b.dataset.pw)});
 $('#day').addEventListener('input',wkSeen);
+$('#day').addEventListener('focusout',e=>{const t=e.target;if(editing||!t.matches||!t.matches('.ex input[data-k=cw],.ex input[data-k=cr]'))return;const row=t.closest('[data-s]'),el=t.closest('.ex');if(!row||!el||!S.visit||S.visit.day!==sel)return;
+  const n=exAt(+el.dataset.i),ex=S.lib[n],j=+row.dataset.s,st=ex&&ex.sets[j];if(!st||st.cw===''||st.cr===''||((S.visit.sets||{})[n]||{})[j])return;
+  markSet(n,j);S.visit.edited[n]=true;row.classList.add('lg');liveLog(n);save();progSoon();t.dispatchEvent(new Event('change',{bubbles:true}))});
+function markRows(){const v=S.visit;if(!v||v.day!==sel||editing)return;document.querySelectorAll('#day .ex[data-i]').forEach(el=>{const n=exAt(+el.dataset.i),T=((v.sets||{})[n])||{};el.querySelectorAll('.set[data-s]').forEach(r=>r.classList.toggle('lg',!!T[+r.dataset.s]))})}
 $('#day').addEventListener('change',e=>{const t=e.target;if(editing||S.showAll||!t.matches||!t.matches('input[data-k=cr],input[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;
   const n=exAt(+el.dataset.i);setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#day .ex')&&exAt(+a.closest('.ex').dataset.i)===n)return;
     if(exState(n).st!=='done')return;const shown=shownList(),AR=arrange(),pr=(AR.tags[n]||[])[2];if(pr&&shown.includes(pr)&&exState(pr).st!=='done')return;
