@@ -279,6 +279,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .flash{animation:flashU 2.2s ease-out;border-radius:12px}
 .armed{box-shadow:0 0 0 3px #f0a646!important;border-radius:12px;background:rgba(240,166,70,.18)!important}
 .ico.undo1.armed{color:#f0a646;background:rgba(240,166,70,.18)}
+.upk.on{box-shadow:0 0 0 2px #f0a646;background:rgba(240,166,70,.18);color:var(--ink)}
 .mobrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 2px}
 .yours{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:#fff;color:#0a0a0c;vertical-align:2px}
 .fi.holding{transform:scale(.98);opacity:.85;transition:transform .2s}
@@ -991,6 +992,27 @@ function undoTargets(n,r){const i=shownList().indexOf(n),el=document.querySelect
 const undoText=(n,r)=>{const u=r.cells[0],ex=S.lib[n],unit=ex.unit||'reps',show=v=>v===''?'empty':v;
   return r.session?`your ${nice(r.session)} ${n} session`:u?(u.k==='adj'?`the stuck count on set ${u.j+1}`:`set ${u.j+1} ${u.k==='cw'?'weight':unit}: ${show(u.from)} → ${show(u.to)}`)+(r.cells.length>1?` (+${r.cells.length-1} more)`:''):'the last change'};
 let undoArm=null;
+// ---- pick-what-to-undo: tap ↶ to list every change on this exercise; tap one to highlight it, tap it again to undo just that one ----
+let undoPick=null;   // {n, sel:key|null}
+function changesOf(n){const ex=S.lib[n];if(!ex)return[];const h=ex.hist||[],c=snapEx(n),out=[],unit=ex.unit||'reps',v=S.visit&&S.visit.day===sel?S.visit:null,vs=v&&v.snap&&v.snap[n];
+  // compare each box with how it looked when you started this workout; undoing puts that one box back
+  const base=(j,k)=>{if(k!=='adj'&&vs)return(k==='cw'?vs.w:vs.r)[j]??'';const h0=h.find(x=>x.logLen===c.logLen)||h[0];if(!h0||!h0.sets[j])return null;return k==='adj'?(h0.sets[j].adj||0):(h0.sets[j][k]??'')};
+  c.sets.forEach((x,j)=>{['cw','cr','adj'].forEach(k=>{const cur=k==='adj'?(x.adj||0):(x[k]??''),pv=base(j,k);if(pv==null)return;
+      if(String(pv)!==String(cur))out.push({key:`${k}${j}`,j,k,from:cur,to:pv,label:k==='adj'?`Set ${j+1} stuck count`:`Set ${j+1} ${k==='cw'?'weight':unit}`})})});
+  if(ex.log.length&&h.some(x=>x.logLen<ex.log.length)&&ex.log[ex.log.length-1].date===todayIso){const L=ex.log[ex.log.length-1];out.push({key:'sess',session:L.date,label:`Today's saved ${n} session`})}
+  return out}
+const shw=(ex,k,v)=>v===''||v==null?'empty':k==='cw'&&bwOK(ex)?wTxt(ex,v):String(v);
+function undoPanel(n){if(!undoPick||undoPick.n!==n)return'';const L=changesOf(n),ex=S.lib[n];if(!L.length)return'';
+  return`<div class="upick"><p class="note" style="margin:6px 2px 8px"><b>Pick what to undo.</b> Tap a change to highlight it, then tap it again to undo just that one.</p>${L.map(c=>{const on=undoPick.sel===c.key;
+    return`<button class="btn wide upk${on?' on':''}" data-act="upk" data-k="${c.key}" style="text-align:left;margin-bottom:6px">${on?'<b>Tap again to undo</b> · ':''}${esc(c.label)}${c.session?'':`: ${esc(shw(ex,c.k,c.to))} → <b>${esc(shw(ex,c.k,c.from))}</b>`}</button>`}).join('')}
+    <button class="btn sm" data-act="updone" style="margin-top:2px">Done</button></div>`}
+function markPick(n){document.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed'));if(!undoPick||undoPick.n!==n||!undoPick.sel)return;const c=changesOf(n).find(x=>x.key===undoPick.sel);if(!c)return;
+  const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el)return;let t=null;
+  if(c.session)t=el;else{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(row)t=c.k==='adj'?row.querySelector('.step'):(row.querySelector(`[data-k="${c.k}"]`)||row.querySelector('.bwb'));if(t&&c.k!=='adj')t=t.closest('label')||t}
+  if(t){t.classList.add('armed');t.scrollIntoView({block:'center',behavior:'smooth'})}}
+function undoOne(n,key){const ex=S.lib[n],c=changesOf(n).find(x=>x.key===key);if(!c)return null;
+  if(c.session){reopenLast(n)}else{const s=ex.sets[c.j];if(c.k==='adj')s.adj=+c.to||0;else s[c.k]=c.to===''?'':(isNaN(+c.to)?c.to:+c.to)}
+  if(S.visit&&S.visit.day===sel&&!c.session)S.visit.edited[n]=true;recordEx(n);save();return c}
 function disarmUndo(){if(!undoArm)return;clearTimeout(undoArm.t);document.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed'));undoArm=null}
 function flashUndo(n,r){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el)return;
   const hit=[];if(r.session)hit.push(el);r.cells.forEach(c=>{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(!row)return;const t=c.k==='adj'?row.querySelector('.step'):row.querySelector(`input[data-k="${c.k}"]`);if(t)hit.push(c.k==='adj'?t:t.closest('label'))});
@@ -1126,7 +1148,7 @@ function renderDay(){
     const SKP=skipMap();h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n]&&!SKP[AR.tags[n][2]]?AR.tags[n]:null,M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
-      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${canUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo last change to ${esc(n)}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}">⋯</button></div>
+      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(n)}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${canUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo last change to ${esc(n)}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(n)}">⋯</button></div>${undoPanel(n)}
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(main)} today · tap ⋯ to keep it</p>`:''}
       ${AR.fill.includes(n)?`<p class="meta fillb">＋ Added to fill your ${fmtM(cfg.min)} · <button class="lnk" data-act="unfill">Remove</button></p>`:''}
@@ -1175,9 +1197,16 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.dataset.tip){(S.tips=S.tips||{})[t.dataset.tip]=1;save();renderDay();return}
-  const b=t.closest('[data-act]');if(!b||b.dataset.act!=='undo1')disarmUndo();if(!b)return;
+  const b=t.closest('[data-act]');if(!b||b.dataset.act!=='undo1')disarmUndo();if(!b)return;if(undoPick&&!['upk','updone','undo1'].includes(b.dataset.act)){undoPick=null}
   if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
-  if(b.dataset.act==='undo1'){const n=exAt(+b.closest('.ex').dataset.i);if(!undoArm||undoArm.n!==n){disarmUndo();const pv=peekUndo(n);if(!pv){toast('Nothing to undo');return}
+  if(b.dataset.act==='updone'){undoPick=null;renderDay();return}
+  if(b.dataset.act==='upk'){const n=exAt(+b.closest('.ex').dataset.i),k=b.dataset.k;if(!undoPick||undoPick.n!==n)undoPick={n,sel:null};
+    if(undoPick.sel!==k){undoPick.sel=k;renderDay();markPick(n);return}
+    const c=undoOne(n,k);undoPick.sel=null;if(!changesOf(n).length)undoPick=null;renderDay();if(typeof renderProgress==='function')renderProgress();
+    if(c){const ex=S.lib[n];toast(c.session?`Reopened your ${nice(c.session)} session. Fix the numbers, then move on to save them.`:`Undid ${c.label.toLowerCase()}: ${shw(ex,c.k,c.from)} → ${shw(ex,c.k,c.to)}`);
+      const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el&&!c.session){const row=el.querySelector(`.set[data-s="${c.j}"]`);const t=row&&(c.k==='adj'?row.querySelector('.step'):(row.querySelector(`[data-k="${c.k}"]`)||row.querySelector('.bwb')));const L=t&&(t.closest('label')||t);if(L){L.classList.remove('flash');void L.offsetWidth;L.classList.add('flash')}}}return}
+  if(b.dataset.act==='undo1'){const n=exAt(+b.closest('.ex').dataset.i);const L=changesOf(n);if(L.length){undoPick=undoPick&&undoPick.n===n?null:{n,sel:null};renderDay();return}
+    if(!undoArm||undoArm.n!==n){disarmUndo();const pv=peekUndo(n);if(!pv){toast('Nothing to undo');return}
       const hit=undoTargets(n,pv);hit.forEach(x=>x.classList.add('armed'));b.classList.add('armed');if(hit[0]&&hit[0]!==b.closest('.ex'))hit[0].scrollIntoView({block:'center',behavior:'smooth'});
       undoArm={n,t:setTimeout(disarmUndo,5000)};toast(`Tap ↶ again to undo ${undoText(n,pv)}`);return}
     disarmUndo();const r=undoEx(n);if(r){renderDay();if(typeof renderProgress==='function')renderProgress();toast(flashUndo(n,r))}return}
