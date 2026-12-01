@@ -341,6 +341,7 @@ input::-webkit-date-and-time-value{text-align:left}
     <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
     <button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
+    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button>
     <button class="btn wide" id="setTips">Show tips again</button>
     <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
     <span class="cap" style="margin:16px 0 6px">Backup</span>
@@ -1000,6 +1001,42 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
     if(v.edited[n]||v.reopen[n]||(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date))){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
   S.visit=null;save()}
 // what a set's tags mean, shown when you tap a tag or the set number
+// ---------- plateau tips: after 3+ sessions stuck on a lift, one short, practical tip (rotates each session; "Another" cycles) ----------
+const PLAT={
+  bar:['Add the smallest jump you can: 2.5 lb total (1.25 lb a side) instead of 5–10. Small jumps keep progress going longer.',
+    'Take a step back: drop about 10% and build back up over 2–3 weeks. You usually pass your old best on the way up.',
+    'Film one set from the side. Bar path, depth and where you stall show up on video when you can\'t feel them.',
+    'Brace before every rep: big breath into your belly, tighten like you\'re about to be punched, then lift.',
+    'Try a paused version for 2–3 weeks (pause squat, paused bench). It builds strength right where you stall.',
+    'Do 2–3 warm-up sets that ramp up to your working weight. Cold first sets cost reps.'],
+  acc:['Lower the weight over 3 seconds. More control means more muscle working, and it usually beats adding weight here.',
+    'Keep machine settings the same every time (seat, pins, handle). Put them in this exercise\'s notes.',
+    'On your last set, rest 15 seconds and squeeze out 2–3 more reps. A simple way to push past a plateau.',
+    'Use the full range: a deep stretch at the bottom and a squeeze at the top. Half reps stall sooner.',
+    'Stay at this weight until you hit the top of the rep range on every set, then go up. No need to rush the weight.',
+    'Add one more set for the next 2 weeks if you\'re recovering well, then go back to normal.'],
+  bw:['You\'re gaining weight, so the same reps now mean lifting more. Holding steady here still counts as getting stronger.',
+    'Grease the groove: do a few easy sets (about half your max) spread through the day, a few days a week.',
+    'Lower yourself over 5 seconds. Slow negatives build strength for the reps you can\'t do yet.',
+    'Pause for 2 seconds at the hardest point of each rep (top of a pull-up, bottom of a dip).',
+    'Add a little weight for low reps, then go back to bodyweight. Your bodyweight reps usually jump.'],
+  life:['Sleep matters most: 7–9 hours. Strength drops after even a few short nights.',
+    'Eat a meal with carbs 1–3 hours before training. Lifting on an empty tank costs reps.',
+    'Rest the full time between sets. Cutting rest short is one of the most common reasons sets stall.',
+    'Hard weeks at work or at home show up in the gym. A lighter week can be the fix, not a setback.',
+    'A coffee 30–60 minutes before training gives a small but real performance boost.',
+    'Creatine monohydrate, 3–5 g a day, is the most studied supplement for strength. Check with your doctor if you have kidney issues.',
+    'Drink water through the day, not just at the gym. Even mild dehydration lowers strength.']};
+function underAte(){try{return underAte0()}catch(e){return 0}}
+function underAte0(){let n=0,d=0;for(let i=1;i<=7;i++){const t=new Date(today);t.setDate(t.getDate()-i);const k=iso(t),r=(typeof M!=='undefined'&&M&&M.days)?M.days[k]:null;if(!r)continue;
+  const p=planById(r.plan)||M.plans[0],e=eatenTotals(p,r).cal,g=dayGoal(p,k).g.cal;if(e<g*0.3)continue;d++;if(e<g*0.9)n++}return d>=3&&n>=Math.ceil(d/2)?n:0}
+const platOff={};
+function platTip(ex,n){if(S.noPlat||ex.mob||isMob(n)||ex.unit==='min')return'';let k=0;ex.sets.forEach((s,j)=>{const v=setView0(ex,j);if(v.pill==='stuck')k=Math.max(k,v.cnt)});if(k<3)return'';
+  const kind=ex.bw||ex.skill?'bw':isBarbell(n)?'bar':'acc',gain=coachOn&&coachOn();let L=[...PLAT[kind].filter(t=>kind!=='bw'||gain||!/gaining weight/.test(t))];
+  const ua=underAte();const pool=[];const P=[...L],Q=[...PLAT.life];while(P.length||Q.length){if(P.length)pool.push(P.shift());if(Q.length)pool.push(Q.shift())}
+  if(ua)pool.unshift(`You ate under your calories on ${ua} of the last 7 days. Lifts often stall when you under-eat, so hitting your meals may be the fix.`);
+  const h=[...n].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),i=(h+k-3+(platOff[n]||0))%pool.length;
+  return`<p class="meta plat" style="margin:4px 0 0">🧗 Stuck ${k} sessions. ${esc(pool[i])} <button class="lnk" data-act="ptip">Another tip</button></p>`}
 const whyHtml=v=>{const t=[];if(v.pill==='stuck')t.push(`No progress on this set for ${v.cnt} session${v.cnt===1?'':'s'}. Go for 1 more rep, or drop about 10% and build back up. Count wrong? Fix it with − and +.`);
   if(v.pill==='up')t.push('You beat your last session on this set. Nice work.');
   if(v.next)t.push('You hit the top of the rep range. Use the weight shown next time and start at the bottom of the range.');
@@ -1075,6 +1112,7 @@ function renderDay(){
       ${AR.fill.includes(n)?`<p class="meta fillb">＋ Added to fill your ${fmtM(cfg.min)} · <button class="lnk" data-act="unfill">Remove</button></p>`:''}
       ${!ex.log.length&&!ex.mob?(()=>{const hp=prevHint(n);return hp?`<p class="meta" style="margin:2px 0 0">↺ On another plan you did about ${hp.w?hp.w+' lb × ':''}${hp.r} ${hp.unit==='sec'?'sec':hp.unit==='min'?'min':'reps'} (${nice(hp.date)}). Use it as a rough start.</p>`:''})():''}
       ${tgtHtml(ex,rr)}
+      ${platTip(ex,n)}
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
       ${ex.mob||isMob(n)?(()=>{const dn=((S.mobDone||{})[todayIso]||{})[n];const r=ex.rr||[30,45];return`<div class="mobrow"><span class="meta" style="margin:0">Hold ${r[0]}–${r[1]} sec · ${ex.sets.length} round${ex.sets.length>1?'s':''}</span><button class="chipb${dn?' on':''}" data-act="mobdone" aria-pressed="${!!dn}">${dn?'✓ Done':'Mark done'}</button></div>`})():
@@ -1119,6 +1157,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       undoArm={n,t:setTimeout(disarmUndo,5000)};toast(`Tap ↶ again to undo ${undoText(n,pv)}`);return}
     disarmUndo();const r=undoEx(n);if(r){renderDay();if(typeof renderProgress==='function')renderProgress();toast(flashUndo(n,r))}return}
   if(b.dataset.act==='mobdone'){const n=exAt(+b.closest('.ex').dataset.i),D=(S.mobDone=S.mobDone||{}),d=(D[todayIso]=D[todayIso]||{});if(d[n])delete d[n];else d[n]=1;Object.keys(D).forEach(k=>{if(k<todayIso&&Object.keys(D).length>30)delete D[k]});save();renderDay();return}
+  if(b.dataset.act==='ptip'){const n=exAt(+b.closest('.ex').dataset.i);platOff[n]=(platOff[n]||0)+1;renderDay();return}
   if(b.dataset.act==='unfill'){const n=exAt(+b.closest('.ex').dataset.i),c=dayCfg(sel);(c.skip=c.skip||{})[n]=1;save();renderDay();toast(`Removed ${n}. FORM won't add it to ${FULL[sel]} again.`);return}
   if(b.dataset.act==='more'){openActions(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='note'){const n=exAt(+b.closest('.ex').dataset.i);if(openNotes.has(n))openNotes.delete(n);else openNotes.add(n);renderDay();
@@ -2405,6 +2444,8 @@ function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S
 $('#tour').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
 const bigUp=()=>{document.documentElement.classList.toggle('big',!!S.bigText);const b=$('#setBig');if(b){b.textContent=`Larger text: ${S.bigText?'On':'Off'}`;b.setAttribute('aria-pressed',!!S.bigText)}};bigUp();
 $('#setBig').addEventListener('click',()=>{S.bigText=!S.bigText;save();bigUp()});
+const platUp=()=>{const b=$('#setPlat');if(b){b.textContent=`Plateau tips: ${S.noPlat?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noPlat)}};platUp();
+$('#setPlat').addEventListener('click',()=>{S.noPlat=!S.noPlat;save();platUp();renderDay();toast(S.noPlat?'Plateau tips off':'Plateau tips on')});
 $('#setEdit').addEventListener('click',()=>{closeSet();HX.view='editday';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()});
 $('#setTips').addEventListener('click',()=>{delete S.tips;save();$('#settings').hidden=true;document.body.style.overflow='';renderDay();toast('Tips are back on the Workout tab')});
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(0)});
