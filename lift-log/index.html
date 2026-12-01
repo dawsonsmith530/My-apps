@@ -327,6 +327,20 @@ label.f span{position:absolute;right:6px;bottom:3px;font-size:10px;line-height:1
 .ico.nob{font-size:15px;color:var(--mute);width:34px;flex:none;margin:0 -4px 0 0}
 .ycheck{border-color:color-mix(in srgb,var(--ok) 40%,#2a2a31)}.ycheck .fi .btn{flex:none;padding:0 10px}
 .fitc{display:block;text-align:left;padding:12px 14px;height:auto}.fitc b{display:block}.fitc small{display:block;font-weight:500;opacity:.75;font-size:12.5px;margin-top:3px}
+
+.mbdots{display:flex;gap:6px;justify-content:center;margin:0 0 12px}.mbdots i{width:22px;height:4px;border-radius:2px;background:#2e2e36}.mbdots i.on{background:var(--ok)}
+.mbq{font:700 20px "Plus Jakarta Sans",system-ui,sans-serif;margin:2px 2px 12px}
+.mbseg{margin:6px 0 10px}.mbchips{flex-wrap:wrap;overflow:visible}.chip.on{border-color:var(--ok);color:var(--ok)}
+.mbfoods{display:flex;flex-wrap:wrap;gap:8px}.mbf{border:1px solid #2e2e36;background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;font:600 14px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
+.mbf.v1{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.mbf.v2{border-color:#ff4d5e55;color:#ff7a84;text-decoration:line-through;background:rgba(255,77,94,.08)}
+b.lk{color:var(--ok)}b.nx{color:#ff7a84}
+.mbtg{grid-template-columns:repeat(4,minmax(0,1fr))}.mbtg label{display:block;text-align:center;background:var(--bg);border-radius:12px;padding:8px 4px}.mbtg input{width:100%;border:0;background:transparent;color:var(--ink);font:800 20px "Plus Jakarta Sans",system-ui,sans-serif;text-align:center;outline:0}
+.mbwhy{margin:12px 2px 8px;padding-left:18px;color:var(--mute);font-size:14px;line-height:1.5}.mbwhy b{color:var(--ink)}
+.mbdet summary{cursor:pointer;color:var(--mute);font-size:13px;font-weight:600}.mbdet p{font-size:13px;line-height:1.5}
+.mbtot{position:sticky;top:44px;z-index:4;background:#141418;border:1px solid #2a2a31;border-radius:14px;padding:10px 12px;font-size:14px;color:var(--mute)}.mbtot b{color:var(--ink)}
+.mbslot{margin:14px 0 0}.mbslot .mh{margin-bottom:6px}
+.mbmeal{display:block;width:100%;text-align:left;background:var(--card);border:1.5px solid #26262c;border-radius:14px;padding:11px 13px;margin:0 0 8px;color:var(--ink);font:inherit;cursor:pointer}
+.mbmeal b{display:block;font-weight:700;line-height:1.3}.mbmeal small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.35}.mbmeal.on{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--card))}
 </style>
 </head>
 <body>
@@ -1851,12 +1865,14 @@ function shRender(){const b=$('#shBody');let h='';
     <button class="btn wide fitc" data-sh="fitN" style="margin-top:8px"><b>Keep ${fmt(SH.amt)} ${esc(u)}</b><small>${macLine(F.m)}</small><small>${row(F.m)}</small></button>
     <button class="btn wide" data-sh="fitA" style="margin-top:8px">Always fit swaps for me · don't ask again</button>
     <p class="note" style="margin:10px 2px 0">One food can't always match all three exactly.${M.balance?' Any small gap left is covered by your other portions.':''}</p>`}
+  else if(SH.view==='mbstart'){h=mbStartHtml()}
+  else if(SH.view==='mb'){h=mbHtml()}
   else if(SH.view==='manual'){h=`<button class="btn sm" data-sh="back">‹ Back</button><form id="shMan" style="margin-top:10px"><input class="txt" name="n" placeholder="Food name" value="${esc(SH.q)}" required>
       <div class="xg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}">`).join('')}</div>
       <button class="btn pri wide">${SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':'↺ Swap it in for today'):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button></form><p class="note">It's saved to your recent foods for next time.</p>`}
   if(SH.swapFor&&!['scan','qty','clean','fit'].includes(SH.view))h=`<div class="seg g2 swpmode" role="group" aria-label="How long to swap" style="margin:0 0 12px"><button data-sh="swpday" aria-pressed="${!SH.swapPerm}">Today only</button><button data-sh="swpperm" aria-pressed="${!!SH.swapPerm}">Permanently</button></div>${SH.swapPerm?'<p class="note" style="margin:-4px 2px 12px">Replaces it in this meal plan from now on, using the nutrition from the label or database for the amount you pick. Your shopping list updates too.</p>':''}${M.swapFit==='always'?'<p class="note" style="margin:-4px 2px 12px">Swaps are sized to fit your macros automatically. <button class="lnk" data-sh="fitAsk">Ask me each time</button></p>':''}`+h;
   // while typing in the food search, keep the search field itself and only swap the results under it (no jump or shake)
-  const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
+  const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='mbstart'?'New meal plan':SH.view==='mb'?['Your goal','About you','Eating style','Your foods','Your targets','Mix and match'][MB.step]:SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
 const shMacHtml=m=>[['Cal',m.cal,''],['Protein',m.p,'g'],['Carbs',m.c,'g'],['Fat',m.f,'g']].map(([l,v,u])=>`<div><small>${l}</small><b>${fmt(Math.round(v*(u?10:1))/(u?10:1))}${u}</b></div>`).join('');
 async function runSearch(){const q=SH.q.trim();if(q.length<3)return;if(shCache[q]){SH.remote=shCache[q];SH.loading=false;shRender();return}
   SH.loading=true;SH.err='';shRender();try{const L=await bigSearch(q);shCache[q]=L;if(SH.q.trim()===q){SH.remote=L}}catch(e){SH.err="Couldn't reach the food database. Check your connection, or add it yourself below."}
@@ -1900,6 +1916,7 @@ function addFood(f,m){const r=rec();
   const oc=mDate===todayIso?overCheck(curPlan(),r):null;closeSheet();toast(oc?`Logged ${f.n}. Today will end ${endLine(oc.tot,oc.g)}`:'Logged '+f.n)}
 document.body.insertAdjacentHTML('beforeend',`<div id="sheet" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="mh"><h3 id="shTitle">Log food</h3><button class="ico" data-sh="close" aria-label="Close">×</button></div><div id="shBody"></div></div></div>`);
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();return}const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
+  if(a==='mb'){mbClick(b);return}
   if(a==='cleanok'){const p=curPlan(),r=SH.clean;M.cleanUndo={pid:p.id,meals:JSON.parse(JSON.stringify(p.meals))};
     r.changes.forEach(c=>{const x=allItems(p).find(y=>y.id===c.id);if(x)setQ(x,c.to)});msave();closeSheet();renderMeals();toast('Portions updated. Undo is in Taste check.');return}
   if(a==='fitY'||a==='fitN'||a==='fitA'){const F=SH.fit;if(!F)return;if(a==='fitA'){M.swapFit='always';msave()}if(a!=='fitN')SH.amt=F.fit.amt;SH.fitDone=true;SH.fit=null;addFood(F.f,a==='fitN'?F.m:F.fit.m);return}
@@ -1922,7 +1939,8 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
     const pc=pieceOf(f),sv=old==='serving'?+SH.amt:old==='piece'&&pc?SH.amt/pc.n:(g&&f.sv&&f.sv.g?g/f.sv.g:null);
     SH.amt=u==='piece'&&pc?(sv!=null?Math.round(sv*pc.n*100)/100:1):u==='serving'?(sv!=null?Math.round(sv*100)/100:1):u==='oz'?(g?Math.round(g/28.35*10)/10:3.5):(g?Math.round(g):100);SH.unit=u;shRender()}
   else if(a==='add')addFood(SH.food,foodMac(SH.food,SH.amt,SH.unit))});
-$('#sheet').addEventListener('input',e=>{const t=e.target;if(t.id==='shQ'){SH.q=t.value;SH.remote=[];SH.err='';clearTimeout(shTimer);
+$('#sheet').addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.mbf&&MB){const f=t.dataset.mbf;if(f.startsWith('tg.')){const k=f.slice(3);MB.tg[k]=+t.value||0;if(k!=='cal'){MB.tg.cal=Math.round((4*MB.tg.p+4*MB.tg.c+9*MB.tg.f)/10)*10;const c=$('#sheet [data-mbf="tg.cal"]');if(c)c.value=MB.tg.cal}MB.pick={}}else MB[f]=t.value;return}if(t.id==='shQ'){SH.q=t.value;SH.remote=[];SH.err='';clearTimeout(shTimer);
     const pos=t.selectionStart;shRender();const n=$('#shQ');n.focus();n.setSelectionRange(pos,pos);if(SH.q.trim().length>=3)shTimer=setTimeout(runSearch,900)}
   if(t.id==='qN'||t.id==='qG'||t.id==='qGpp'){const x=allItems(curPlan()).find(i=>i.id===SH.qid);if(!x)return;const q0=+x.q||1;
     if(t.id==='qGpp'){if(+t.value>0)x.gpp=+t.value;return}
@@ -2138,6 +2156,154 @@ function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carb
   M_.addEventListener('contextmenu',e=>{if(e.target.closest('.fi[data-id]'))e.preventDefault()});
   ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{if(held){if(ev==='touchend')e.preventDefault();held=false;setTimeout(()=>$('#sheet').classList.remove('nohit'),350)}},{capture:true,passive:false}));
   document.addEventListener('click',e=>{if($('#sheet').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true)}
+// ---------- custom meal plan builder: a few quick questions → targets → mix-and-match meals sized to those targets ----------
+// Food values per 100 g from USDA FoodData Central. u/g = counted foods and grams per piece. lo/hi = sensible portion range.
+const FD={
+  chicken:{n:'Chicken breast, cooked',s:'chicken',m:[165,31,0,3.6],t:['meat'],sk:'chicken',st:'cooked',lo:80,hi:300},
+  beef:{n:'Lean ground beef 85/15, cooked',s:'lean beef',m:[250,25.9,0,15.4],t:['meat'],sk:'beef',st:'cooked',lo:80,hi:250},
+  pork:{n:'Pork tenderloin, cooked',s:'pork tenderloin',m:[143,26.2,0,3.5],t:['meat','pork'],lo:80,hi:280},
+  salmon:{n:'Salmon, cooked',s:'salmon',m:[206,22.1,0,12.4],t:['fish'],lo:80,hi:250},
+  tuna:{n:'Tuna, canned in water',s:'tuna',m:[116,25.5,0,0.8],t:['fish'],lo:60,hi:250},
+  shrimp:{n:'Shrimp, cooked',s:'shrimp',m:[99,24,0.2,0.3],t:['fish','shellfish'],lo:80,hi:300},
+  eggs:{n:'Eggs, large',s:'eggs',m:[143,12.6,0.7,9.5],u:'egg',g:50,t:['egg'],lo:1,hi:4},
+  whites:{n:'Egg whites',s:'egg whites',m:[52,10.9,0.7,0.2],t:['egg'],lo:0,hi:300},
+  yogurt:{n:'Greek yogurt, plain nonfat',s:'Greek yogurt',m:[59,10.2,3.6,0.4],t:['dairy'],lo:100,hi:450},
+  cottage:{n:'Cottage cheese, 2%',s:'cottage cheese',m:[84,11,4.3,2.3],t:['dairy'],lo:100,hi:400},
+  tofu:{n:'Tofu, firm',s:'tofu',m:[144,17.3,2.8,8.7],t:['soy'],lo:100,hi:350},
+  whey:{n:'Whey protein powder',s:'protein powder',m:[400,80,8,6],u:'scoop',g:31,t:['dairy'],lo:0.5,hi:2,half:1},
+  milk:{n:'2% milk',s:'milk',m:[50,3.3,4.8,2],t:['dairy'],lo:120,hi:480},
+  rice:{n:'White rice, cooked',s:'rice',m:[130,2.7,28.2,0.3],t:[],sk:'rice',st:'cooked',lo:60,hi:450},
+  quinoa:{n:'Quinoa, cooked',s:'quinoa',m:[120,4.4,21.3,1.9],t:[],lo:60,hi:400},
+  potato:{n:'Potato, baked',s:'potatoes',m:[93,2.5,21.2,0.1],t:[],lo:100,hi:550},
+  sweetpot:{n:'Sweet potato, baked',s:'sweet potato',m:[90,2,20.7,0.2],t:[],lo:100,hi:500},
+  pasta:{n:'Pasta, cooked',s:'pasta',m:[158,5.8,30.9,0.9],t:['gluten'],lo:80,hi:400},
+  oats:{n:'Rolled oats, dry',s:'oats',m:[379,13.2,67.7,6.5],t:[],lo:30,hi:150},
+  bread:{n:'Whole-wheat bread',s:'toast',m:[254,12.3,43.1,3.6],u:'slice',g:32,t:['gluten'],lo:1,hi:4},
+  tortilla:{n:'Flour tortilla',s:'tortillas',m:[306,8.2,50,8],u:'tortilla',g:45,t:['gluten'],lo:1,hi:3},
+  corntort:{n:'Corn tortilla',s:'corn tortillas',m:[218,5.7,44.6,2.9],u:'tortilla',g:26,t:[],lo:2,hi:6},
+  bagel:{n:'Bagel, plain',s:'bagel',m:[257,10,50,1.6],u:'bagel',g:98,t:['gluten'],lo:0.5,hi:2,half:1},
+  granola:{n:'Granola',s:'granola',m:[471,10,64,20],t:['gluten'],lo:20,hi:120},
+  banana:{n:'Banana',s:'banana',m:[89,1.1,22.8,0.3],u:'banana',g:118,t:[],lo:0.5,hi:3,half:1},
+  apple:{n:'Apple',s:'apple',m:[52,0.3,13.8,0.2],u:'apple',g:182,t:[],lo:1,hi:2},
+  berries:{n:'Blueberries',s:'berries',m:[57,0.7,14.5,0.3],t:[],lo:50,hi:300},
+  beans:{n:'Black beans, cooked',s:'black beans',m:[132,8.9,23.7,0.5],t:[],lo:40,hi:250},
+  avocado:{n:'Avocado',s:'avocado',m:[160,2,8.5,14.7],t:[],lo:0,hi:200},
+  almonds:{n:'Almonds',s:'almonds',m:[579,21,22,50],t:['nuts'],lo:0,hi:60},
+  walnuts:{n:'Walnuts',s:'walnuts',m:[654,15.2,13.7,65.2],t:['nuts'],lo:0,hi:50},
+  pb:{n:'Peanut butter',s:'peanut butter',m:[588,25,20,50],t:['peanuts'],lo:0,hi:64},
+  oil:{n:'Olive oil',s:'olive oil',m:[884,0,0,100],t:[],lo:0,hi:30},
+  cheese:{n:'Cheddar cheese',s:'cheese',m:[403,24.9,1.3,33],t:['dairy'],lo:0,hi:60},
+  hummus:{n:'Hummus',s:'hummus',m:[166,7.9,14.3,9.6],t:[],lo:0,hi:120},
+  broccoli:{n:'Broccoli',s:'broccoli',m:[34,2.8,6.6,0.4],t:[],veg:1},
+  spinach:{n:'Spinach',s:'spinach',m:[23,2.9,3.6,0.4],t:[],veg:1},
+  peppers:{n:'Bell peppers',s:'peppers',m:[31,1,6,0.3],t:[],veg:1},
+  greenbeans:{n:'Green beans',s:'green beans',m:[31,1.8,7,0.2],t:[],veg:1},
+  salsa:{n:'Salsa',s:'salsa',m:[36,1.5,7,0.2],t:[],veg:1}};
+// if a food is left out, the same kind of food takes its place
+const FD_GRP=[['chicken','pork','beef','salmon','shrimp','tuna','tofu'],['whites','yogurt','cottage','whey','tofu','eggs'],['rice','quinoa','potato','sweetpot','pasta'],
+  ['oats','bread','bagel','granola','banana'],['tortilla','corntort'],['banana','apple','berries'],['oil','avocado','almonds','walnuts','pb','cheese','hummus'],['milk','yogurt']];
+// meal ideas. Each part: [role, food, fixed grams]. p/c/f parts are sized to hit protein, carbs and fat; x parts are a set amount.
+const MB_T={b:[[['c','oats'],['p','whey'],['x','berries',75],['f','pb']],[['p','whites'],['f','eggs'],['c','bread'],['x','spinach',30]],[['p','yogurt'],['c','granola'],['x','berries',75],['f','almonds']],
+    [['p','whites'],['f','eggs'],['c','tortilla'],['x','salsa',30],['x','peppers',50]],[['c','bagel'],['f','eggs'],['p','whites']],[['p','tofu'],['c','bread'],['x','spinach',40],['f','avocado']],[['p','cottage'],['c','banana'],['f','walnuts']]],
+  m:[[['p','chicken'],['c','rice'],['x','broccoli',120],['f','oil']],[['p','beef'],['c','rice'],['x','beans',60],['x','salsa',50],['f','avocado']],[['p','salmon'],['c','sweetpot'],['x','greenbeans',120],['f','oil']],
+    [['p','chicken'],['c','tortilla'],['x','spinach',30],['x','peppers',50],['f','hummus']],[['p','tuna'],['c','pasta'],['x','peppers',60],['f','oil']],[['p','shrimp'],['c','corntort'],['x','salsa',50],['f','avocado']],
+    [['p','pork'],['c','potato'],['x','greenbeans',120],['f','oil']],[['p','tofu'],['c','quinoa'],['x','broccoli',120],['f','avocado']],[['p','chicken'],['c','pasta'],['x','spinach',40],['f','cheese']],
+    [['p','beef'],['c','potato'],['x','broccoli',120],['f','cheese']]],
+  s:[[['p','yogurt'],['c','banana']],[['p','whey'],['c','apple'],['f','almonds']],[['c','bread'],['f','pb'],['p','milk']],[['p','cottage'],['c','berries']],[['p','eggs'],['c','apple']],[['c','apple'],['f','pb']],[['c','banana'],['f','almonds']]]};
+const MB_DIET={veg:['Vegetarian',['meat','fish']],pesc:['Pescatarian',['meat']],vegan:['Vegan',['meat','fish','dairy','egg']],df:['Dairy-free',['dairy']],gf:['Gluten-free',['gluten']],nopork:['No pork',['pork']]};
+const MB_GOAL={fat:['Lose fat','Drop body fat while keeping your muscle.'],muscle:['Build muscle','A small surplus with plenty of protein for lean gains.'],recomp:['Lose fat and build muscle','A little under maintenance with high protein while you lift.'],
+  health:['Feel healthy and energized','Balanced eating at maintenance.'],perf:['Fuel my training','Extra carbs for hard workouts and sports.']};
+const MB_ACT={1.2:['Mostly sitting','Desk job, little exercise'],1.375:['Lightly active','Exercise 1–3 days a week'],1.55:['Active','Training 3–5 days a week'],1.725:['Very active','Hard training 6–7 days or a physical job']};
+const MB_FOODS=[['Proteins',['chicken','beef','pork','salmon','tuna','shrimp','eggs','yogurt','cottage','tofu','whey']],['Carbs',['rice','quinoa','potato','sweetpot','pasta','oats','bread','tortilla','bagel','beans']],
+  ['Fruit & veggies',['banana','apple','berries','broccoli','spinach','peppers','greenbeans','salsa']],['Fats',['avocado','almonds','walnuts','pb','oil','cheese','hummus']]];
+let MB=null;
+function mbStart(){const pr=S.profile||{},b=[...(S.bw||[])].sort((a,c)=>a.date<c.date?-1:1),w=!S.sample&&b.length?+b[b.length-1].w:+pr.weight||'';
+  MB={step:0,goal:{fat:'fat',muscle:'muscle',health:'health',strength:'muscle'}[pr.goal]||'',pace:'steady',act:'1.55',w,ft:pr.ft||'',inch:pr.inch||'',age:pr.age||'',sex:pr.sex||'m',diet:{},meals:4,pref:{},free:'',tg:null,pick:{},page:{},name:''}}
+function mbTargets(){const kg=(+MB.w||170)/2.2046,cm=+MB.ft?(+MB.ft*12+(+MB.inch||0))*2.54:(MB.sex==='f'?163:177),age=+MB.age||30,f=MB.sex==='f';
+  const bmr=10*kg+6.25*cm-5*age+(f?-161:5),tdee=bmr*(+MB.act||1.55),g=MB.goal;
+  let adj=g==='fat'?-(MB.pace==='gentle'?250:500):g==='muscle'?250:g==='recomp'?-Math.round(tdee*0.1):0;
+  if(g==='fat')adj=Math.max(adj,-Math.round(tdee*0.25));let cal=Math.max(f?1200:1500,tdee+adj);
+  const hm=cm/100,pk=Math.min(kg,27*hm*hm),ppk={fat:2,muscle:1.8,recomp:2,health:1.4,perf:1.6}[g]||1.6;   // protein from body weight, capped near a healthy weight
+  const P=Math.round(pk*ppk/5)*5,F=Math.round(Math.max(kg*0.5,cal*({fat:.25,muscle:.25,recomp:.25,health:.3,perf:.22}[g]||.25)/9)/5)*5,C=Math.max(50,Math.round((cal-4*P-9*F)/4/5)*5);
+  return{cal:Math.round((4*P+4*C+9*F)/10)*10,p:P,c:C,f:F,tdee:Math.round(tdee/10)*10,adj:Math.round(adj),ppl:Math.round(P/(+MB.w||170)*100)/100}}
+const mbBan=()=>{const ban=new Set();Object.keys(MB.diet).forEach(k=>MB.diet[k]&&MB_DIET[k][1].forEach(t=>ban.add(t)));
+  const words=MB.free.toLowerCase().split(/[,;]+|\band\b/).map(x=>x.trim()).filter(x=>x.length>2);
+  return k=>{const d=FD[k];if(MB.pref[k]===2)return true;if(d.t.some(t=>ban.has(t)))return true;if(ban.has('egg')&&k==='eggs')return true;const nm=(d.n+' '+d.s).toLowerCase();return words.some(w=>nm.includes(w)||w.includes(d.s.toLowerCase()))}};
+// swap left-out foods for the closest allowed food of the same kind; null if the meal can't be made
+function mbResolve(tpl){const no=mbBan(),used=new Set();const out=[];for(const [r,k,g] of tpl){let use=k;
+  if(no(k)){if(r==='x'){continue}const grp=FD_GRP.find(G=>G.includes(k))||[];const alts=grp.filter(a=>a!==k&&!no(a)&&!used.has(a)&&(!!FD[a].u===!!FD[k].u||r!=='c')).sort((a,b)=>(MB.pref[b]===1)-(MB.pref[a]===1));use=alts[0];if(!use)return null}
+  used.add(use);out.push([r,use,g])}return out}
+const mbRate=(k,i)=>{const d=FD[k];return d.m[i]*(d.u?d.g:1)/100};   // per gram, or per piece for counted foods
+function mbSize(parts,T){const q={},fixed=new Set(),idx={p:1,c:2,f:3};parts.forEach(([r,k,g],i)=>{const d=FD[k];q[i]=r==='x'?g:d.u?d.lo:(d.lo+d.hi)/2;if(r==='x')fixed.add(i)});
+  const tot=j=>parts.reduce((a,[r,k],i)=>a+mbRate(k,j)*q[i],0),clamp=i=>{const d=FD[parts[i][1]];q[i]=Math.min(d.hi,Math.max(d.lo,q[i]))};
+  const solve=()=>{for(let it=0;it<80;it++)['p','c','f'].forEach(r=>{const i=parts.findIndex(([rr],ii)=>rr===r&&!fixed.has(ii));if(i<0)return;const rt=mbRate(parts[i][1],idx[r]);if(!(rt>0))return;q[i]+=(T[r]-tot(idx[r]))/rt*0.8;clamp(i)})};
+  solve();parts.forEach(([r,k],i)=>{const d=FD[k];if(d.u&&!fixed.has(i)){q[i]=d.half?Math.round(q[i]*2)/2:Math.round(q[i]);clamp(i);fixed.add(i)}});solve();
+  parts.forEach(([r,k],i)=>{const d=FD[k];if(!d.u)q[i]=q[i]>=60?Math.round(q[i]/5)*5:Math.round(q[i])});
+  const items=parts.map(([r,k],i)=>({k,q:q[i]})).filter(x=>x.q>0),sum=[0,1,2,3].map(j=>items.reduce((a,x)=>a+mbRate(x.k,j)*x.q,0));
+  return{items,cal:sum[0],p:sum[1],c:sum[2],f:sum[3]}}
+function mbSlots(){const n=+MB.meals;return n===3?[['b','🍳 Breakfast',.3],['m','🥗 Lunch',.35],['m','🍽️ Dinner',.35]]:n===4?[['b','🍳 Breakfast',.25],['m','🥗 Lunch',.3],['m','🍽️ Dinner',.3],['s','🍎 Snack',.15]]
+  :[['b','🍳 Breakfast',.25],['m','🥗 Lunch',.25],['m','🍽️ Dinner',.25],['s','🍎 Snack',.125],['s','🍎 Snack 2',.125]]}
+function mbOpts(si){const [ty,,sh]=mbSlots()[si],T={p:MB.tg.p*sh,c:MB.tg.c*sh,f:MB.tg.f*sh},seen=new Set();
+  return MB_T[ty].map(t=>mbResolve(t)).filter(Boolean).filter(parts=>{const sig=parts.map(x=>x[1]).join();if(seen.has(sig))return false;seen.add(sig);return true})
+    .map((parts,i)=>({parts,i,sc:parts.reduce((a,[r,k])=>a+(MB.pref[k]===1?3:0),0)-i*0.01,...mbSize(parts,T)})).sort((a,b)=>b.sc-a.sc)}
+const mbName=o=>{const L=o.items.map(x=>FD[x.k].s);const t=L.length>1?L.slice(0,-1).join(', ')+' & '+L[L.length-1]:L[0]||'';return t[0].toUpperCase()+t.slice(1)};
+const mbAmt=x=>{const d=FD[x.k];return d.u?`${fmt(x.q)} ${unitLabel(d.u,x.q)}`:`${fmt(x.q)} g`};
+function mbChosen(){const S2=mbSlots();return S2.map((s,si)=>{const L=mbOpts(si);if(!L.length)return null;let k=MB.pick[si];
+  if(k==null){// different protein for lunch and dinner by default
+    const prev=si>0&&s[0]==='m'?mbChosenAt(si-1):null,pk=o=>(o.items.find(x=>FD_GRP[0].includes(x.k))||{}).k;k=0;if(prev){const j=L.findIndex(o=>pk(o)!==pk(prev));if(j>0)k=j}MB.pick[si]=k}
+  return L[Math.min(k,L.length-1)]})}
+function mbChosenAt(si){const L=mbOpts(si);return L[Math.min(MB.pick[si]||0,L.length-1)]}
+function mbHtml(){const st=MB.step,nav=(next,lbl)=>`<div class="row" style="flex-wrap:nowrap;margin-top:14px">${st?'<button class="btn" style="flex:none" data-sh="mb" data-mb="back">‹ Back</button>':''}<button class="btn pri" style="flex:1" data-sh="mb" data-mb="${next}">${lbl||'Next'}</button></div>`,dots=`<div class="mbdots">${[0,1,2,3,4,5].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`;
+  const seg=(f,opts,cur)=>`<div class="seg mbseg">${opts.map(([v,l])=>`<button data-sh="mb" data-mb="set" data-f="${f}" data-v="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`;
+  if(st===0)return dots+`<p class="mbq">What's your main goal?</p>`+Object.entries(MB_GOAL).map(([k,[t,d]])=>`<button class="styopt" data-sh="mb" data-mb="set" data-f="goal" data-v="${k}" aria-pressed="${MB.goal===k}"><b>${t}</b>${MB.goal===k?' ✓':''}<small>${d}</small></button>`).join('')+(MB.goal?nav('n1'):'');
+  if(st===1)return dots+`<p class="mbq">A little about you</p><div class="eg"><label class="w2"><small>Weight (lb)</small><input data-mbf="w" type="number" inputmode="decimal" value="${esc(MB.w)}"></label><label class="w2"><small>Age</small><input data-mbf="age" type="number" inputmode="numeric" value="${esc(MB.age)}"></label>
+    <label class="w2"><small>Height ft</small><input data-mbf="ft" type="number" inputmode="numeric" value="${esc(MB.ft)}"></label><label class="w2"><small>Height in</small><input data-mbf="inch" type="number" inputmode="numeric" value="${esc(MB.inch)}"></label></div>
+    <span class="cap" style="margin:10px 0 0">Sex</span>${seg('sex',[['m','Male'],['f','Female']],MB.sex)}<span class="cap" style="margin:4px 0 6px">How active are you?</span>
+    ${Object.entries(MB_ACT).map(([v,[t,d]])=>`<button class="styopt" data-sh="mb" data-mb="set" data-f="act" data-v="${v}" aria-pressed="${MB.act===v}"><b>${t}</b>${MB.act===v?' ✓':''}<small>${d}</small></button>`).join('')}
+    ${MB.goal==='fat'?`<span class="cap" style="margin:8px 0 0">Pace</span>${seg('pace',[['gentle','Gentle · ~½ lb/wk'],['steady','Steady · ~1 lb/wk']],MB.pace)}`:''}`+nav('n2');
+  if(st===2)return dots+`<p class="mbq">How do you eat?</p><div class="chips mbchips">${Object.entries(MB_DIET).map(([k,[t]])=>`<button class="chip${MB.diet[k]?' on':''}" data-sh="mb" data-mb="diet" data-v="${k}">${MB.diet[k]?'✓ ':''}${t}</button>`).join('')}</div><p class="note" style="margin:2px 2px 12px">Pick any that apply, or none.</p>
+    <span class="cap" style="margin:0 0 0">Meals a day</span>${seg('meals',[[3,'3 meals'],[4,'3 + snack'],[5,'3 + 2 snacks']],MB.meals)}`+nav('n3');
+  if(st===3)return dots+`<p class="mbq">Foods you love, and foods to skip</p><p class="note" style="margin:0 2px 10px">Tap once to favor it <b class="lk">♥</b>, twice to leave it out <b class="nx">✕</b>, three times to reset.</p>`
+    +MB_FOODS.map(([g,L])=>`<span class="cap" style="margin:12px 0 6px">${g}</span><div class="mbfoods">${L.map(k=>{const v=MB.pref[k]||0;return`<button class="mbf v${v}" data-sh="mb" data-mb="pref" data-v="${k}">${v===1?'♥ ':v===2?'✕ ':''}${esc(FD[k].s[0].toUpperCase()+FD[k].s.slice(1))}</button>`}).join('')}</div>`).join('')
+    +`<span class="cap" style="margin:14px 0 6px">Allergies or anything else to avoid</span><input class="txt" data-mbf="free" placeholder="e.g. peanuts, shellfish" value="${esc(MB.free)}">`+nav('n4');
+  if(st===4){const t=MB.tg,g=MB.goal,adjTxt=g==='fat'?`−${fmt(-t.adj)} cal a day for about ${MB.pace==='gentle'?'½':'1'} lb of fat loss a week.`:g==='muscle'?`+${fmt(t.adj)} cal a day for slow, lean gains (about ¼–½ lb a week).`:g==='recomp'?`About 10% under maintenance, so you lose fat while high protein and lifting build muscle.`:'Right at maintenance to keep your weight steady.';
+    return dots+`<p class="mbq">Your daily targets</p><div class="mac mbtg">${[['cal','Calories',''],['p','Protein','g'],['c','Carbs','g'],['f','Fat','g']].map(([k,l,u])=>`<label><small>${l}</small><input data-mbf="tg.${k}" type="number" inputmode="numeric" value="${t[k]}">${u?`<small>${u}</small>`:'<small>cal</small>'}</label>`).join('')}</div>
+    <ul class="mbwhy"><li>You burn about <b>${fmt(t.tdee)} cal</b> a day.</li><li>${adjTxt}</li><li>Protein: <b>${t.ppl} g per lb</b> of body weight to ${g==='muscle'||g==='recomp'?'build':'protect'} muscle.</li><li>Fat: ${g==='health'?'30':g==='perf'?'about 22':'25'}% of calories. Carbs fill the rest to fuel your training.</li></ul>
+    <details class="mbdet"><summary>How these are worked out</summary><p class="note">Resting burn uses the Mifflin-St Jeor equation, multiplied by your activity level. Protein follows sports nutrition guidance of 1.4–2.2 g per kg of body weight a day, higher when cutting. Fat stays in the 20–35% range recommended by the Dietary Guidelines. These are starting points: check your weekly weight trend after 2–3 weeks and adjust by 100–200 calories if needed.</p></details>
+    <p class="note" style="margin:8px 2px 0">You can change any number. Calories update from your macros.</p>`+nav('n5','Pick my meals')}
+  if(st===5){const S2=mbSlots(),ch=mbChosen(),tot=ch.reduce((a,o)=>o?{cal:a.cal+o.cal,p:a.p+o.p,c:a.c+o.c,f:a.f+o.f}:a,{cal:0,p:0,c:0,f:0}),t=MB.tg;
+    let h=dots+`<div class="mbtot"><span class="cap" style="margin:0 0 4px">Your day adds up to</span><b>${fmt(Math.round(tot.cal))}</b> / ${fmt(t.cal)} cal · <b>${Math.round(tot.p)}</b>/${t.p}P <b>${Math.round(tot.c)}</b>/${t.c}C <b>${Math.round(tot.f)}</b>/${t.f}F</div><p class="note" style="margin:4px 2px 8px">Tap a meal to choose it. Portions are already sized to your targets.</p>`;
+    S2.forEach(([ty,lbl],si)=>{const L=mbOpts(si),pg=MB.page[si]||0,sel=Math.min(MB.pick[si]||0,L.length-1),start=(pg*3)%Math.max(1,L.length),show=[...new Set([sel,...[0,1,2].map(j=>(start+j)%L.length)])].slice(0,4);
+      h+=`<div class="mbslot"><div class="mh"><h3>${lbl}</h3>${L.length>3?`<button class="btn sm" data-sh="mb" data-mb="more" data-i="${si}">↻ More ideas</button>`:''}</div>`+(L.length?show.map(i=>{const o=L[i];return`<button class="mbmeal${i===sel?' on':''}" data-sh="mb" data-mb="pick" data-i="${si}" data-o="${i}"><b>${i===sel?'✓ ':''}${esc(mbName(o))}</b><small>${o.items.map(x=>{const d=FD[x.k];return d.u&&d.s.toLowerCase().includes(d.u)?esc(mbAmt(x)):`${esc(mbAmt(x))} ${esc(d.s)}`}).join(' · ')}</small><small>${macLine(o)}</small></button>`}).join(''):`<p class="note">Nothing fits your choices for this meal. Go back and allow a few more foods.</p>`)+`</div>`});
+    return h+`<label class="lbl" for="mbName">Plan name</label><input class="txt" id="mbName" data-mbf="name" maxlength="24" value="${esc(MB.name||mbDefName())}">`+nav('make','✓ Create my plan')}
+  return''}
+const mbDefName=()=>(MB_GOAL[MB.goal]||['My'])[0].replace(/ and .*/,'')+' plan';
+function mbMake(){const S2=mbSlots(),ch=mbChosen(),T=MB.tg,r1=v=>Math.round(v*10)/10;
+  const meals=S2.map(([ty,lbl],si)=>({id:uid(),n:lbl,items:(ch[si]?ch[si].items:[]).map(x=>{const d=FD[x.k],g=d.u?x.q*d.g:x.q,m=d.m.map(v=>v*g/100);
+    const o=it(d.n,x.q,d.u||'g',r1(m[0]),r1(m[1]),r1(m[2]),r1(m[3]));if(d.u)o.gpp=d.g;if(d.sk){o.sk=d.sk;o.st=d.st}return o})}));
+  const pl={id:uid(),name:(MB.name||mbDefName()).trim().slice(0,24),goal:{cal:T.cal,p:T.p,c:T.c,f:T.f},shop:{days:7,done:{},extra:[]},meals};
+  M.plans.push(pl);M.active=pl.id;const r=M.days[todayIso];if(r&&!Object.keys(r.eaten||{}).length)r.plan=pl.id;mDate=todayIso;mEdit=false;mSub='day';msave();closeSheet();renderMeals();toast(`${pl.name} is ready. Your shopping list is built too.`)}
+function mbClick(b){const a=b.dataset.mb,y=$('#sheet .sbox').scrollTop;let keep=true;
+  if(a==='set'){MB[b.dataset.f]=b.dataset.v;if(b.dataset.f==='meals'){MB.meals=+b.dataset.v;MB.pick={};MB.page={}}}
+  else if(a==='diet'){MB.diet[b.dataset.v]=!MB.diet[b.dataset.v];MB.pick={}}
+  else if(a==='pref'){const k=b.dataset.v;MB.pref[k]=((MB.pref[k]||0)+1)%3;MB.pick={}}
+  else if(a==='back'){MB.step=Math.max(0,MB.step-1);keep=false}
+  else if(a==='n1'){if(!MB.goal)return;MB.step=1;keep=false}
+  else if(a==='n2'){if(!(+MB.w>=70&&+MB.w<=600)||!(+MB.age>=13&&+MB.age<=100)){toast('Enter your weight and age');return}MB.step=2;keep=false}
+  else if(a==='n3'){MB.step=3;keep=false}
+  else if(a==='n4'){MB.tg=mbTargets();MB.step=4;MB.pick={};keep=false}
+  else if(a==='n5'){const t=MB.tg;if(!(t.p>0&&t.c>=0&&t.f>0)){toast('Check your targets');return}MB.step=5;keep=false}
+  else if(a==='pick'){MB.pick[+b.dataset.i]=+b.dataset.o}
+  else if(a==='more'){const i=+b.dataset.i;MB.page[i]=(MB.page[i]||0)+1}
+  else if(a==='make'){mbMake();return}
+  else if(a==='scratch'){closeSheet();newBlankPlan();renderMeals();return}
+  else if(a==='begin'){mbStart();keep=false}
+  SH.view='mb';shRender();$('#sheet .sbox').scrollTop=keep?y:0}
+function mbStartHtml(){return`<button class="styopt" data-sh="mb" data-mb="begin" style="border-color:var(--ok)"><b>✨ Build one for me</b><small>Answer a few quick questions. FORM sets your calories and macros and suggests meals you can mix and match.</small></button>
+  <button class="styopt" data-sh="mb" data-mb="scratch"><b>Start from scratch</b><small>An empty plan you fill with your own foods.</small></button>`}
+function newBlankPlan(){const p=curPlan();let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;
+  const c={id:uid(),name:'Plan '+n,goal:{...p.goal},shop:{days:7,done:{},extra:[]},meals:['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}))};
+  M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;mEdit=true;msave();toast(`${c.name} is ready. Add your foods.`)}
 function renderMeals(){const p=curPlan();sugDot();
   let h=`<div class="pchips" role="group" aria-label="Meal plan">${M.plans.map(x=>`<button data-plan="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}<button data-act="newplan">+ New plan</button></div>`;
   h+=`<div class="seg"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping list</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
@@ -2175,10 +2341,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'cleanundo':{const u=M.cleanUndo;if(u&&u.pid===p.id){p.meals=u.meals;delete M.cleanUndo;msave();renderMeals();toast('Clean-up undone')}return}
     case'tasteapply':case'tasteall':{const L=tasteCheck(p),pick=a==='tasteall'?L:[L[+b.dataset.i]];pick.forEach(s=>{if(!s)return;const x=allItems(p).find(y=>y.id===s.id);if(x)setQ(x,s.to);
         if(s.off){const y=allItems(p).find(z=>z.id===s.off.id);if(y)setQ(y,s.off.to)}});msave();renderMeals();toast(pick.length>1?'Taste fixes applied':'Applied');return}
-    case'newplan':{let n=M.plans.length+1;while(M.plans.some(x=>x.name==='Plan '+n))n++;
-      const c={id:uid(),name:'Plan '+n,goal:{...p.goal},shop:{days:7,done:{},extra:[]},meals:['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}))};
-      M.plans.push(c);M.active=c.id;if(M.days[mDate])M.days[mDate].plan=c.id;
-      mEdit=true;toast(`${c.name} is ready. Add your foods.`);break}
+    case'newplan':{SH.view='mbstart';openSheet('mbstart');return}
     case'fitplan':{const ch=portionChanges(p,p.goal);scaleItems(p,ch);if(ch.length)p.goal.cal=Math.round(addUp(allItems(p)).cal);toast(ch.length?`Resized ${ch.length} foods to hit your goals`:'Already on target');break}
     case'usetotals':{const s=addUp(allItems(p));p.goal={cal:Math.round(s.cal),p:Math.round(s.p),c:Math.round(s.c),f:Math.round(s.f)};break}
     case'delmeal':p.meals.splice(+t.closest('[data-mi]').dataset.mi,1);break;
