@@ -356,6 +356,36 @@ b.lk{color:var(--ok)}b.nx{color:#ff7a84}
 .balsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.balsum>div{background:var(--bg);border-radius:12px;padding:8px;text-align:center}.balsum small{display:block;font-size:11px;color:var(--mute)}.balsum b{font-size:16px}
 .stpick{display:flex;align-items:center;gap:10px;margin:12px 0 0}.stpick>span{color:var(--mute);font-size:13px;font-weight:600}
 .mbnut{margin:0 0 6px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--ok) 35%,#2a2a31);border-radius:14px;font-size:13.5px}.mbnut small{display:block;color:var(--mute);margin-top:3px;font-size:12.5px}
+
+/* onboarding */
+.ob{position:fixed;inset:0;z-index:75;background:radial-gradient(120% 70% at 50% 0%,#1b1d22 0%,#0a0a0c 60%);overflow:auto;overscroll-behavior:contain}.ob[hidden]{display:none}
+.obin{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 18px)}
+.obtop{display:flex;align-items:center;gap:10px;margin:0 0 14px}.obtop .ico{font-size:28px;line-height:1;width:40px;height:40px}
+.obbar{flex:1;height:6px;border-radius:3px;background:#26262d;overflow:hidden}.obbar i{display:block;height:100%;background:var(--ok);border-radius:3px;transition:width .35s ease}
+.obbody{flex:1;animation:obin .35s ease both}@keyframes obin{from{opacity:0;transform:translateX(18px)}}
+@media (prefers-reduced-motion:reduce){.obbody{animation:none}}
+.obfoot{position:sticky;bottom:0;padding:12px 0 0;background:linear-gradient(transparent,#0a0a0c 30%)}
+.obfoot .btn.pri{min-height:54px;font-size:17px}.obrest{display:block;margin:12px auto 0;color:var(--mute);font-size:14px}
+.obq{font:800 27px/1.15 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:8px 2px 16px}
+.obinput{font-size:20px!important;min-height:56px}
+.obopt{padding:16px 16px;margin:0 0 10px}.obopt b{display:block;font-size:17px}.obopt small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.obopt[aria-pressed=true]{background:color-mix(in srgb,var(--ok) 12%,#1b1e23)}
+.obhero{text-align:center;padding-top:6vh}.oblogo{width:54px;height:54px}.obwm{font:400 22px Michroma,"Plus Jakarta Sans",sans-serif;letter-spacing:.5em;margin:4px 0 0 .5em}
+.obimg{width:min(62vw,260px);margin:4vh auto 2vh;display:block;filter:drop-shadow(0 16px 26px rgba(0,0,0,.55))}
+@media (prefers-reduced-motion:no-preference){.obimg{animation:mflex 2.6s ease-in-out infinite}}
+.obh{font:800 34px/1.1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 8px}.obp{color:var(--mute);font-size:17px;line-height:1.45;margin:0 auto;max-width:340px}
+.obm{margin:4px 0 6px}.obm .masc-img{width:96px}
+.obcoach{display:grid;grid-template-columns:1fr 1fr;gap:10px}.obcoach .styopt{text-align:center;padding:14px 8px}.obcoach img{width:100%;max-width:150px;height:150px;object-fit:contain;display:block;margin:0 auto 6px}
+.obstats{grid-template-columns:1fr 1fr!important;margin:4px 0 12px}
+.toast{z-index:95}
+/* feature guide + first-visit coach tips */
+.ctip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px solid #2a2a31;border-radius:18px;background:#17171b}
+.ctip img{width:54px;flex:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}.ctip p{margin:0;flex:1;font-size:14px;line-height:1.4}.ctip p b{color:var(--ink)}
+.gd{border:1px solid #26262d;border-radius:16px;margin:0 0 8px;background:#17171b}.gd summary{list-style:none;cursor:pointer;padding:14px;display:flex;gap:12px;align-items:center;font-weight:700}
+.gd summary::-webkit-details-marker{display:none}.gd summary i{font-style:normal;font-size:20px;width:28px;text-align:center}.gd summary::after{content:"›";margin-left:auto;color:var(--mute);transition:transform .2s}.gd[open] summary::after{transform:rotate(90deg)}
+.gd div{padding:0 14px 14px 54px;color:var(--mute);font-size:14.5px;line-height:1.5}.gd div p{margin:0 0 8px}.gd .btn{margin-top:4px}
+.tourcard .obimg{width:150px;margin:6px auto 4px}
+.instl{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border-radius:18px;background:#17171b;border:1px solid #2a2a31}.instl p{margin:0;flex:1;font-size:14px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -378,13 +408,13 @@ b.lk{color:var(--ok)}b.nx{color:#ff7a84}
   </section>
   <section id="v-meals" hidden><div id="meals"></div></section>
   <section id="v-progress" hidden>
-    <select id="exSel" aria-label="Exercise"></select>
+    <div id="ptip"></div><select id="exSel" aria-label="Exercise"></select>
     <div class="stats" id="pstats"></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Top set weight over time"></svg></div>
     <p class="note">Each point is your heaviest set from one session.</p>
   </section>
   <section id="v-body" hidden>
-    <div class="stats" id="bstats"></div>
+    <div id="wtip"></div><div class="stats" id="bstats"></div>
     <div class="meal" style="padding:12px"><div class="mh" style="padding:0 0 6px"><h3 id="roadT">Road to your goal</h3><div class="seg" style="margin:0;flex:none"><button data-r="3m" aria-pressed="true">3 mo</button><button data-r="all" aria-pressed="false">To goal</button></div></div>
       <div class="fig" style="min-height:220px;border:0;background:transparent"><svg id="bchart" role="img" aria-label="Body weight versus goal path to 185 pounds"></svg></div>
       <div class="legend" style="margin:6px 2px 0"><span><i style="background:var(--org)"></i>7-day average</span><span><i style="background:#8d8d98;opacity:.6"></i>Weigh-ins</span><span><i style="background:#8d8d98"></i>Goal path</span></div></div>
@@ -396,7 +426,7 @@ b.lk{color:var(--ok)}b.nx{color:#ff7a84}
     <span class="cap" style="margin:6px 0">General</span><button class="btn wide" id="setProf">Your profile</button>
     <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
-    <button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
+    <button class="btn wide" id="setCoach" hidden></button><button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
     <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button>
     <button class="btn wide" id="setTips">Show tips again</button>
     <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
@@ -450,7 +480,15 @@ function sample(){
   return{plan,lib,bw,sample:true};
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-const NEW=!S||!S.plan;if(NEW)S=sample();
+const NEW=!S||!S.plan;
+// brand-new install: start clean. The one-time imports below belong to the owner's own data and are marked done so they never run here.
+const ALL_IMPORTS=['dawson-reset-v1','tue-chest-v1','mon-legs-v1','mon-calf-v2','reps-bar-v1','bar-incl-v1','thu-fri-v1','labels-v1','or-to-swap-v1'];
+if(NEW){S={plan:{},lib:{},bw:[],sample:false,fresh:true,needTour:true,onboard:true,imports:ALL_IMPORTS.slice(),libSplit:1,noteFix:1};['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(d=>S.plan[d]={label:'',ex:[]});
+  try{localStorage.setItem(KEY,JSON.stringify(S));if(!localStorage.getItem('liftlog-meals-v1')){const u=()=>Math.random().toString(36).slice(2,9),pid=u();
+    localStorage.setItem('liftlog-meals-v1',JSON.stringify({plans:[{id:pid,name:'Plan 1',goal:{cal:2400,p:150,c:270,f:75},shop:{days:7,done:{},extra:[]},meals:['🍳 Breakfast','🥪 Lunch','🍽 Dinner','🍎 Snacks'].map(n=>({id:u(),n,items:[]}))}],active:pid,days:{},recent:[],balance:true,gain:{v:3,auto:false,last:null,hist:[],waist:[],cycle:false,maint:false}}))}}catch(e){}}
+// earlier family installs picked up the owner's history as "on another plan" hints and as the "Original FORM split": remove it
+if(S.fresh&&!S.leakFix){const A=S.libArchive||{};if(A['Linear Leg Press']&&A['Center-Loaded Seated Calf Raise']&&A['Bayesian Cable Curl'])delete S.libArchive;
+  const T=S.tpl&&S.tpl.days;if(T&&T.Mon&&T.Mon.ex.includes('Hack Squat')&&T.Mon.ex.includes('Center-Loaded Seated Calf Raise'))delete S.tpl;S.leakFix=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),Math.max(1900,m.length*55))};
 
@@ -501,8 +539,14 @@ const nm=()=>((S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]||'';
 // adds the user's first name to the mascot's line: "Good job, Dawson!"
 const withName=m=>{const n=nm();if(!n||m.includes(n))return m;const p=(m.match(/[.!?]$/)||['!'])[0];return m.replace(/[.!?]$/,'')+`, ${n}${p}`};
 const restLine=()=>withName(dayPick(LINES.rest,'rest'));
-const POSE={flex:'mascot.png',ready:'mascot-ready.png',cheer:'mascot-cheer.png',nudge:'mascot-nudge.png',encourage:'mascot-encourage.png',proud:'mascot-proud.png',fuel:'mascot-fuel.png',think:'mascot-think.png',victory:'mascot-victory.png'};
-const poseImg=mood=>`<img class="masc-img" src="${POSE[mood]||'mascot.png'}" onerror="this.onerror=null;this.src='mascot.png'" alt="">`;
+const POSE={flex:'mascot.png',ready:'mascot-ready.png',cheer:'mascot-cheer.png',nudge:'mascot-nudge.png',encourage:'mascot-encourage.png',proud:'mascot-proud.png',fuel:'mascot-fuel.png',think:'mascot-think.png',victory:'mascot-victory.png',rest:'mascot-rest.png'};
+// coaches: each is a full set of the same poses. A coach shows up in onboarding and Settings once its art is in place (ready:true).
+// Female coach art goes in as mascot-f.png, mascot-f-ready.png, mascot-f-cheer.png … (same names with "-f").
+const COACHES={m:{label:'Him',ready:true,file:f=>f},f:{label:'Her',ready:false,file:f=>f.replace(/^mascot/,'mascot-f')}};
+const readyCoaches=()=>Object.keys(COACHES).filter(k=>COACHES[k].ready);
+const coachK=()=>{const k=(S.profile&&S.profile.coach)||'m';return COACHES[k]&&COACHES[k].ready?k:'m'};
+const poseSrc=(mood,k=coachK())=>COACHES[k].file(POSE[mood]||'mascot.png');
+const poseImg=(mood,k)=>`<img class="masc-img" src="${poseSrc(mood,k)}" onerror="this.onerror=null;this.src='mascot.png'" alt="">`;
 const dayPick=(a,k)=>{let s=0;for(const c of todayIso+k)s=(s*31+c.charCodeAt(0))>>>0;return a[s%a.length]};
 const mascotCard=(msg,mood)=>`<div class="masc ${mood}">${poseImg(mood)}<div class="bubble sm">${esc(withName(msg))}</div></div>`;
 let popT=null;function mascotPop(msg,mood){msg=withName(msg);let el=$('#mpop');if(!el){document.body.insertAdjacentHTML('beforeend','<div id="mpop" class="mpop" aria-live="polite"></div>');el=$('#mpop')}
@@ -1178,6 +1222,19 @@ const TIPS=[['log','Type the weight and reps you did today. Your progress update
   ['menu','Tap ⋯ on an exercise to swap or rename it. Tap ↶ to undo a change or remove a past session.'],
   ['pill','Colored tags show how a set is going. Tap one to see what it means.',sh=>sh.some(n=>S.lib[n].sets.some((x,j)=>{const v=setView(S.lib[n],j);return v.pill||v.next||v.down}))],
   ['note','The page icon on each exercise holds your notes, like seat height or form cues.']];
+// add-to-home-screen nudge: only in a browser tab (not once installed), only after setup, dismissible for good
+let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(typeof renderDay==='function')renderDay()});
+const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function installHtml(){if(isStandalone()||(S.tips||{}).c_install||!profDone()||S.needTour)return'';
+  if(instEvt)return`<div class="instl"><p><b>Install FORM</b> on your home screen so it opens like an app.</p><button class="btn sm pri" id="instGo">Install</button><button class="ico" data-ctip="install" aria-label="Dismiss">×</button></div>`;
+  if(isIOS())return`<div class="instl"><p><b>Add FORM to your home screen:</b> tap <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg> Share in Safari, then <b>Add to Home Screen</b>. It opens full screen, like any app.</p><button class="ico" data-ctip="install" aria-label="Dismiss">×</button></div>`;
+  return''}
+document.addEventListener('click',e=>{if(e.target.id==='instGo'&&instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderDay()})}
+  const b=e.target.closest('[data-ctip=install]');if(b){const box=b.closest('.instl');if(box)box.remove()}});
+// first-visit coach tips: one short card per screen, shown once, gone after "Got it"
+const ctipHtml=(k,mood,msg)=>(S.tips||{})['c_'+k]?'':`<div class="ctip" data-ctipbox="${k}"><img src="${poseSrc(mood)}" alt=""><p>${msg}</p><button class="btn sm" data-ctip="${k}">Got it</button></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ctip]');if(!b)return;(S.tips=S.tips||{})['c_'+b.dataset.ctip]=1;save();const box=b.closest('.ctip');if(box)box.remove()});
 function tipHtml(shown){const seen=S.tips||{},t=TIPS.find(x=>!seen[x[0]]&&(!x[2]||x[2](shown)));if(!t)return'';
   return`<div class="tip"><p>💡 ${esc(t[1])}</p><button class="btn sm" data-tip="${t[0]}">Got it</button></div>`}
 const CHIPAB={shoulders:'Delts',conditioning:'Cardio',dynamic:'Full',hamstrings:'Hams',posterior:'Legs'};
@@ -1197,7 +1254,7 @@ function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st
 function renderDay(){
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
-  if(!editing)h+=sciBanner();
+  if(!editing)h+=sciBanner()+installHtml();
   {const v=S.visit;if(!editing&&v&&v.fix&&v.day===sel)h+=`<div class="tip fixbar"><p><b>Fixing ${FULL[sel]}, ${nice(v.date)}.</b> Changes update that day's numbers and your progress.</p><button class="btn sm pri" id="fixDone">Done</button></div>`}
   {const T=(S.dswaps||[]).find(x=>x.a===sel||x.b===sel);if(!editing&&T)h+=`<p class="note" style="margin:-2px 2px 10px">⇄ Swapped with ${FULL[T.a===sel?T.b:T.a]} this week. <button class="lnk" id="dswUndo">Put back</button></p>`}
   if(editing){
@@ -1215,8 +1272,9 @@ function renderDay(){
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length){
     if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
-    if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`}
-    h+=`<div class="rest"><img class="masc-img rest-img" src="mascot-rest.png" alt="Mascot relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
+    if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`;
+      if(nx&&sel===todayKey&&ORDER.indexOf(nx)>i&&!(S.dswaps||[]).some(x=>x.a===sel||x.b===sel))h+=`<button class="btn sm" id="trainNow" data-nx="${nx}" style="margin:0 2px 6px">Want to train today? Do ${FULL[nx]}'s workout now</button>`}
+    if(Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="rest"><img class="masc-img rest-img" src="${poseSrc('rest')}" onerror="this.onerror=null;this.src='mascot-rest.png'" alt="Your coach relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
     const shown=shownList();{const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}
@@ -1245,6 +1303,7 @@ function renderDay(){
   $('#day').innerHTML=h;
 }
 $('#styBtn').addEventListener('click',()=>openProgs(false));
+$('#day').addEventListener('click',e=>{const b=e.target.closest('#trainNow');if(!b)return;const nx=b.dataset.nx;swapDays(todayKey,nx,false);renderDays();renderDay();toast(`${FULL[nx]}'s workout moved to today, this week only`)});
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,ups>=3?'victory':'proud');sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
 $('#day').addEventListener('focusin',e=>{disarmUndo();const t=e.target;if(t.matches&&t.matches('.ex input[data-k]')&&!editing){const c=t.closest('.ex');if(c)recordEx(exAt(+c.dataset.i))}});
 $('#day').addEventListener('input',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing&&e.target.matches('input[data-k]')){const u=c.querySelector('.undo1');if(u)u.hidden=false}});
@@ -2518,8 +2577,11 @@ function rotApply(p,r,date){const wd=DAYS[new Date(date+'T12:00').getDay()];allI
 function renderMeals(){const p=curPlan();sugDot();
   let h=`<div class="pchips" role="group" aria-label="Meal plan">${M.plans.map(x=>`<button data-plan="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}<button data-act="newplan">+ New plan</button></div>`;
   h+=`<div class="seg"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping</button><button data-sub="nut" aria-pressed="${!mEdit&&mSub==='nut'}">Nutrients</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
+  if(!mEdit&&mSub==='day'){if(!allItems(p).length)h+=`<div class="ctip" style="flex-wrap:wrap"><img src="${poseSrc('fuel')}" alt=""><p><b>Let's set up your meals.</b> Answer a few quick questions and FORM builds a plan that hits your calories and protein, with a shopping list. Or add your own foods.</p><button class="btn pri wide" data-act="mbgo">✨ Build my meal plan</button></div>`;
+    else h+=ctipHtml('meals','fuel','<b>Tap a food when you eat it.</b> Ate something else? Use Log food or Scan barcode and the rest of your day re-portions to keep you on target.')}
   $('#meals').innerHTML=h+(mEdit?editHtml(p):mSub==='shop'?shopHtml(p):mSub==='nut'?nutHtml(p):dayHtml(p));
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=mbgo]');if(b)openSheet('mbstart')});
 $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
   const pb=t.closest('[data-plan]');if(pb){M.active=pb.dataset.plan;if(M.days[mDate])M.days[mDate].plan=M.active;delArm=false;msave();renderMeals();return}
   const nm=t.closest('[data-nm]');if(nm){nutMode=nm.dataset.nm;nutOpen=null;renderMeals();return}
@@ -2926,12 +2988,76 @@ $('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]')
     applyGoals();save();const first=!!S.needTour;
     $('#profile').hidden=true;document.body.style.overflow='';renderAll();toast('Profile saved');if(first)setTimeout(()=>openProgs(true),350)}});
 
+// ---------- onboarding: one question per screen, then pick a plan, then a short tour ----------
+const OB_GOALS={muscle:['Build muscle','Add size with progressive lifting'],strength:['Get stronger','Lift heavier on the big lifts'],fat:['Lose fat','Lean out and keep your muscle'],health:['Overall health','Feel better, move better, stay consistent']};
+const OB_EXP={new:['Brand new','I haven\'t lifted before'],lt1:['Under a year','I know the basics'],y13:['1–3 years','I train regularly'],y3:['3+ years','I know my way around']};
+let OB=null;
+function obSteps(){return['hi','name',...(readyCoaches().length>1?['coach']:[]),'goal','exp','body','target','done']}
+function openOnboard(){const p=S.profile||{};OB={i:0,d:{name:p.name||'',coach:p.coach||'m',goal:p.goal||'',exp:p.exp||'',sex:p.sex||'',age:p.age||'',ft:p.ft||'',inch:p.inch||'',weight:p.weight||'',goalW:p.goalW||'',goalDate:p.goalDate||''}};
+  if(!$('#ob'))document.body.insertAdjacentHTML('beforeend','<div id="ob" class="ob" role="dialog" aria-modal="true" aria-label="Set up FORM" hidden></div>');
+  $('#ob').hidden=false;document.body.style.overflow='hidden';obRender()}
+function obClose(){const o=$('#ob');if(o)o.hidden=true;document.body.style.overflow='';OB=null}
+const obPick=(f,opts)=>Object.entries(opts).map(([k,[t,s]])=>`<button class="styopt obopt" data-ob="set" data-f="${f}" data-v="${k}" aria-pressed="${OB.d[f]===k}"><b>${t}</b><small>${s}</small></button>`).join('');
+function obRender(){const st=obSteps(),k=st[OB.i],d=OB.d,n=st.length-2,pos=Math.max(0,OB.i-1);
+  const bar=k==='hi'?'':`<div class="obtop"><button class="ico" data-ob="back" aria-label="Back">‹</button><div class="obbar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${pos}"><i style="width:${Math.round(pos/n*100)}%"></i></div></div>`;
+  const nm=(d.name||'').trim().split(/\s+/)[0];
+  const coachLine=(m,msg)=>`<div class="masc ${m} obm">${poseImg(m,d.coach)}<div class="bubble sm">${esc(msg)}</div></div>`;
+  let body='',cta='Continue',ok=true,alt='';
+  if(k==='hi'){body=`<div class="obhero"><svg viewBox="0 0 100 100" class="oblogo" aria-hidden="true"><g fill="#fff"><path d="M33 18H98L86 33H21Z"/><path d="M27 42H76L64 56H37L9 88Z"/></g></svg><div class="obwm">FORM</div>
+      <img class="obimg" src="${poseSrc('flex',d.coach)}" alt="">
+      <h1 class="obh">Lift. Eat. Progress.</h1><p class="obp">Your workouts, meals and body weight in one place, with a coach that adjusts as you go.</p></div>`;
+    cta='Get started';alt=`<button class="btn wide" data-ob="signin">I already have an account</button><button class="lnk obrest" data-ob="restore">Restore from a backup file</button>`}
+  else if(k==='name'){body=coachLine('cheer','Hey! I\'m your coach.')+`<h2 class="obq">What should I call you?</h2><input class="txt obinput" id="obName" maxlength="20" autocomplete="given-name" placeholder="First name" value="${esc(d.name)}"><p class="note">Just your first name. It's only used inside the app.</p>`;ok=!!d.name.trim()}
+  else if(k==='coach'){body=`<h2 class="obq">Pick your coach</h2><p class="note" style="margin:-6px 2px 12px">They cheer you on, nudge you when you stall, and pop up when you hit a PR. You can change this later in Settings.</p><div class="obcoach">${readyCoaches().map(c=>`<button class="styopt" data-ob="set" data-f="coach" data-v="${c}" aria-pressed="${d.coach===c}"><img src="${poseSrc('flex',c)}" alt=""><b>${COACHES[c].label}</b></button>`).join('')}</div>`}
+  else if(k==='goal'){body=`<h2 class="obq">${nm?esc(nm)+', what':'What'}'s your main goal?</h2>${obPick('goal',OB_GOALS)}<p class="note">This sets your rep ranges, calories and protein. You can change it anytime.</p>`;ok=!!d.goal}
+  else if(k==='exp'){body=`<h2 class="obq">How long have you been lifting?</h2>${obPick('exp',OB_EXP)}`;ok=!!d.exp}
+  else if(k==='body'){body=`<h2 class="obq">A little about you</h2><p class="note" style="margin:-6px 2px 12px">Used to suggest starting weights and daily calories. Never shared.</p>
+      <span class="cap" style="margin:0 2px 6px">Sex</span><div class="seg" style="margin:0 0 12px">${[['m','Male'],['f','Female']].map(([v,l])=>`<button type="button" data-ob="set" data-f="sex" data-v="${v}" aria-pressed="${d.sex===v}">${l}</button>`).join('')}</div>
+      <div class="eg"><label class="w2"><small>Age</small><input id="obAge" type="number" inputmode="numeric" value="${esc(d.age)}"></label><label class="w2"><small>Weight (lb)</small><input id="obW" type="number" inputmode="decimal" value="${esc(d.weight)}"></label>
+      <label class="w2"><small>Height (ft)</small><input id="obFt" type="number" inputmode="numeric" value="${esc(d.ft)}" placeholder="5"></label><label class="w2"><small>Height (in)</small><input id="obIn" type="number" inputmode="numeric" value="${esc(d.inch)}" placeholder="10"></label></div>
+      <p class="note" id="obErr" style="color:#ff7a84;min-height:1.4em;margin:6px 2px 0"></p>`}
+  else if(k==='target'){const w=+d.weight,sug=d.goal==='fat'?Math.round(w*.9/5)*5:d.goal==='muscle'?Math.round((w+10)/5)*5:'';
+    body=`<h2 class="obq">Got a goal weight?</h2><p class="note" style="margin:-6px 2px 12px">Optional. FORM draws your path to it on the Weight tab and nudges your calories if you drift.${sug?` A realistic first target: ${sug} lb.`:''}</p>
+      <div class="eg"><label class="w2"><small>Goal weight (lb)</small><input id="obGW" type="number" inputmode="decimal" value="${esc(d.goalW)}" placeholder="${sug||'optional'}"></label><label class="w2"><small>By</small><input id="obGD" type="date" value="${esc(d.goalDate)}"></label></div>`;
+    cta=d.goalW?'Continue':'Skip for now'}
+  else if(k==='done'){const t=estTargets({...d,weight:+d.weight,age:+d.age,goalW:+d.goalW||''});
+    body=coachLine('proud',`Nice to meet you${nm?', '+nm:''}!`)+`<h2 class="obq">Your starting targets</h2><div class="stats obstats"><div class="stat"><b>${t.cal.toLocaleString()}</b><small>calories / day</small></div><div class="stat"><b>${t.p} g</b><small>protein / day</small></div></div>
+      <p class="note">Estimated from your size and goal. As you log meals and weigh-ins, FORM learns your real burn and adjusts. You'll approve any change.</p><p class="note"><b style="color:var(--ink)">Next:</b> pick a workout plan. It takes about 30 seconds.</p>`;cta='Choose my workout plan'}
+  $('#ob').innerHTML=`<div class="obin">${bar}<div class="obbody">${body}</div><div class="obfoot"><button class="btn pri wide" data-ob="next"${ok?'':' disabled'}>${cta}</button>${alt}</div></div>`;
+  const f=$('#ob input');if(f&&k==='name'&&!d.name)setTimeout(()=>f.focus(),250)}
+function obNext(){const st=obSteps(),k=st[OB.i],d=OB.d;
+  if(k==='body'){const age=+$('#obAge').value,w=+$('#obW').value,ft=+$('#obFt').value||'',inch=+$('#obIn').value||'';Object.assign(d,{age:$('#obAge').value,weight:$('#obW').value,ft,inch});
+    const err=!d.sex?'Pick male or female (used for calorie math)':!(age>=13&&age<=100)?'Enter your age (13–100)':!(w>=60&&w<=600)?'Enter your weight in pounds':ft&&!(ft>=3&&ft<=8)?'Height in feet looks off':'';
+    if(err){$('#obErr').textContent=err;return}}
+  if(k==='target'){d.goalW=+$('#obGW').value||'';d.goalDate=$('#obGD').value||'';if(d.goalW&&!(d.goalW>=60&&d.goalW<=600)){toast('Goal weight looks off');return}
+    if(d.goalW&&!d.goalDate){const g=new Date(today),wk=Math.max(8,Math.ceil(Math.abs(d.goalW-(+d.weight))/(d.goal==='fat'?1:0.5)));g.setDate(g.getDate()+wk*7);d.goalDate=iso(g)}}
+  if(k==='done'){obFinish();return}
+  OB.i=Math.min(st.length-1,OB.i+1);obRender();$('#ob').scrollTop=0}
+function obFinish(){const d=OB.d,old=S.profile||{},w=+d.weight;
+  S.profile={...old,name:d.name.trim().slice(0,20),coach:d.coach||'m',age:+d.age,weight:w,ft:d.ft,inch:d.inch,sex:d.sex||'m',exp:d.exp||'lt1',goal:d.goal||'muscle',goalW:d.goalW||w,goalDate:d.goalDate||(()=>{const g=new Date(today);g.setFullYear(g.getFullYear()+1);return iso(g)})()};
+  if(!(S.bw||[]).some(x=>x.date===todayIso)&&!S.sample){S.bw=S.bw||[];S.bw.push({date:todayIso,w})}   // their first weigh-in, so the Weight tab starts with a point
+  {const t=estTargets(S.profile);S.profile.pro=t.p;if(S.fresh){M.plans.forEach(pl=>{if(!allItems(pl).length)pl.goal=t});msave()}}
+  delete S.onboard;S.needTour=true;applyGoals();save();obClose();renderAll();
+  if(hasEx(S.plan)){openTour(0)}else setTimeout(()=>openProgs(true),200)}
+document.addEventListener('click',e=>{const b=e.target.closest('#ob [data-ob]');if(!b||!OB)return;const a=b.dataset.ob,d=OB.d;
+  if(a==='next')obNext();
+  else if(a==='back'){if(OB.i>0){OB.i--;obRender()}}
+  else if(a==='set'){d[b.dataset.f]=b.dataset.v;obRender()}
+  else if(a==='signin'){$('#ob').hidden=true;openAcct('in')}
+  else if(a==='restore'){$('#bkFile').click()}});
+document.addEventListener('input',e=>{if(!OB)return;if(e.target.id==='obName'){OB.d.name=e.target.value;const b=$('#ob [data-ob=next]');if(b)b.disabled=!e.target.value.trim()}
+  if(e.target.id==='obGW'){OB.d.goalW=e.target.value;const b=$('#ob [data-ob=next]');if(b)b.textContent=e.target.value?'Continue':'Skip for now'}});
+document.addEventListener('keydown',e=>{if(OB&&e.key==='Enter'&&e.target.closest&&e.target.closest('#ob')&&e.target.tagName==='INPUT'){e.preventDefault();const b=$('#ob [data-ob=next]');if(b&&!b.disabled)obNext()}});
+// back from the sign-in sheet without signing in: return to setup
+const obResume=()=>{if(OB&&$('#ob')&&$('#ob').hidden&&!profDone()){$('#ob').hidden=false;document.body.style.overflow='hidden'}};
+
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
 function renderProgress(){const s=$('#exSel'),names=Object.keys(S.lib).filter(n=>S.lib[n].log.length),cur=names.includes(s.value)?s.value:names[0]||'';
   s.innerHTML=names.length?names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(dn(n))}</option>`).join(''):'<option>No exercises logged yet</option>';
   const d=series(cur),st={n:S.lib[cur]?Math.max(...S.lib[cur].sets.map(x=>x.n||0)):0};
   const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;$('#pstats').innerHTML=d.length?[[tw(d[d.length-1].w),'Current top set'],[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']].map(([b,x])=>`<div class="stat"><b>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
+  $('#ptip').innerHTML=ctipHtml('prog','proud','<b>Every lift gets its own chart.</b> Pick an exercise above. Each point is your heaviest set from a session, so the line climbs as you get stronger.');
   draw()}
 const svg=$('#chart');
 function draw(){const d=series($('#exSel').value);const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
@@ -2963,6 +3089,7 @@ function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath
       <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly on':`${fmt(Math.abs(raw))} lb ${raw<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). To reach ${GOALW} lb by ${goalDateTxt()}, you need ${need>0?'+':''}${fmt(Math.round(need*100)/100)} lb/week from here.${proj==null?'':` At your current pace (${lr>=0?'+':''}${fmt(Math.round(lr*100)/100)} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}</p>
       <ul style="margin:0;padding-left:18px;color:var(--mute);font-size:14px">${tips.map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>`;
     if(S.sample)t+=`<p class="note">These are sample weights. Clear them below to start tracking for real.</p>`}
+  $('#wtip').innerHTML=ctipHtml('weight','ready','<b>Weigh in most mornings</b>, after the bathroom and before eating. Daily numbers bounce around; FORM follows the 7-day average and adjusts your calories if the trend drifts.');
   $('#btips').innerHTML=t;$('#bsug').innerHTML=suggestHtml(curPlan());sugDot();drawBody();
   $('#bwList').innerHTML=b.slice().reverse().map(x=>`<li><span>${nice(x.date)}</span><span>${esc(x.w)} lb</span></li>`).join('')}
 const bsvg=$('#bchart');
@@ -3004,7 +3131,7 @@ function bkSave(){const name=`FORM-backup-${todayIso}.json`,blob=new Blob([bkTex
   const done=()=>{S.lastBk=todayIso;save();bkNoteUp()};
   if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(done,()=>{});return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);done()}
-function bkApply(txt){try{const d=JSON.parse(txt);if(!d.plan||!d.lib)throw 0;const meals=d.meals;delete d.meals;delete d.fresh;delete d.needTour;localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
+function bkApply(txt){try{const d=JSON.parse(txt);if(!d.plan||!d.lib)throw 0;const meals=d.meals;delete d.meals;delete d.needTour;delete d.onboard;localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
   catch(e){toast("That doesn't look like a FORM backup")}}
 const bkNoteUp=()=>{const n=$('#bkNote');if(n&&S.lastBk)n.textContent=`Last saved ${nice(S.lastBk)}. Save to iCloud Drive in Files so it survives deleting the app.`};bkNoteUp();
 $('#bkSave').addEventListener('click',bkSave);
@@ -3023,7 +3150,7 @@ function factoryReset(keep){localStorage.removeItem('form-acct');const imports=S
      S.tpl={days:Object.fromEntries(Object.entries(G).filter(([d,x])=>x.ex.length).map(([d,x])=>[d,{label:x.label,ex:x.ex.slice()}])),lib}}}
   if(S.style&&S.style!=='gym'&&S.plans&&S.plans.gym)S.plan=S.plans.gym;delete S.style;delete S.plans;delete S.skill;
   if(keep){Object.values(S.lib).forEach(e=>{e.sets=e.sets.map(()=>({ow:'',or:'',cw:'',cr:''}));e.log=[];delete e.rr;delete e.edb;e.real=true})}
-  else{Object.keys(S.plan).forEach(d=>S.plan[d]={label:'',ex:[]});S.lib={}}
+  else{Object.keys(S.plan).forEach(d=>S.plan[d]={label:'',ex:[]});S.lib={};delete S.libArchive;delete S.plansLib;delete S.saved;delete S.tpl;delete S.plansRx;delete S.sci;delete S.planName;delete S.ownPlan}
   Object.assign(S,{bw:[],sample:false,fresh:true,needTour:true,imports});delete S.profile;delete S.visit;delete S.swap;delete S.tips;save();
   const pid=uid();localStorage.setItem('liftlog-meals-v1',JSON.stringify({plans:[{id:pid,name:'Plan 1',goal:{cal:2400,p:150,c:270,f:75},shop:{days:7,done:{},extra:[]},
     meals:['🍳 Breakfast','🥪 Lunch','🍽 Dinner','🍎 Snacks'].map(n=>({id:uid(),n,items:[]}))}],active:pid,days:{},recent:[],balance:true,gain:{v:3,auto:false,last:null,hist:[],waist:[],cycle:false,maint:false}}));
@@ -3036,28 +3163,60 @@ $('#resetBtn').addEventListener('click',()=>{$('#resetBtn').hidden=true;$('#rese
 $('#resetNo').addEventListener('click',()=>{$('#resetBox').hidden=true;$('#resetBtn').hidden=false});
 $('#resetKeep').addEventListener('click',()=>factoryReset(true));$('#resetAll').addEventListener('click',()=>factoryReset(false));
 // ---------- quick tour ----------
-const TOUR=[['Welcome to FORM','Your workouts, meals and body weight in one place. Here\'s a 1-minute tour.','flex'],
- ['Log your lifts','Today\'s workout opens on its own. Tap the day\'s name to switch days. Type the weight and reps you did. When you move to another exercise or day, it saves itself. There\'s no save button.','flex'],
- ['Read the tags','<b style="color:var(--ok)">↑</b> you beat last time · <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions · <b style="color:#f0b45e">↓ off best</b> below your best · <b style="color:var(--ok)">Next</b> time to add weight. Tap any tag to see what it means.','cheer'],
- ['Exercise options','Tap ⋯ on an exercise (or hold its name) to undo a mistake, fix your last session, or swap in a backup when equipment is taken.','nudge'],
- ['Meals','Tap foods as you eat them. Use Log food or Scan barcode for anything else, and the rest of your day re-portions to hit your macros.','fuel'],
- ['Body weight','Weigh in most mornings on the Weight tab. The chart shows how you\'re tracking toward your goal, with tips if you drift.','proud'],
- ['Settings','The gear at the top: your profile, your account and backups, this tour, and factory reset. That\'s it. Let\'s go!','cheer']];
-document.body.insertAdjacentHTML('beforeend',`<div id="tour" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="tourT"><div id="tourB"></div></div></div>`);
-let tourI=0;function openTour(i){tourI=i;const [t,b,m]=TOUR[i];$('#tourB').innerHTML=`<div class="masc ${m}" style="justify-content:center">${poseImg(m)}</div>
-  <h3 id="tourT" style="margin:6px 0 4px;font-size:22px">${t}</h3><p style="margin:0 0 14px;color:var(--mute);line-height:1.5">${b}</p>
-  <div style="display:flex;gap:6px;justify-content:center;margin:0 0 12px">${TOUR.map((_,k)=>`<i style="width:7px;height:7px;border-radius:50%;background:${k===i?'#fff':'#3a3a42'}"></i>`).join('')}</div>
-  <div class="row" style="flex-wrap:nowrap">${i?'<button class="btn" style="flex:1" data-tr="back">Back</button>':'<button class="btn" style="flex:1" data-tr="skip">Skip</button>'}<button class="btn pri" style="flex:1" data-tr="next">${i===TOUR.length-1?'Get started':'Next'}</button></div>`;
+const TOUR=[['flex','Log as you lift','Today\'s workout is on the <b>Workout</b> tab. Type the weight and reps you did for each set. It saves by itself, no save button.'],
+ ['cheer','Beat last time','Each set shows how you\'re doing: <b style="color:var(--ok)">↑</b> you beat last time, <b style="color:#ff7a84">Stuck</b> no gain yet, <b style="color:var(--ok)">Next time</b> it\'s time to add weight. Tap any tag to learn more.'],
+ ['fuel','Eat for your goal','On <b>Meals</b>, build a plan in about 2 minutes. Check foods off as you eat, or scan a barcode, and the rest of your day re-portions to stay on target.'],
+ ['proud','Watch it work','Weigh in on the <b>Weight</b> tab and see every lift climb on <b>Progress</b>. Everything else lives in ⚙ Settings → <b>How to use FORM</b>.']];
+document.body.insertAdjacentHTML('beforeend',`<div id="tour" class="sheet" hidden><div class="sbox tourcard" role="dialog" aria-modal="true" aria-labelledby="tourT"><div id="tourB"></div></div></div>`);
+let tourI=0;function openTour(i){tourI=i;$('#toast').classList.remove('on');const [m,ti,b]=TOUR[i],n=nm();$('#tourB').innerHTML=`<div class="masc ${m}" style="justify-content:center;margin:4px 0 0"><img class="obimg" src="${poseSrc(m)}" alt=""></div>
+  <h3 id="tourT" style="margin:6px 0 6px;font-size:24px;text-align:center">${i===0&&n?esc(n)+', you\'re all set!':ti}</h3>${i===0&&n?`<p style="margin:0 0 4px;text-align:center;font-weight:700">${ti}</p>`:''}<p style="margin:0 auto 16px;color:var(--mute);line-height:1.5;text-align:center;max-width:380px">${b}</p>
+  <div style="display:flex;gap:6px;justify-content:center;margin:0 0 14px">${TOUR.map((_,k)=>`<i style="width:${k===i?18:7}px;height:7px;border-radius:4px;background:${k===i?'var(--ok)':'#3a3a42'};transition:width .2s"></i>`).join('')}</div>
+  <div class="row" style="flex-wrap:nowrap">${i?'<button class="btn" style="flex:1" data-tr="back">Back</button>':'<button class="btn" style="flex:1" data-tr="skip">Skip</button>'}<button class="btn pri" style="flex:1" data-tr="next">${i===TOUR.length-1?'Let\'s go':'Next'}</button></div>`;
   $('#tour').hidden=false;document.body.style.overflow='hidden'}
-function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S.needTour){delete S.needTour;save()}}
-$('#tour').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
+function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S.needTour){delete S.needTour;save();setTimeout(()=>mascotPop(sel===todayKey&&S.plan[todayKey].ex.length?'First workout today. Let\'s go!':'Your first workout is on '+(FULL[ORDER.find(d=>S.plan[d].ex.length)]||'its way')+'.','ready'),500)}}
+$('#tour').addEventListener('click',e=>{if(e.target.id==='tour'){closeTour();return}const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
+{let x0=null;$('#tour').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#tour').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<50)return;if(dx<0){if(tourI<TOUR.length-1)openTour(tourI+1)}else if(tourI>0)openTour(tourI-1)})}
+// ---------- feature guide (Settings → How to use FORM): every feature, one tap to read, one tap to try ----------
+const GUIDE=[['Workouts',[
+  ['🏋️','Log a workout','<p>Open the Workout tab. Today\'s exercises are listed with a rep target (🎯) and rest time. Type the weight and reps for each set. Numbers save as you go.</p><p>Your first session becomes the <b>Baseline</b>: the starting point every later session is compared to.</p>','today'],
+  ['📈','Progress tags','<p><b style="color:var(--ok)">↑ +5 lb</b> you beat last time. <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions. <b style="color:#f0b45e">↓ off best</b> below your best. <b style="color:var(--ok)">Next time</b> you hit the top of the range, so add weight.</p><p>Stuck 3+ sessions? A plateau tip appears under the exercise (turn them off in Settings).</p>','today'],
+  ['⋯','Swap, skip or rename','<p>Tap ⋯ on an exercise to swap in a backup when equipment is busy (today only or for good), skip it for today, rename it, or see how to do it with a demo.</p>','today'],
+  ['↶','Undo and fix mistakes','<p>Tap ↶ on an exercise to undo a change or remove a past session. Logged the wrong day? Use ⋯ → fix your last session.</p>','today'],
+  ['⏱','Short on time','<p>Tap the ⏱ chip above your exercises and pick how long you have. FORM trims or fills the workout to fit. Turn on ⇄ Supersets to pair moves and save time.</p>','today'],
+  ['📅','Change days or plans','<p>Tap a day in the week strip to view it, or the day\'s name to swap two days for this week. Tap the plan chip at the top right to switch plans: AI-built, a pro\'s routine, or your own.</p><p>Rest day but want to train? The rest-day screen has a button to do your next workout today.</p>','today'],
+  ['📝','Notes','<p>The page icon on each exercise holds your own notes, like seat height or form cues.</p>','today']]],
+ ['Meals',[
+  ['✨','Build a meal plan','<p>Meals → Edit plan, or the Build button on an empty plan. Answer a few questions and FORM sizes meals to your calories and macros. You can keep several plans (Plan 1, Plan 2…) and switch anytime.</p>','meals'],
+  ['✅','Track your day','<p>Tap a food when you eat it. ✕ crosses off something you skipped, ⇄ swaps it, and Qty is for foods you count. The rings show what\'s left for the day.</p>','meals'],
+  ['📷','Log or scan any food','<p>Log food searches thousands of foods. Scan barcode reads a package. No match? Snap the Nutrition Facts label and FORM reads it for you.</p>','meals'],
+  ['⚖️','Auto re-portion','<p>Ate off-plan? With auto-adjust on, the foods you haven\'t eaten yet are re-portioned so the day still lands on target.</p>','meals'],
+  ['🍦','Plan a treat','<p>Want ice cream tonight? Plan a treat to see how it fits first. FORM makes room by trimming the rest of the day.</p>','meals'],
+  ['🛒','Shopping list','<p>Meals → Shopping turns your plan into a list for the days you choose, with links to order from the store.</p>','meals'],
+  ['🥦','Nutrients','<p>Meals → Nutrients checks vitamins, minerals and food groups against daily needs. Tap Balance my plan for small swaps that close the gaps.</p>','meals']]],
+ ['Progress and weight',[
+  ['📊','Lift charts','<p>Progress shows each exercise\'s heaviest set over time, plus how far you\'ve come since you started.</p>','progress'],
+  ['⚖️','Weigh-ins and your goal','<p>Log your weight on the Weight tab. FORM uses the 7-day average, draws your path to your goal, and tells you if you\'re on track, ahead or behind.</p>','body'],
+  ['🎯','Coach adjustments','<p>Every two weeks, if your trend drifts from your goal, FORM suggests a small calorie change. Nothing changes until you approve it.</p>','body']]],
+ ['Your account',[
+  ['☁️','Sign in and sync','<p>Create an account in Settings so your data is saved online. New phone or reinstalled the app? Sign in and everything comes back.</p>'],
+  ['💾','Backups','<p>Settings → Save backup file keeps a copy you control. On iPhone choose Save to Files → iCloud Drive.</p>'],
+  ['👤','Profile and goals','<p>Settings → Your profile updates your age, weight, goal and goal date. Your rep ranges and targets update with it.</p>'],
+  ['📱','Add FORM to your home screen','<p>On iPhone, open FORM in Safari, tap Share, then Add to Home Screen. It opens full-screen like any app. On Android, tap the ⋮ menu → Install app.</p>']]]];
+document.body.insertAdjacentHTML('beforeend',`<div id="guide" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="gdT"><div class="mh"><h3 id="gdT">How to use FORM</h3><button class="ico" id="gdClose" aria-label="Close">×</button></div><div id="gdB"></div></div></div>`);
+function openGuide(){$('#gdB').innerHTML=`<button class="btn wide" data-gd="intro" style="margin:0 0 14px">▶ Replay the quick intro</button>`+GUIDE.map(([sec,items])=>`<span class="cap" style="margin:14px 2px 8px">${sec}</span>`+items.map(([ic,ti,body,tab])=>`<details class="gd"><summary><i>${ic}</i>${ti}</summary><div>${body}${tab?`<button class="btn sm" data-gd="go" data-tab="${tab}">Show me</button>`:''}</div></details>`).join('')).join('')+`<p class="note" style="margin:16px 2px 0">Tips on each screen show once. Bring them back with Settings → Show tips again.</p>`;
+  $('#guide').hidden=false;document.body.style.overflow='hidden'}
+const closeGuide=()=>{$('#guide').hidden=true;document.body.style.overflow=''};
+$('#guide').addEventListener('click',e=>{if(e.target.id==='guide'||e.target.id==='gdClose'){closeGuide();return}const b=e.target.closest('[data-gd]');if(!b)return;
+  if(b.dataset.gd==='intro'){closeGuide();openTour(0)}else{closeGuide();const nb=document.querySelector(`nav [data-v=${b.dataset.tab}]`);if(nb)nb.click();window.scrollTo({top:0,behavior:'smooth'})}});
 const bigUp=()=>{document.documentElement.classList.toggle('big',!!S.bigText);const b=$('#setBig');if(b){b.textContent=`Larger text: ${S.bigText?'On':'Off'}`;b.setAttribute('aria-pressed',!!S.bigText)}};bigUp();
 $('#setBig').addEventListener('click',()=>{S.bigText=!S.bigText;save();bigUp()});
 const platUp=()=>{const b=$('#setPlat');if(b){b.textContent=`Plateau tips: ${S.noPlat?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noPlat)}};platUp();
 $('#setPlat').addEventListener('click',()=>{S.noPlat=!S.noPlat;save();platUp();renderDay();toast(S.noPlat?'Plateau tips off':'Plateau tips on')});
 $('#setEdit').addEventListener('click',()=>{closeSet();HX.view='editday';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()});
-$('#setTips').addEventListener('click',()=>{delete S.tips;save();$('#settings').hidden=true;document.body.style.overflow='';renderDay();toast('Tips are back on the Workout tab')});
-$('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openTour(0)});
+$('#setTips').addEventListener('click',()=>{delete S.tips;save();$('#settings').hidden=true;document.body.style.overflow='';renderAll();toast('Tips are back on every screen')});
+const coachUp=()=>{const b=$('#setCoach'),r=readyCoaches();if(!b)return;b.hidden=r.length<2;b.textContent=`Coach: ${COACHES[coachK()].label}`};coachUp();
+$('#setCoach').addEventListener('click',()=>{const r=readyCoaches();if(!S.profile)return;S.profile.coach=r[(r.indexOf(coachK())+1)%r.length];save();coachUp();renderAll();mascotPop('Let\'s get to work!','cheer')});
+$('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openGuide()});
 checkGain();
 // one-time cleanup: notes the app pre-filled from plans move to the plan tip line; notes you wrote stay
 Object.entries(S.lib).forEach(([n,e])=>{if(isMob(n)&&!e.mob){e.mob=true;e.unit='sec'}});
@@ -3067,7 +3226,6 @@ if(!S.noteFix){try{const auto=new Set();Object.values(PROGRAMS).forEach(P=>Objec
   const profs=[{},{exp:'new'},{exp:'y3'},{age:65},{sex:'f'}];Object.keys(SCI_GOALS).forEach(g=>profs.forEach(pr=>[2,3,4,5,6].forEach(n=>Object.values(genSci(g,n,pr,null)).forEach(([l,rows])=>rows.forEach(r=>r[5]&&auto.add(r[5]))))));
   Object.values(S.lib).forEach(e=>{if(e.note&&auto.has(e.note.trim())){if(!e.tip)e.tip=e.note.trim();e.note=''}})}catch(e){}S.noteFix=1;save()}
 renderAll();
-if(NEW){factoryReset(false)}
 // ---- account: a cloud copy of everything, so a new phone or a reinstall can sign in and get it back ----
 document.body.appendChild($('#acct'));let acReady=false;
 let AC=null;try{AC=JSON.parse(localStorage.getItem('form-acct'))}catch(e){}
@@ -3101,7 +3259,7 @@ function acRender(err){const b=$('#acBody');$('#acTitle').textContent=AC_MODE===
     <button class="btn wide pri" id="acGo" style="margin-top:12px">${AC_MODE==='up'?'Create account':'Sign in'}</button>
     <button class="btn wide" id="acFlip">${AC_MODE==='up'?'I already have an account':'New here? Create an account'}</button>
     <p class="note">${AC_MODE==='up'?'Pick a username (3–24 letters or numbers) and a password of 6+ characters. Each person in the family makes their own account; nobody can see anyone else’s data.':'Use the username and password you created in FORM.'}</p>`}
-const closeAcct=()=>{$('#acct').hidden=true;document.body.style.overflow=''};
+const closeAcct=()=>{$('#acct').hidden=true;document.body.style.overflow='';obResume()};
 async function acGo(){const user=$('#acUser').value.trim().toLowerCase(),pass=$('#acPass').value,btn=$('#acGo');btn.disabled=true;btn.textContent='One sec…';
   try{const r=await api(AC_MODE==='up'?'signup':'login',{method:'POST',body:JSON.stringify({user,pass})});AC={user:r.user,token:r.token,at:0,dirty:false};acSave();
     const d=await api('data');
@@ -3122,7 +3280,7 @@ document.addEventListener('click',e=>{const id=e.target.id;
   else if(id==='pfSignIn'){$('#profile').hidden=true;openAcct('in')}});
 acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
-$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())setTimeout(openProfile,400);else if(S.needTour)setTimeout(()=>openTour(0),400);
+$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour)setTimeout(()=>openTour(0),400);
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>

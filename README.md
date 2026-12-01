@@ -2,4 +2,4 @@
 
 Each app lives in its own folder and is published by Cloudflare.
 
-- [Lift Log](lift-log/) — workout tracker
+- [FORM](lift-log/) — workout, meal and body-weight tracker (folder is still `lift-log/` so existing home-screen installs keep working)
