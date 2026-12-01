@@ -354,6 +354,7 @@ b.lk{color:var(--ok)}b.nx{color:#ff7a84}
 .balc{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #2a2a31;border-radius:14px;margin:0 0 8px;background:#17171b}.balc>div{flex:1;min-width:0}.balc b{display:block;line-height:1.3}.balc small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px}
 .balc.off{opacity:.5}.balt{width:28px;height:28px;flex:none;border-radius:8px;border:2px solid var(--ok);background:var(--ok);color:#0a0a0c;font-weight:800;padding:0}.balc.off .balt{background:transparent;border-color:#3c3c45}.balc .lnk{flex:none;font-size:12.5px}
 .balsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.balsum>div{background:var(--bg);border-radius:12px;padding:8px;text-align:center}.balsum small{display:block;font-size:11px;color:var(--mute)}.balsum b{font-size:16px}
+.stpick{display:flex;align-items:center;gap:10px;margin:12px 0 0}.stpick>span{color:var(--mute);font-size:13px;font-weight:600}
 </style>
 </head>
 <body>
@@ -1389,7 +1390,23 @@ function plan1(){return{id:uid(),name:'Plan 1',goal:{cal:3149,p:203,c:420,f:74},
 // rice: long-grain white enriched dry / cooked (y from carbs).
 const STATE={chicken:{raw:[120,22.5,0,2.62],cooked:[165,31.02,0,3.57],y:22.5/31.02},
   beef:{raw:[215,18.59,0,15],cooked:[250,25.93,0,15.41],y:0.68},
-  rice:{dry:[365,7.13,79.95,0.66],cooked:[130,2.69,28.17,0.28],y:79.95/28.17}};
+  rice:{dry:[365,7.13,79.95,0.66],cooked:[130,2.69,28.17,0.28],y:79.95/28.17},
+  // more USDA SR28 raw/dry and cooked pairs; y from protein (meat, fish) or carbs (grains, beans, potatoes)
+  thigh:{raw:[121,19.66,0,4.12],cooked:[179,24.76,0,8.15],y:0.794},pork:{raw:[109,20.95,0,2.17],cooked:[143,26.17,0,3.51],y:0.8005},salmon:{raw:[208,20.42,0,13.42],cooked:[206,22.1,0,12.35],y:0.924},
+  shrimp:{raw:[85,20.1,0,0.51],cooked:[99,23.98,0.2,0.28],y:0.8382},sirloin:{raw:[131,22.09,0,4.08],cooked:[178,29.42,0,5.84],y:0.7508},beef93:{raw:[152,20.85,0,7],cooked:[209,28.88,0,9.51],y:0.722},
+  turkey:{raw:[150,18.73,0,8.34],cooked:[213,27.1,0,11.6],y:0.6911},brownrice:{dry:[367,7.54,76.25,3.2],cooked:[123,2.74,25.58,0.97],y:2.9808},pasta:{dry:[371,13.04,74.67,1.51],cooked:[158,5.8,30.86,0.93],y:2.4196},
+  wwpasta:{dry:[352,13.87,73.37,2.93],cooked:[149,5.99,30.07,1.71],y:2.44},quinoa:{dry:[368,14.12,64.16,6.07],cooked:[120,4.4,21.3,1.92],y:3.0122},oats:{dry:[379,13.15,67.7,6.52],cooked:[71,2.54,12,1.52],y:5.6417},
+  lentils:{dry:[352,24.63,63.35,1.06],cooked:[116,9.02,20.13,0.38],y:3.147},beans:{dry:[341,21.6,62.36,1.42],cooked:[132,8.86,23.71,0.54],y:2.6301},potato:{raw:[77,2.05,17.49,0.09],cooked:[93,2.5,21.15,0.13],y:0.827},
+  sweetpot:{raw:[86,1.57,20.12,0.05],cooked:[90,2.01,20.71,0.15],y:0.9715}};
+// which raw/cooked pair a food belongs to, from its name
+const ST_RE=[[/chicken thigh/i,'thigh'],[/chicken/i,'chicken'],[/salmon/i,'salmon'],[/shrimp/i,'shrimp'],[/pork/i,'pork'],[/sirloin|steak/i,'sirloin'],[/(93\s*\/\s*7|93% lean).*beef|beef.*(93\s*\/\s*7|93% lean)/i,'beef93'],
+  [/ground beef|85\s*\/\s*15|lean beef/i,'beef'],[/turkey/i,'turkey'],[/brown rice/i,'brownrice'],[/\brice\b(?!.*cake)/i,'rice'],[/whole.?wheat pasta/i,'wwpasta'],[/pasta|spaghetti|penne|macaroni|noodle/i,'pasta'],
+  [/quinoa/i,'quinoa'],[/\boats?\b|oatmeal/i,'oats'],[/lentil/i,'lentils'],[/black beans/i,'beans'],[/sweet potato/i,'sweetpot'],[/potato(?!.*chip)/i,'potato']];
+const stripSt=n=>String(n).replace(/,?\s*\b(raw|dry|uncooked|cooked|baked|boiled|roasted)\b/gi,'').replace(/\s{2,}/g,' ').trim();
+const stKeyOf=n=>{if(/burger|patt|jerky|chip|cake|bar\b|sauce|crisp|cereal|cookie|canned|can\b/i.test(n||''))return null;const m=ST_RE.find(([re])=>re.test(n||''));return m?m[1]:null};
+// best guess at how a food was weighed: its name first, then whichever state its calories are closest to
+function stGuess(sk,f,from){const N=stNames(sk),n=(f&&f.n)||'';if(/\b(raw|dry|uncooked)\b/i.test(n))return N[0];if(/\b(cooked|baked|roasted|boiled|grilled|broiled)\b/i.test(n))return'cooked';
+  if(from&&from.sk===sk&&from.st)return from.st;const kc=f&&f.per&&f.per.cal;if(kc>0)return N.reduce((b,s)=>Math.abs(STATE[sk][s][0]-kc)<Math.abs(STATE[sk][b][0]-kc)?s:b,N[0]);return N[0]}
 const stNames=sk=>Object.keys(STATE[sk]).filter(k=>k!=='y');
 function setState(x,to){const S0=STATE[x.sk];if(!S0||!S0[to]||x.st===to)return;const [a]=stNames(x.sk),q=to===a?x.q/S0.y:x.q*S0.y,P=S0[to];
   x.q=x.u==='g'?Math.round(q):Math.round(q*10)/10;x.cal=Math.round(P[0]*x.q/10)/10;x.p=Math.round(P[1]*x.q/10)/10;x.c=Math.round(P[2]*x.q/10)/10;x.f=Math.round(P[3]*x.q/10)/10;x.st=to}
@@ -1798,7 +1815,7 @@ const PIECE_NO=/^(g|grams?|oz|ounces?|ml|l|lb|kg|cups?|tbsp|tsp|tablespoons?|tea
 function pieceOf(f){if(!f||!f.sv||!f.sv.label)return null;const m=String(f.sv.label).trim().match(/^(\d+(?:\.\d+)?|\d+\/\d+)\s+([a-z][a-z -]*?)\s*(\(|,|$)/i);if(!m)return null;
   const n=m[1].includes('/')?m[1].split('/').reduce((a,b)=>a/b):+m[1],u=m[2].trim();if(!(n>0)||PIECE_NO.test(u)||PIECE_NO.test(u.split(' ')[0]))return null;return{n,u:(/(kie|nie|thie|ggie|pie)s$/i.test(u)?u.slice(0,-1):singU(u)).toLowerCase()}}
 const plurU=(u,a)=>+a===1?u:(/(ch|sh|x|s)$/.test(u)?u+'es':/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':u+'s');
-function foodMac(f,a,u){a=+a||0;const pc=u==='piece'&&pieceOf(f);if(pc)return{cal:f.sv.cal*a/pc.n,p:f.sv.p*a/pc.n,c:f.sv.c*a/pc.n,f:f.sv.f*a/pc.n,g:f.sv.g?f.sv.g*a/pc.n:null};
+function foodMac(f,a,u){a=+a||0;if(f&&f===SH.food&&SH.sk&&SH.st&&(u==='g'||u==='oz')&&STATE[SH.sk]&&STATE[SH.sk][SH.st]){const P=STATE[SH.sk][SH.st],g=u==='oz'?a*28.35:a;return{cal:P[0]*g/100,p:P[1]*g/100,c:P[2]*g/100,f:P[3]*g/100,g}}const pc=u==='piece'&&pieceOf(f);if(pc)return{cal:f.sv.cal*a/pc.n,p:f.sv.p*a/pc.n,c:f.sv.c*a/pc.n,f:f.sv.f*a/pc.n,g:f.sv.g?f.sv.g*a/pc.n:null};
   if(u==='serving'&&f.sv)return{cal:f.sv.cal*a,p:f.sv.p*a,c:f.sv.c*a,f:f.sv.f*a,g:f.sv.g?f.sv.g*a:null};
   const g=u==='oz'?a*28.35:a;return f.per?{cal:f.per.cal*g/100,p:f.per.p*g/100,c:f.per.c*g/100,f:f.per.f*g/100,g}:{cal:0,p:0,c:0,f:0,g}}
 const foodLine=f=>f.sv?`${esc(f.sv.label)} · ${macLine(f.sv)}`:`100 g · ${macLine(f.per)}`;
@@ -1807,8 +1824,8 @@ function localMatch(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean),ok=f
 function stopScan(){if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
 function openSheet(v){SH.open=true;SH.view=v||'search';SH.msg='';SH.err='';$('#sheet').hidden=false;document.body.style.overflow='hidden';shRender();if(SH.view==='scan')startScan();else setTimeout(()=>{const i=$('#shQ');i&&i.focus()},50)}
 function closeSheet(){stopScan();SH.open=false;SH.treat=false;SH.tp=null;SH.swapFor=null;SH.swapPerm=false;$('#sheet').hidden=true;document.body.style.overflow=''}
-function pickFood(f){stopScan();SH.food=f;SH.unit=f.sv&&!(M.recent.find(r=>r.key===f.key)||{}).lastUnit?(pieceOf(f)&&pieceOf(f).n<=4?'piece':'serving'):((M.recent.find(r=>r.key===f.key)||{}).lastUnit||(f.per?'g':'serving'));
-  const rc=M.recent.find(r=>r.key===f.key);SH.amt=rc&&rc.lastAmt?rc.lastAmt:(SH.unit==='serving'||SH.unit==='piece'?1:100);SH.view='detail';shRender()}
+function pickFood(f){stopScan();SH.food=f;SH.sk=stKeyOf(f.n);SH.st=SH.sk?stGuess(SH.sk,f,SH.swapFor?allItems(curPlan()).find(x=>x.id===SH.swapFor):null):null;SH.unit=f.sv&&!(M.recent.find(r=>r.key===f.key)||{}).lastUnit?(pieceOf(f)&&pieceOf(f).n<=4?'piece':'serving'):((M.recent.find(r=>r.key===f.key)||{}).lastUnit||(f.per?'g':'serving'));
+  const rc=M.recent.find(r=>r.key===f.key);if(SH.sk&&!(rc&&rc.lastUnit)){SH.unit='g'}SH.amt=rc&&rc.lastAmt?rc.lastAmt:(SH.unit==='serving'||SH.unit==='piece'?1:100);if(rc&&rc.lastSt&&SH.sk)SH.st=rc.lastSt;SH.view='detail';shRender()}
 function rowHtml(f,i,src){return`<div class="fi" data-sh="pick" data-src="${src}" data-i="${i}"><div class="fn"><b>${esc(f.n)}</b><small>${f.brand?esc(f.brand)+' · ':''}${foodLine(f)}${f.src==='fdc'?' · USDA':f.src==='off'?' · OFF':''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}
 function shRender(){const b=$('#shBody');let h='';
   if(SH.view==='search'){const loc=SH.q.trim()?localMatch(SH.q.trim()):M.recent.slice(0,15);SH._loc=loc;
@@ -1820,10 +1837,11 @@ function shRender(){const b=$('#shBody');let h='';
       <div class="row" style="flex-wrap:nowrap"><label class="btn" style="flex:1;display:flex;align-items:center;justify-content:center">📷 Photo<input id="shPhoto" type="file" accept="image/*" capture="environment" hidden></label><button class="btn" style="flex:1" data-sh="typecode">Type number</button></div>
       <form id="shCode" class="add" hidden><input name="code" class="txt" inputmode="numeric" placeholder="Barcode number"><button class="btn pri">Look up</button></form>
       <button class="btn wide" data-sh="label">No barcode? Photo the Nutrition Facts</button><button class="btn wide" data-sh="back">Back to search</button>`}
-  else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),pc=pieceOf(f),units=[...(f.per?['g','oz']:[]),...(f.sv?['serving']:[]),...(pc?['piece']:[])];
-    h=`<button class="btn sm" data-sh="back">‹ Back</button><h3 style="margin:12px 0 2px;font-size:22px">${esc(f.n)}</h3><p class="note" style="margin:0 0 10px">${esc(f.brand||'')}${f.sv?`${f.brand?' · ':''}1 serving = ${esc(f.sv.label)}`:''}</p>
+  else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),pc=pieceOf(f),units=[...(f.per||SH.sk?['g','oz']:[]),...(f.sv?['serving']:[]),...(pc?['piece']:[])];
+    h=`<button class="btn sm" data-sh="back">‹ Back</button><h3 style="margin:12px 0 2px;font-size:22px">${esc(SH.sk?stripSt(f.n):f.n)}</h3><p class="note" style="margin:0 0 10px">${esc(f.brand||'')}${f.sv?`${f.brand?' · ':''}1 serving = ${esc(f.sv.label)}`:''}</p>
       <div class="row" style="flex-wrap:nowrap"><input id="shAmt" class="txt" type="number" inputmode="decimal" step="any" value="${esc(SH.amt)}" style="width:92px;flex:none" aria-label="Amount">
       <div class="seg" style="margin:0;flex:1">${units.map(u=>`<button data-sh="unit" data-u="${u}" aria-pressed="${SH.unit===u}">${u==='serving'?'servings':u==='piece'?plurU(pc.u,2):u}</button>`).join('')}</div></div>
+      ${SH.sk&&['g','oz'].includes(SH.unit)?`<div class="stpick"><span>Weighed</span><div class="seg" style="margin:0;flex:1">${stNames(SH.sk).map(k=>`<button data-sh="stpick" data-st="${k}" aria-pressed="${SH.st===k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div></div><p class="note" style="margin:4px 2px 0">USDA values for ${esc(SH.st)} weight. ${SH.st==='cooked'?'Weigh it after cooking.':`Weigh it ${SH.st}, before cooking.`}</p>`:''}
       <div class="mac" id="shMac" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0">${shMacHtml(m)}</div>
       <button class="btn pri wide" data-sh="add">${SH.treat&&!SH.swapFor?'See how it fits my day':SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':'↺ Swap it in for today'):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button>${f.src==='off'?`<p class="note">From Open Food Facts. Double-check against the package label.</p>`:f.src==='fdc'?`<p class="note">From USDA FoodData Central${f.code?' (brand label data)':''}.</p>`:f.src==='fam'||f.src==='label'?`<p class="note">Added from the package label.</p>`:f.src==='base'?`<p class="note">Typical values for this food.</p>`:''}`}
   else if(SH.view==='label'){const L=SH.lab||{},val=k=>L[k]!=null?` value="${esc(L[k])}"`:'';h=`<button class="btn sm" data-sh="back">‹ Back</button>${L.read?`<p class="note" style="margin:10px 2px;color:var(--ok)">Read from your photo. Check the numbers against the label, then save.</p>`:SH.code?`<p class="note" style="margin:10px 2px">Barcode ${esc(SH.code)} isn't in the databases yet. Snap the Nutrition Facts label, or type it in once. It's saved${typeof AC!=='undefined'&&AC&&AC.token?' for your whole family':''} for next time.</p>`:`<p class="note" style="margin:10px 2px">Snap the Nutrition Facts label and FORM fills this in for you.</p>`}
@@ -1909,25 +1927,27 @@ function fitAmt(f,x){if(!f||!x)return null;const u=SH.unit,one=foodMac(f,1,u),e=
 function addFood(f,m){const r=rec();
   if(SH.swapFor&&!SH.fitDone){const x=allItems(curPlan()).find(y=>y.id===SH.swapFor),fit=fitAmt(f,x);
     if(fit&&Math.abs(fit.amt-(+SH.amt||0))>(['g','ml'].includes(SH.unit)?2:0.01)){if(M.swapFit==='always'){SH.amt=fit.amt;m=fit.m;toast(`Sized to fit your macros: ${fmt(fit.amt)} ${SH.unit==='serving'?'servings':SH.unit}`)}else{SH.fit={f,m,fit,x};SH.view='fit';shRender();return}}}
-  SH.fitDone=false;const pcU=SH.unit==='piece'&&pieceOf(f),label=SH.unit==='serving'?`${fmt(SH.amt)} serving${+SH.amt===1?'':'s'}`:pcU?`${fmt(SH.amt)} ${plurU(pcU.u,SH.amt)}`:`${fmt(SH.amt)} ${SH.unit}`;
+  SH.fitDone=false;const stw=SH.sk&&SH.st&&['g','oz'].includes(SH.unit)?SH.st:'',pcU=SH.unit==='piece'&&pieceOf(f),label=(SH.unit==='serving'?`${fmt(SH.amt)} serving${+SH.amt===1?'':'s'}`:pcU?`${fmt(SH.amt)} ${plurU(pcU.u,SH.amt)}`:`${fmt(SH.amt)} ${SH.unit}`)+(stw?' '+stw:'');
   if(SH.swapFor&&SH.swapPerm){const id=SH.swapFor,pl=curPlan(),x=allItems(pl).find(y=>y.id===id);if(x){const was=x.n,r1=Math.round;
       const svU=f.sv&&f.sv.label&&(String(f.sv.label).match(/^1\s+([a-z][a-z .-]*?)\s*(\(|$)/i)||[])[1],nu=pcU?pcU.u:SH.unit==='serving'?(svU?singU(svU.trim()):'serving'):SH.unit;['sk','st','gpp','fac','per'].forEach(k=>delete x[k]);
       Object.assign(x,{n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),q:+SH.amt,u:nu,cal:r1(m.cal*10)/10,p:r1(m.p*10)/10,c:r1(m.c*10)/10,f:r1(m.f*10)/10});
       if(f.sv&&nu==='serving'&&f.sv.g)x.gpp=+f.sv.g;if(pcU&&f.sv&&f.sv.g)x.gpp=+f.sv.g/pcU.n;
-      if(r.swap)delete r.swap[id];if(r.fac)delete r.fac[id];M.cleanUndo=null;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(y=>y.key!==f.key)].slice(0,30);
+      // weighed raw/dry or cooked: keep the state on the plan so its Raw/Cooked toggle and shopping list work
+      if(stw){if(SH.unit==='oz'){x.q=Math.round(+SH.amt*28.35);x.u='g'}x.sk=SH.sk;x.st=SH.st;x.n=stripSt(x.n)}
+      if(r.swap)delete r.swap[id];if(r.fac)delete r.fac[id];M.cleanUndo=null;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit,lastSt:SH.st||undefined},...M.recent.filter(y=>y.key!==f.key)].slice(0,30);
       SH.swapFor=null;SH.swapPerm=false;msave();renderMeals();
       // your goals never change from a swap: offer to resize the other portions so the plan lands back on them
       const rc=cleanPlan(pl,true),G=pl.goal,gap=t=>['p','c','f'].reduce((a,k)=>a+(G[k]>0?Math.abs(t[k]-G[k])*(k==='f'?9:4):0),0)+(G.cal>0?Math.abs(t.cal-G.cal):0);
       if(rc&&rc.changes.length&&gap(rc.after)<gap(rc.before)-8){SH.clean={...rc,swap:{was:was.split(',')[0],now:x.n.split(',')[0]}};SH.view='clean';shRender();return}
       closeSheet();toast(`${was.split(',')[0]} → ${x.n.split(',')[0]} in ${pl.name}. Your goals stay the same.`)}return}
-  if(SH.swapFor){const id=SH.swapFor,was=(allItems(curPlan()).find(x=>x.id===id)||{}).n||'';(r.swap=r.swap||{})[id]={n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
-    if(r.fac)delete r.fac[id];M.swapTip=1;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);SH.swapFor=null;msave();closeSheet();renderMeals();toast(`Swapped ${was} for ${f.n} today`);return}
+  if(SH.swapFor){const id=SH.swapFor,was=(allItems(curPlan()).find(x=>x.id===id)||{}).n||'';(r.swap=r.swap||{})[id]={n:(stw?stripSt(f.n):f.n)+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,...(stw?{sk:SH.sk,st:SH.st}:{}),cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
+    if(r.fac)delete r.fac[id];M.swapTip=1;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit,lastSt:SH.st||undefined},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);SH.swapFor=null;msave();closeSheet();renderMeals();toast(`Swapped ${was} for ${f.n} today`);return}
   const ex={id:uid(),n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
   if(SH.treat){const p=curPlan(),r2={...r,extras:[...(r.extras||[]),ex]},g=dayGoal(p,mDate).g,P0=projDay(p,r,g),P1=projDay(p,r2,g),oc=overCheck(p,r2);
     const mv=allItems(p).filter(y=>!r.eaten[y.id]&&!skipOf(r,y)&&Math.abs((P1.live[y.id]??1)-(P0.live[y.id]??1))*(+y.q)>=1).map(y=>`${y.n.split(',')[0]} ${fmt(y.q)} → ${fmt(Math.round(y.q*(P1.live[y.id]??1)))} ${unitLabel(y.u,2)}`);
-    SH.tp={ex,food:f,g,tot:P1.tot,mv,opts:oc?oc.opts:[],pick:-1};M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);SH.view='treat';shRender();return}
+    SH.tp={ex,food:f,g,tot:P1.tot,mv,opts:oc?oc.opts:[],pick:-1};M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit,lastSt:SH.st||undefined},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);SH.view='treat';shRender();return}
   r.extras.push(ex);
-  M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);msave();renderMeals();
+  M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit,lastSt:SH.st||undefined},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);msave();renderMeals();
   const oc=mDate===todayIso?overCheck(curPlan(),r):null;closeSheet();toast(oc?`Logged ${f.n}. Today will end ${endLine(oc.tot,oc.g)}`:'Logged '+f.n)}
 document.body.insertAdjacentHTML('beforeend',`<div id="sheet" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="mh"><h3 id="shTitle">Log food</h3><button class="ico" data-sh="close" aria-label="Close">×</button></div><div id="shBody"></div></div></div>`);
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();return}const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
@@ -1939,6 +1959,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
     r.changes.forEach(c=>{const x=allItems(p).find(y=>y.id===c.id);if(x)setQ(x,c.to)});msave();closeSheet();renderMeals();toast('Portions updated. Undo is in Taste check.');return}
   if(a==='fitY'||a==='fitN'||a==='fitA'){const F=SH.fit;if(!F)return;if(a==='fitA'){M.swapFit='always';msave()}if(a!=='fitN')SH.amt=F.fit.amt;SH.fitDone=true;SH.fit=null;addFood(F.f,a==='fitN'?F.m:F.fit.m);return}
   if(a==='fitAsk'){delete M.swapFit;msave();shRender();toast("I'll ask each time");return}
+  if(a==='stpick'){SH.st=b.dataset.st;SH.fitDone=false;shRender();return}
   if(a==='tpick'){const i=+b.dataset.i;SH.tp.pick=SH.tp.pick===i?-1:i;shRender();return}
   if(a==='treatok'){const t=SH.tp,r=rec(),sel=t.pick>=0?t.opts[t.pick]:null,ex={...t.ex,planned:true,ate:false,treat:true};
     if(sel){ex.undo={id:sel.id,skip:r.skip?r.skip[sel.id]??null:null};(r.skip=r.skip||{})[sel.id]=sel.fr;if(r.fac)delete r.fac[sel.id]}(r.extras=r.extras||[]).push(ex);
