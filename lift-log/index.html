@@ -937,11 +937,12 @@ const isInc=(a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r);
 // always if you changed a number, and once per day for the day's scheduled workout even with the same numbers (that counts as stuck).
 function setInfo(ex,j){const L=ex.log.filter(x=>x.w[j]!==''&&x.w[j]!=null&&x.r[j]!==''&&x.r[j]!=null).map(x=>({date:x.date,w:+x.w[j],r:+x.r[j],brk:!!(x.brk&&x.brk[j])}));
   let n=0;for(let i=L.length-1;i>=1&&!L[i].brk&&!isInc(L[i-1],L[i]);i--)n++;return{L,n}}
-function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.reduce((b,x)=>!b||isInc(b,x)?x:b,null),
+const e1rm=x=>x.w>0?x.w*(1+x.r/30):x.r;   // Epley estimate: compares 220×12 and 230×7 fairly
+function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.reduce((b,x)=>!b||e1rm(x)>e1rm(b)+1e-9?x:b,null),
     cur=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:L[L.length-1];
   const n=nameOfEx(ex);if(n&&cur&&!editing){const rr=ex.rr||recRange(ex,n);if(cur.r>=rr[1]){if(+cur.w===0)v.next=`Next time: add weight × ${rr[0]} reps`;else{const nw=Math.round((cur.w+stepFor(ex,n,j,cur.w))/2.5)*2.5;v.next=`Next time: ${nw} lb × ${rr[0]} reps`}}}
   if(ex.skill)delete v.next;else if(ex.bw&&v.next&&cur&&+cur.w===0)v.next=`Next time: harder or +weight × ${(ex.rr||recRange(ex,n))[0]} reps`;
-  if(!v.next&&best&&cur&&isInc(cur,best)){const dw=+(best.w-cur.w).toFixed(1),dr=best.r-cur.r;v.down=dw>0?`↓ ${dw} lb off best`:`↓ ${dr} rep${dr===1?'':'s'} off best`;v.best=`${+best.w===0?'BW':best.w}×${best.r}`}
+  if(!v.next&&best&&cur&&e1rm(cur)<e1rm(best)*0.995){const dw=+(best.w-cur.w).toFixed(1),dr=best.r-cur.r;v.down=dw>0?`↓ ${dw} lb off best`:`↓ ${dr} rep${dr===1?'':'s'} off best`;v.best=`${+best.w===0?'BW':best.w}×${best.r}`}
   if(ex.unit){for(const k of['text','next','down'])if(v[k])v[k]=v[k].replace(/ reps?\b/,' '+ex.unit).replace(/× (\d+) reps$/,'× $1 '+ex.unit)}
   if(ex.wu){if(ex.wu.startsWith('assist'))delete v.next;for(const k of['text','next','down'])if(v[k])v[k]=v[k].replace(/ lb\b/,' '+ex.wu.replace('assist lb','lb assist'))}return v}
 function setView0(ex,j){const s=ex.sets[j],{L,n}=setInfo(ex,j),last=L[L.length-1],live=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:null;
@@ -1150,7 +1151,7 @@ const singU=u=>{u=String(u||'');if(WTU.includes(u.toLowerCase())||NOPL.includes(
 // grams in one piece, when known (from the package label or USDA)
 const GPP=[[/beef burgers|burger patt|patty/i,113],[/^banana/i,118]];
 const gppOf=x=>x.gpp>0?x.gpp:x.gpp===-1?0:((GPP.find(([re])=>re.test(x.n))||[])[1])||0;
-function setQ(x,nq){const o=+x.q;if(!(nq>0))return;if(o>0)['cal','p','c','f'].forEach(k=>x[k]=Math.round((+x[k]||0)/o*nq*100)/100);x.q=nq}
+function setQ(x,nq){const o=+x.q;if(!(nq>0))return;if(o>0){if(!x.pu||x.puq!==o)x.pu={cal:(+x.cal||0)/o,p:(+x.p||0)/o,c:(+x.c||0)/o,f:(+x.f||0)/o};['cal','p','c','f'].forEach(k=>x[k]=Math.round(x.pu[k]*nq*100)/100)}x.q=nq;x.puq=nq}
 const macLine=x=>`${fmt(x.cal)} cal · ${fmt(x.p)}P ${fmt(x.c)}C ${fmt(x.f)}F`;
 const addUp=l=>l.reduce((a,x)=>{const k=x.k??1;return{cal:a.cal+(+x.cal||0)*k,p:a.p+(+x.p||0)*k,c:a.c+(+x.c||0)*k,f:a.f+(+x.f||0)*k}},{cal:0,p:0,c:0,f:0});
 function plan1(){return{id:uid(),name:'Plan 1',goal:{cal:3149,p:203,c:420,f:74},shop:{days:7,done:{},extra:[]},meals:[
@@ -1275,8 +1276,10 @@ function decide(t){if(t.rate==null)return null;const W=t.avg;
   return{dc:0,why:`Gaining ${fmt(t.rate)} lb/week, right in the ${LOW}–${HIGH} range`}}
 // ---------- adaptive: your real daily burn from logged intake + weight trend ----------
 function intakeStats(){const g=M.gain,d=new Date(today);d.setDate(d.getDate()-21);let start=iso(d);if(g.last&&g.last.date>start)start=g.last.date;
-  let n=0,sum=0;Object.keys(M.days).filter(k=>k>=start&&k<todayIso).forEach(k=>{const r=M.days[k],p=planById(r.plan)||M.plans[0],e=eatenTotals(p,r).cal;
-    if(e>=dayGoal(p,k).g.cal*0.6){n++;sum+=e}});return{n,avg:n?sum/n:null}}
+  // a day counts only if it was fully logged: every meal has at least one food checked off (or swapped), or you logged at least 95% of your
+  // calorie goal. A day with a forgotten meal would make your burn look lower than it is and push your calories down by mistake.
+  let n=0,sum=0;Object.keys(M.days).filter(k=>k>=start&&k<todayIso).forEach(k=>{const r=M.days[k],p=planById(r.plan)||M.plans[0],e=eatenTotals(p,r).cal,G=dayGoal(p,k).g.cal;
+    const allMeals=p.meals.every(m=>!m.items.length||m.items.some(x=>r.eaten&&r.eaten[x.id]));if(e>=G*0.5&&(allMeals||e>=G*0.95)){n++;sum+=e}});return{n,avg:n?sum/n:null}}
 function adaptive(t){const s=intakeStats();if(t.rate==null||s.n<10)return{ready:false,s};
   const burn=s.avg-t.rate*500,left=Math.max(1,dayN(GOALDATE)/7),need=Math.min(HIGH,Math.max(LOW,(GOALW-t.avg)/left));
   return{ready:true,s,burn,need,target:burn+need*500}}
@@ -1438,8 +1441,10 @@ M.recent=M.recent||[];
 const OFF_FIELDS='code,product_name,brands,nutriments,serving_size,serving_quantity';
 function offFood(p){if(!p)return null;const n=p.nutriments||{},kcal=n['energy-kcal_100g']??(n.energy_100g!=null?n.energy_100g/4.184:null);
   const P=kcal!=null?{cal:+kcal||0,p:+n.proteins_100g||0,c:+n.carbohydrates_100g||0,f:+n.fat_100g||0}:null,sq=parseFloat(p.serving_quantity)||null;
-  let sv=null;if(sq&&P)sv={g:sq,label:p.serving_size||`${sq} g`,cal:P.cal*sq/100,p:P.p*sq/100,c:P.c*sq/100,f:P.f*sq/100};
-  else if(n['energy-kcal_serving']!=null)sv={g:null,label:p.serving_size||'1 serving',cal:+n['energy-kcal_serving'],p:+n.proteins_serving||0,c:+n.carbohydrates_serving||0,f:+n.fat_serving||0};
+  // prefer what the container prints per serving; per-100 g values in the database are often rounded
+  const hasSv=n['energy-kcal_serving']!=null&&n['energy-kcal_serving']!=='';let sv=null;
+  if(hasSv)sv={g:sq,label:p.serving_size||(sq?`${sq} g`:'1 serving'),cal:+n['energy-kcal_serving'],p:+n.proteins_serving||0,c:+n.carbohydrates_serving||0,f:+n.fat_serving||0};
+  else if(sq&&P)sv={g:sq,label:p.serving_size||`${sq} g`,cal:P.cal*sq/100,p:P.p*sq/100,c:P.c*sq/100,f:P.f*sq/100};
   if(!P&&!sv)return null;const br=Array.isArray(p.brands)?p.brands.join(', '):(p.brands||'');
   return{key:'off:'+p.code,code:p.code,n:p.product_name||p.product_name_en||'Unnamed product',brand:br,per:P,sv,src:'off'}}
 const FDC_KEY='DEMO_KEY';   // free key from api.data.gov raises the limit
@@ -1536,7 +1541,12 @@ async function detector(){const fm=['ean_13','ean_8','upc_a','upc_e'];let nat=nu
     const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw)return[];const {g,w,h}=lumaOf(src,sw,sh,photo?1600:960);
     const code=UPC.scan(g,w,h,photo?{angles:[0,-6,6,-12,12,-20,20,-30,30,90,84,96,78,102],lines:15,need:2,loose:true}:{angles:[0,-7,7,-14,14],lines:9,need:2});return code?[{rawValue:code}]:[]}}}
 const SH={open:false,view:'search',q:'',remote:[],loading:false,err:'',food:null,amt:'',unit:'g',msg:''};let shTimer=null,scanStream=null,shCache={};
-function foodMac(f,a,u){a=+a||0;if(u==='serving'&&f.sv)return{cal:f.sv.cal*a,p:f.sv.p*a,c:f.sv.c*a,f:f.sv.f*a,g:f.sv.g?f.sv.g*a:null};
+const PIECE_NO=/^(g|grams?|oz|ounces?|ml|l|lb|kg|cups?|tbsp|tsp|tablespoons?|teaspoons?|servings?|fl)$/i;
+function pieceOf(f){if(!f||!f.sv||!f.sv.label)return null;const m=String(f.sv.label).trim().match(/^(\d+(?:\.\d+)?|\d+\/\d+)\s+([a-z][a-z -]*?)\s*(\(|,|$)/i);if(!m)return null;
+  const n=m[1].includes('/')?m[1].split('/').reduce((a,b)=>a/b):+m[1],u=m[2].trim();if(!(n>0)||PIECE_NO.test(u)||PIECE_NO.test(u.split(' ')[0]))return null;return{n,u:(/(kie|nie|thie|ggie|pie)s$/i.test(u)?u.slice(0,-1):singU(u)).toLowerCase()}}
+const plurU=(u,a)=>+a===1?u:(/(ch|sh|x|s)$/.test(u)?u+'es':/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':u+'s');
+function foodMac(f,a,u){a=+a||0;const pc=u==='piece'&&pieceOf(f);if(pc)return{cal:f.sv.cal*a/pc.n,p:f.sv.p*a/pc.n,c:f.sv.c*a/pc.n,f:f.sv.f*a/pc.n,g:f.sv.g?f.sv.g*a/pc.n:null};
+  if(u==='serving'&&f.sv)return{cal:f.sv.cal*a,p:f.sv.p*a,c:f.sv.c*a,f:f.sv.f*a,g:f.sv.g?f.sv.g*a:null};
   const g=u==='oz'?a*28.35:a;return f.per?{cal:f.per.cal*g/100,p:f.per.p*g/100,c:f.per.c*g/100,f:f.per.f*g/100,g}:{cal:0,p:0,c:0,f:0,g}}
 const foodLine=f=>f.sv?`${esc(f.sv.label)} · ${macLine(f.sv)}`:`100 g · ${macLine(f.per)}`;
 function localMatch(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean),ok=f=>w.every(x=>(f.n+' '+f.brand).toLowerCase().includes(x));
@@ -1557,10 +1567,10 @@ function shRender(){const b=$('#shBody');let h='';
       <div class="row" style="flex-wrap:nowrap"><label class="btn" style="flex:1;display:flex;align-items:center;justify-content:center">📷 Photo<input id="shPhoto" type="file" accept="image/*" capture="environment" hidden></label><button class="btn" style="flex:1" data-sh="typecode">Type number</button></div>
       <form id="shCode" class="add" hidden><input name="code" class="txt" inputmode="numeric" placeholder="Barcode number"><button class="btn pri">Look up</button></form>
       <button class="btn wide" data-sh="label">No barcode? Photo the Nutrition Facts</button><button class="btn wide" data-sh="back">Back to search</button>`}
-  else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),units=[...(f.per?['g','oz']:[]),...(f.sv?['serving']:[])];
+  else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),pc=pieceOf(f),units=[...(f.per?['g','oz']:[]),...(f.sv?['serving']:[]),...(pc?['piece']:[])];
     h=`<button class="btn sm" data-sh="back">‹ Back</button><h3 style="margin:12px 0 2px;font-size:22px">${esc(f.n)}</h3><p class="note" style="margin:0 0 10px">${esc(f.brand||'')}${f.sv?`${f.brand?' · ':''}1 serving = ${esc(f.sv.label)}`:''}</p>
       <div class="row" style="flex-wrap:nowrap"><input id="shAmt" class="txt" type="number" inputmode="decimal" step="any" value="${esc(SH.amt)}" style="width:92px;flex:none" aria-label="Amount">
-      <div class="seg" style="margin:0;flex:1">${units.map(u=>`<button data-sh="unit" data-u="${u}" aria-pressed="${SH.unit===u}">${u==='serving'?'servings':u}</button>`).join('')}</div></div>
+      <div class="seg" style="margin:0;flex:1">${units.map(u=>`<button data-sh="unit" data-u="${u}" aria-pressed="${SH.unit===u}">${u==='serving'?'servings':u==='piece'?plurU(pc.u,2):u}</button>`).join('')}</div></div>
       <div class="mac" id="shMac" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0">${shMacHtml(m)}</div>
       <button class="btn pri wide" data-sh="add">${SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':'↺ Swap it in for today'):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button>${f.src==='off'?`<p class="note">From Open Food Facts. Double-check against the package label.</p>`:f.src==='fdc'?`<p class="note">From USDA FoodData Central${f.code?' (brand label data)':''}.</p>`:f.src==='fam'||f.src==='label'?`<p class="note">Added from the package label.</p>`:f.src==='base'?`<p class="note">Typical values for this food.</p>`:''}`}
   else if(SH.view==='label'){const L=SH.lab||{},val=k=>L[k]!=null?` value="${esc(L[k])}"`:'';h=`<button class="btn sm" data-sh="back">‹ Back</button>${L.read?`<p class="note" style="margin:10px 2px;color:var(--ok)">Read from your photo. Check the numbers against the label, then save.</p>`:SH.code?`<p class="note" style="margin:10px 2px">Barcode ${esc(SH.code)} isn't in the databases yet. Snap the Nutrition Facts label, or type it in once. It's saved${typeof AC!=='undefined'&&AC&&AC.token?' for your whole family':''} for next time.</p>`:`<p class="note" style="margin:10px 2px">Snap the Nutrition Facts label and FORM fills this in for you.</p>`}
@@ -1609,11 +1619,11 @@ async function startScan(){SH.msg='';let det;try{det=await detector()}catch(e){S
   const v=$('#shVid');if(!v){stopScan();return}v.srcObject=scanStream;await v.play().catch(()=>{});
   const loop=async()=>{if(!scanStream||SH.view!=='scan')return;try{const c=await det.detect(v);if(c&&c.length){if(navigator.vibrate)navigator.vibrate(60);stopScan();lookupCode(c[0].rawValue);return}}catch(e){}setTimeout(loop,120)};loop();
   SH._det=det}
-function addFood(f,m){const r=rec();const label=SH.unit==='serving'?`${fmt(SH.amt)} serving${+SH.amt===1?'':'s'}`:`${fmt(SH.amt)} ${SH.unit}`;
+function addFood(f,m){const r=rec();const pcU=SH.unit==='piece'&&pieceOf(f),label=SH.unit==='serving'?`${fmt(SH.amt)} serving${+SH.amt===1?'':'s'}`:pcU?`${fmt(SH.amt)} ${plurU(pcU.u,SH.amt)}`:`${fmt(SH.amt)} ${SH.unit}`;
   if(SH.swapFor&&SH.swapPerm){const id=SH.swapFor,pl=curPlan(),x=allItems(pl).find(y=>y.id===id);if(x){const was=x.n,r1=Math.round;
-      const svU=f.sv&&f.sv.label&&(String(f.sv.label).match(/^1\s+([a-z][a-z .-]*?)\s*(\(|$)/i)||[])[1],nu=SH.unit==='serving'?(svU?singU(svU.trim()):'serving'):SH.unit;['sk','st','gpp','fac','per'].forEach(k=>delete x[k]);
+      const svU=f.sv&&f.sv.label&&(String(f.sv.label).match(/^1\s+([a-z][a-z .-]*?)\s*(\(|$)/i)||[])[1],nu=pcU?pcU.u:SH.unit==='serving'?(svU?singU(svU.trim()):'serving'):SH.unit;['sk','st','gpp','fac','per'].forEach(k=>delete x[k]);
       Object.assign(x,{n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),q:+SH.amt,u:nu,cal:r1(m.cal*10)/10,p:r1(m.p*10)/10,c:r1(m.c*10)/10,f:r1(m.f*10)/10});
-      if(f.sv&&nu==='serving'&&f.sv.g)x.gpp=+f.sv.g;
+      if(f.sv&&nu==='serving'&&f.sv.g)x.gpp=+f.sv.g;if(pcU&&f.sv&&f.sv.g)x.gpp=+f.sv.g/pcU.n;
       if(r.swap)delete r.swap[id];if(r.fac)delete r.fac[id];M.cleanUndo=null;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit},...M.recent.filter(y=>y.key!==f.key)].slice(0,30);
       SH.swapFor=null;SH.swapPerm=false;msave();closeSheet();renderMeals();const t=addUp(allItems(pl));toast(`${was.split(',')[0]} → ${x.n.split(',')[0]} in ${pl.name}. Plan now ${fmt(r1(t.cal))} cal · ${fmt(r1(t.p))}P ${fmt(r1(t.c))}C ${fmt(r1(t.f))}F`)}return}
   if(SH.swapFor){const id=SH.swapFor,was=(allItems(curPlan()).find(x=>x.id===id)||{}).n||'';(r.swap=r.swap||{})[id]={n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
@@ -1634,7 +1644,8 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
   else if(a==='label'){stopScan();if(SH.view!=='scan')SH.code='';SH.lab=null;SH.view='label';shRender()}else if(a==='typecode'){const f=$('#shCode');f.hidden=false;f.code.focus()}
   else if(a==='pick'){const L=b.dataset.src==='loc'?SH._loc:SH.remote;pickFood(L[+b.dataset.i])}
   else if(a==='unit'){const f=SH.food,old=SH.unit,u=b.dataset.u;if(u===old)return;const g=foodMac(f,SH.amt,old).g;
-    SH.amt=u==='serving'?(g&&f.sv&&f.sv.g?Math.round(g/f.sv.g*100)/100:1):u==='oz'?(g?Math.round(g/28.35*10)/10:3.5):(g?Math.round(g):100);SH.unit=u;shRender()}
+    const pc=pieceOf(f),sv=old==='serving'?+SH.amt:old==='piece'&&pc?SH.amt/pc.n:(g&&f.sv&&f.sv.g?g/f.sv.g:null);
+    SH.amt=u==='piece'&&pc?(sv!=null?Math.round(sv*pc.n*100)/100:1):u==='serving'?(sv!=null?Math.round(sv*100)/100:1):u==='oz'?(g?Math.round(g/28.35*10)/10:3.5):(g?Math.round(g):100);SH.unit=u;shRender()}
   else if(a==='add')addFood(SH.food,foodMac(SH.food,SH.amt,SH.unit))});
 $('#sheet').addEventListener('input',e=>{const t=e.target;if(t.id==='shQ'){SH.q=t.value;SH.remote=[];SH.err='';clearTimeout(shTimer);
     const pos=t.selectionStart;shRender();const n=$('#shQ');n.focus();n.setSelectionRange(pos,pos);if(SH.q.trim().length>=3)shTimer=setTimeout(runSearch,900)}
@@ -2358,6 +2369,10 @@ async function pushNow(){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;s
   catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}finally{syncing=false}}
 window.__sync=()=>{if(!AC||!AC.token||!acReady)return;if(!AC.dirty){AC.dirty=true;acSave()}clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AC&&AC.dirty)pushNow()});
+// new day while FORM sat open in the background (iPhone keeps home-screen apps paused): reload so logging goes to the right date.
+// An open workout is saved under the day it started (commitVisit on load).
+const dayCheck=()=>{if(iso(new Date())!==todayIso){try{save();msave()}catch(e){}location.reload()}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});window.addEventListener('focus',dayCheck);window.addEventListener('pageshow',dayCheck);setInterval(dayCheck,60000);
 async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){AC.at=d.updated;acSave();bkApply(JSON.stringify(d.data))}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}acReady=true}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
