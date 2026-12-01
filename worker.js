@@ -44,8 +44,15 @@ export default {
           if (rec) return json({ error: 'That username is taken' }, 409);
           const salt = rand(16);
           await env.FORM_KV.put('u:' + user, JSON.stringify({ salt, hash: await hashPass(pass, salt), created: Date.now() }));
-        } else if (!rec || !same(await hashPass(pass, rec.salt), rec.hash)) {
-          return json({ error: 'Wrong username or password' }, 401);
+        } else {
+          // slow down password guessing: 8 wrong tries locks that username for 15 minutes
+          const lk = 'lf:' + user, fails = +(await env.FORM_KV.get(lk)) || 0;
+          if (fails >= 8) return json({ error: 'Too many tries. Wait 15 minutes and try again.' }, 429);
+          if (!rec || !same(await hashPass(pass, rec.salt), rec.hash)) {
+            await env.FORM_KV.put(lk, String(fails + 1), { expirationTtl: 900 });
+            return json({ error: 'Wrong username or password' }, 401);
+          }
+          if (fails) await env.FORM_KV.delete(lk);
         }
         return json({ user, token: await makeToken(env, user) });
       }

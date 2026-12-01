@@ -1226,12 +1226,16 @@ const TIPS=[['log','Type the weight and reps you did today. Your progress update
 let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(typeof renderDay==='function')renderDay()});
 const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function installHtml(){if(isStandalone()||(S.tips||{}).c_install||!profDone()||S.needTour)return'';
+// once someone has logged a real session, suggest a free account so their history survives a new phone (dismissible for good)
+function acctNudge(){if((S.tips||{}).c_acct||!profDone())return'';let a=null;try{a=JSON.parse(localStorage.getItem('form-acct'))}catch(e){}if(a&&a.user)return'';
+  if(!Object.values(S.lib).some(e=>(e.log||[]).length))return'';
+  return`<div class="instl"><p><b>Keep your progress safe.</b> A free account saves your workouts and meals online, so a new phone or a reinstall gets everything back.</p><button class="btn sm pri" id="acIn">Create</button><button class="ico" data-ctip="acct" aria-label="Dismiss">×</button></div>`}
+function installHtml(){const n=acctNudge();if(n)return n;if(isStandalone()||(S.tips||{}).c_install||!profDone()||S.needTour)return'';
   if(instEvt)return`<div class="instl"><p><b>Install FORM</b> on your home screen so it opens like an app.</p><button class="btn sm pri" id="instGo">Install</button><button class="ico" data-ctip="install" aria-label="Dismiss">×</button></div>`;
   if(isIOS())return`<div class="instl"><p><b>Add FORM to your home screen:</b> tap <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg> Share in Safari, then <b>Add to Home Screen</b>. It opens full screen, like any app.</p><button class="ico" data-ctip="install" aria-label="Dismiss">×</button></div>`;
   return''}
 document.addEventListener('click',e=>{if(e.target.id==='instGo'&&instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderDay()})}
-  const b=e.target.closest('[data-ctip=install]');if(b){const box=b.closest('.instl');if(box)box.remove()}});
+  const b=e.target.closest('[data-ctip=install],[data-ctip=acct]');if(b){const box=b.closest('.instl');if(box)box.remove()}});
 // first-visit coach tips: one short card per screen, shown once, gone after "Got it"
 const ctipHtml=(k,mood,msg)=>(S.tips||{})['c_'+k]?'':`<div class="ctip" data-ctipbox="${k}"><img src="${poseSrc(mood)}" alt=""><p>${msg}</p><button class="btn sm" data-ctip="${k}">Got it</button></div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ctip]');if(!b)return;(S.tips=S.tips||{})['c_'+b.dataset.ctip]=1;save();const box=b.closest('.ctip');if(box)box.remove()});
@@ -1273,7 +1277,7 @@ function renderDay(){
   }else if(!p.ex.length){
     if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
     if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`;
-      if(nx&&sel===todayKey&&ORDER.indexOf(nx)>i&&!(S.dswaps||[]).some(x=>x.a===sel||x.b===sel))h+=`<button class="btn sm" id="trainNow" data-nx="${nx}" style="margin:0 2px 6px">Want to train today? Do ${FULL[nx]}'s workout now</button>`}
+      if(nx&&sel===todayKey&&ORDER.indexOf(nx)>i&&!(S.dswaps||[]).some(x=>x.a===sel||x.b===sel))h+=`<button class="btn sm" id="trainNow" data-nx="${nx}" style="margin:0 2px 6px">Train today: do ${FULL[nx]}'s workout</button>`}
     if(Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="rest"><img class="masc-img rest-img" src="${poseSrc('rest')}" onerror="this.onerror=null;this.src='mascot-rest.png'" alt="Your coach relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
     const shown=shownList();{const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
@@ -3173,7 +3177,7 @@ let tourI=0;function openTour(i){tourI=i;$('#toast').classList.remove('on');cons
   <div style="display:flex;gap:6px;justify-content:center;margin:0 0 14px">${TOUR.map((_,k)=>`<i style="width:${k===i?18:7}px;height:7px;border-radius:4px;background:${k===i?'var(--ok)':'#3a3a42'};transition:width .2s"></i>`).join('')}</div>
   <div class="row" style="flex-wrap:nowrap">${i?'<button class="btn" style="flex:1" data-tr="back">Back</button>':'<button class="btn" style="flex:1" data-tr="skip">Skip</button>'}<button class="btn pri" style="flex:1" data-tr="next">${i===TOUR.length-1?'Let\'s go':'Next'}</button></div>`;
   $('#tour').hidden=false;document.body.style.overflow='hidden'}
-function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S.needTour){delete S.needTour;save();setTimeout(()=>mascotPop(sel===todayKey&&S.plan[todayKey].ex.length?'First workout today. Let\'s go!':'Your first workout is on '+(FULL[ORDER.find(d=>S.plan[d].ex.length)]||'its way')+'.','ready'),500)}}
+function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S.needTour){delete S.needTour;save();renderDay();setTimeout(()=>(()=>{if(S.plan[todayKey].ex.length)return mascotPop('First workout is today. Let\'s go!','ready');const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)mascotPop(`Your first workout is ${FULL[nx]}. Rest up!`,'ready')})(),500)}}
 $('#tour').addEventListener('click',e=>{if(e.target.id==='tour'){closeTour();return}const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
 {let x0=null;$('#tour').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#tour').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<50)return;if(dx<0){if(tourI<TOUR.length-1)openTour(tourI+1)}else if(tourI>0)openTour(tourI-1)})}
 // ---------- feature guide (Settings → How to use FORM): every feature, one tap to read, one tap to try ----------
@@ -3181,7 +3185,7 @@ const GUIDE=[['Workouts',[
   ['🏋️','Log a workout','<p>Open the Workout tab. Today\'s exercises are listed with a rep target (🎯) and rest time. Type the weight and reps for each set. Numbers save as you go.</p><p>Your first session becomes the <b>Baseline</b>: the starting point every later session is compared to.</p>','today'],
   ['📈','Progress tags','<p><b style="color:var(--ok)">↑ +5 lb</b> you beat last time. <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions. <b style="color:#f0b45e">↓ off best</b> below your best. <b style="color:var(--ok)">Next time</b> you hit the top of the range, so add weight.</p><p>Stuck 3+ sessions? A plateau tip appears under the exercise (turn them off in Settings).</p>','today'],
   ['⋯','Swap, skip or rename','<p>Tap ⋯ on an exercise to swap in a backup when equipment is busy (today only or for good), skip it for today, rename it, or see how to do it with a demo.</p>','today'],
-  ['↶','Undo and fix mistakes','<p>Tap ↶ on an exercise to undo a change or remove a past session. Logged the wrong day? Use ⋯ → fix your last session.</p>','today'],
+  ['↶','Undo and fix mistakes','<p>Typed something wrong? Tap ↶ on the exercise to see every change, then tap one to undo just that. It also lists sessions from the past week, so you can remove one logged by mistake.</p>','today'],
   ['⏱','Short on time','<p>Tap the ⏱ chip above your exercises and pick how long you have. FORM trims or fills the workout to fit. Turn on ⇄ Supersets to pair moves and save time.</p>','today'],
   ['📅','Change days or plans','<p>Tap a day in the week strip to view it, or the day\'s name to swap two days for this week. Tap the plan chip at the top right to switch plans: AI-built, a pro\'s routine, or your own.</p><p>Rest day but want to train? The rest-day screen has a button to do your next workout today.</p>','today'],
   ['📝','Notes','<p>The page icon on each exercise holds your own notes, like seat height or form cues.</p>','today']]],
@@ -3264,7 +3268,7 @@ async function acGo(){const user=$('#acUser').value.trim().toLowerCase(),pass=$(
   try{const r=await api(AC_MODE==='up'?'signup':'login',{method:'POST',body:JSON.stringify({user,pass})});AC={user:r.user,token:r.token,at:0,dirty:false};acSave();
     const d=await api('data');
     if(d.data){const blank=!!S.fresh&&!S.profile;if(blank){AC.at=d.updated;acSave();closeAcct();bkApply(JSON.stringify(d.data));return}AC_PEND=d;AC_MODE='choose';acRender();return}
-    await pushNow();closeAcct();acctUi();toast(AC_MODE==='up'?'Account created. You’re backed up':'Signed in. You’re backed up')}
+    await pushNow();closeAcct();acctUi();renderDay();toast(AC_MODE==='up'?'Account created. You’re backed up':'Signed in. You’re backed up')}
   catch(e){acRender(e.message)}}
 $('#acct').addEventListener('click',async e=>{const id=e.target.id;
   if(id==='acct'||id==='acClose')closeAcct();
