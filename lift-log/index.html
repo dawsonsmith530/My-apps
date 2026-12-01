@@ -539,7 +539,8 @@ const nm=()=>((S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]||'';
 // adds the user's first name to the mascot's line: "Good job, Dawson!"
 const withName=m=>{const n=nm();if(!n||m.includes(n))return m;const p=(m.match(/[.!?]$/)||['!'])[0];return m.replace(/[.!?]$/,'')+`, ${n}${p}`};
 const restLine=()=>withName(dayPick(LINES.rest,'rest'));
-const POSE={flex:'mascot.png',ready:'mascot-ready.png',cheer:'mascot-cheer.png',nudge:'mascot-nudge.png',encourage:'mascot-encourage.png',proud:'mascot-proud.png',fuel:'mascot-fuel.png',think:'mascot-think.png',victory:'mascot-victory.png',rest:'mascot-rest.png'};
+// Only the two original poses are in use for now. When rebuilt art arrives, add each file back here (mascot-ready.png, mascot-cheer.png, …).
+const POSE={flex:'mascot.png',ready:'mascot.png',cheer:'mascot.png',nudge:'mascot.png',encourage:'mascot.png',proud:'mascot.png',fuel:'mascot.png',think:'mascot.png',victory:'mascot.png',rest:'mascot-rest.png'};
 // coaches: each is a full set of the same poses. A coach shows up in onboarding and Settings once its art is in place (ready:true).
 // Female coach art goes in as mascot-f.png, mascot-f-ready.png, mascot-f-cheer.png … (same names with "-f").
 const COACHES={m:{label:'Him',ready:true,file:f=>f},f:{label:'Her',ready:false,file:f=>f.replace(/^mascot/,'mascot-f')}};
