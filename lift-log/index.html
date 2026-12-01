@@ -418,6 +418,12 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+/* focus mode: one exercise open at a time */
+.ex.exc{padding:0;margin:8px 0}.exrow{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;color:var(--ink);text-align:left;padding:14px 16px;font:inherit;cursor:pointer;min-height:64px}
+.exrow .exn{width:30px;height:30px;border-radius:50%;border:1.5px solid #3a3a42;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none;color:var(--mute)}
+.exrow b{display:block;font-size:17px;font-weight:700;line-height:1.25}.exrow small{display:block;color:var(--mute);font-size:13.5px;margin-top:1px}.exrow .car2{margin-left:auto;color:var(--mute);font-size:22px;flex:none}
+.exc.done .exn{background:var(--ok);border-color:var(--ok);color:#0a0a0c}.exc.done b{color:var(--mute)}.exc.part .exn{border-color:var(--ok);color:var(--ok)}
+.ex.exo{border-color:#34343d}.focnext{margin-top:14px}.wkdone{text-align:center;padding:16px}.wkdone b{display:block;font-size:19px;margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -1294,6 +1300,21 @@ function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st
   if(g==='habit'&&!S.sci.lvlSeen){const names=new Set(Object.values(S.plan).flatMap(d=>d.ex)),dates=new Set();names.forEach(n=>((S.lib[n]||{}).log||[]).forEach(e=>{if(e.date>=st)dates.add(e.date)}));
     if(dates.size>=12)return`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>${dates.size} workouts done. The habit is built! 🎉</b> Ready to pick a bigger goal?</p><div class="row" style="gap:8px"><button class="btn sm pri" id="lvlUp">Pick a new goal</button><button class="btn sm" id="lvlNo">Not yet</button></div></div>`}
   return''}
+// ---- focus mode: the next exercise is open, the rest show just their name until you get to them ----
+const focDate=()=>S.visit&&S.visit.day===sel?S.visit.date:todayIso;
+function exState(n){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=focDate();
+  if(ex.mob||isMob(n))return{st:((S.mobDone||{})[d]||{})[n]?'done':'todo'};
+  const L=(ex.log||[]).find(x=>x.date===d),ok=v=>v!==''&&v!=null,k=ex.sets.length;
+  if(!L)return{st:'todo'};const nd=ex.sets.filter((_,j)=>ok((L.w||[])[j])&&ok((L.r||[])[j])).length;
+  let top=null;ex.sets.forEach((_,j)=>{const w=(L.w||[])[j],r=(L.r||[])[j];if(ok(w)&&ok(r)&&(!top||+w>+top.w))top={w,r}});
+  return{st:nd>=k?'done':nd||(L.w||[]).some(ok)?'part':'todo',nd,k,top}}
+function focOpen(shown,AR){if(S.showAll||editing)return null;const v=S.visit&&S.visit.day===sel?S.visit:null;let cur=v&&v.foc;
+  if(!cur||!shown.includes(cur))cur=shown.find(n=>exState(n).st!=='done')||null;
+  const set=new Set();if(cur){set.add(cur);const tg=AR.tags[cur];if(tg&&shown.includes(tg[2]))set.add(tg[2])}return{cur,set}}
+function focSet(n){if(!S.visit||S.visit.day!==sel)startVisit();S.visit.foc=n;save()}
+function focNext(from,shown){const i=shown.indexOf(from),AR=arrange(),pair=(AR.tags[from]||[])[2];const skip=x=>x===from||x===pair;
+  return shown.slice(i+1).find(n=>!skip(n)&&exState(n).st!=='done')||shown.find(n=>!skip(n)&&exState(n).st!=='done')||null}
+function focGo(n,quiet){focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-16;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
 function renderDay(){
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
@@ -1322,14 +1343,20 @@ function renderDay(){
     const shown=shownList();{const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}
     const AR=arrange(),cfg=dayCfg(sel),fmtM=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
-    h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button></div>`;
+    h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button></div>`;
     if(AR.fill.length)h+=`<p class="note" style="margin:0 2px 12px">Added ${AR.fill.length} move${AR.fill.length>1?'s':''} to fill ${fmtM(cfg.min)}, picked for the muscles that need it this week and kept off what you train tomorrow.${Object.keys(cfg.skip||{}).length||(cfg.freeze&&cfg.freeze.date===todayIso)?` <button class="lnk" id="unskip">Reset removed moves</button>`:''}</p>`;
     if(AR.cut.length)h+=`<p class="note" style="margin:0 2px 12px">To fit ${fmtM(cfg.min)}, skipping ${AR.cut.map(esc).join(', ')}. <button class="lnk" id="cutAll">Show all</button></p>`;
     h+=tipHtml(shown);
-    const SKP=skipMap();h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n]&&!SKP[AR.tags[n][2]]?AR.tags[n]:null,M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
+    const SKP=skipMap(),FO=focOpen(shown,AR);
+    if(FO&&!FO.cur&&shown.length)h+=`<div class="meal wkdone"><b>All ${shown.length} exercises logged 💪</b><small style="color:var(--mute)">Tap any one to look back or fix a number.</small></div>`;
+    h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n]&&!SKP[AR.tags[n][2]]?AR.tags[n]:null,M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
-      return`${secH}<div class="ex${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(dn(n))}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${hasUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo changes to ${esc(dn(n))}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(dn(n))}">⋯</button></div>
+      if(FO&&!FO.set.has(n)){const X=exState(n),u=ex.unit==='min'?'min':ex.unit==='sec'||ex.mob||isMob(n)?'sec':'reps',rng=Array.isArray(rr)&&rr.length>1?`${rr[0]}–${rr[1]} ${u}`:'';
+        const sm=X.st==='done'?(X.top?`Done · best ${wTxt(ex,X.top.w)}${ex.bw&&!ex.wu?'':' lb'} × ${X.top.r}`:'Done'):X.st==='part'?`${X.nd||0} of ${X.k} sets logged`:`${ex.sets.length} set${ex.sets.length>1?'s':''}${rng?' · '+rng:''}`;
+        return`${secH}<div class="ex exc ${X.st}" data-i="${i}"><button class="exrow" data-foc="${esc(n)}" aria-label="Open ${esc(dn(n))}"><span class="exn">${X.st==='done'?'✓':tg?tg[0]+tg[1]:i+1}</span><span><b>${esc(dn(n))}</b><small>${sm}</small></span><span class="car2">›</span></button></div>`}
+      const nxt=FO?focNext(n,shown):null,lastOpen=FO&&(!tg||tg[1]===2||!FO.set.has(tg[2]));
+      return`${secH}<div class="ex${FO?' exo':''}${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(dn(n))}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${hasUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo changes to ${esc(dn(n))}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(dn(n))}">⋯</button></div>
       ${op?`<textarea class="ntxt" data-note="${esc(n)}" rows="3" placeholder="Notes: form cues, seat height, how it felt…" aria-label="Notes for ${esc(n)}">${esc(nt)}</textarea>`:''}
       ${main?`<p class="meta" style="margin:2px 0 0;color:var(--ok)">⇄ Swapped for ${esc(dn(main))} today · tap ⋯ to keep it</p>`:''}
       ${AR.fill.includes(n)?`<p class="meta fillb">＋ Added to fill your ${fmtM(cfg.min)} · <button class="lnk" data-act="unfill">Remove</button></p>`:''}
@@ -1340,7 +1367,7 @@ function renderDay(){
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
       ${ex.mob||isMob(n)?(()=>{const dn=((S.mobDone||{})[todayIso]||{})[n];const r=ex.rr||[30,45];return`<div class="mobrow"><span class="meta" style="margin:0">Hold ${r[0]}–${r[1]} sec · ${ex.sets.length} round${ex.sets.length>1?'s':''}</span><button class="chipb${dn?' on':''}" data-act="mobdone" aria-pressed="${!!dn}">${dn?'✓ Done':'Mark done'}</button></div>`})():
-      `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}</div>`}).join('');
+      `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${lastOpen?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:'Finish workout ✓'}</button>`:''}</div>`}).join('');
     {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(n)}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
   }
   $('#day').innerHTML=h;
@@ -1428,6 +1455,9 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlUp'){S.sci.lvlSeen=1;save();openProgs(false);HX.mode='sci';hxRender();return}
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
+  if(t.id==='allBtn'){S.showAll=!S.showAll;save();renderDay();toast(S.showAll?'Showing every exercise':'One exercise at a time');return}
+  {const f=t.closest('[data-foc]');if(f){focGo(f.dataset.foc,true);return}}
+  {const f=t.closest('[data-focnext]');if(f){const n=f.dataset.focnext,v=S.visit;if(v&&v.cur===n){commitEx(n)}const nx=focNext(n,shownList());if(nx)focGo(nx);else{focGo(null);window.scrollTo({top:0,behavior:'smooth'});mascotPop('Workout done. Nice work!','victory')}return}}
   if(t.dataset.tip){(S.tips=S.tips||{})[t.dataset.tip]=1;save();renderDay();return}
   const b=t.closest('[data-act]');if(!b||b.dataset.act!=='undo1')disarmUndo();if(!b)return;if(undoPick&&!['upk','updone','undo1'].includes(b.dataset.act)){undoPick=null}
   if(b.dataset.act==='fix'){b.closest('.set').classList.toggle('fix');return}
@@ -3389,6 +3419,10 @@ $('#home').addEventListener('submit',e=>{e.preventDefault();const i=e.target.que
   S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody();renderHome();toast('Weight logged');checkGain();renderMeals()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pw]');if(!b)return;goTab(b.dataset.pw)});
 $('#day').addEventListener('input',wkSeen);
+$('#day').addEventListener('change',e=>{const t=e.target;if(editing||S.showAll||!t.matches||!t.matches('input[data-k=cr],input[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;
+  const n=exAt(+el.dataset.i);setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#day .ex')&&exAt(+a.closest('.ex').dataset.i)===n)return;
+    if(exState(n).st!=='done')return;const shown=shownList(),AR=arrange(),pr=(AR.tags[n]||[])[2];if(pr&&shown.includes(pr)&&exState(pr).st!=='done')return;
+    const v=S.visit;if(v&&v.foc&&v.foc!==n&&v.foc!==pr)return;const nx=focNext(n,shown);if(nx)focGo(nx)},700)});
 function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();renderGym();gymTabUi();sampleUI();renderHome()}
 if(S.dswaps&&S.dswaps.some(x=>todayIso>x.until)){if(S.visit)commitVisit();unswapDays(false)}
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
@@ -3430,7 +3464,7 @@ $('#tour').addEventListener('click',e=>{if(e.target.id==='tour'){closeTour();ret
 const GUIDE=[['Home',[
   ['🏠','Your day at a glance','<p>FORM opens on Home: today\'s workout, food left for the day, your weight and your gym pass. Tap any card to jump straight there. Mid-workout? FORM reopens right on your workout.</p>','home']]],
  ['Workouts',[
-  ['🏋️','Log a workout','<p>Open the Workout tab. Today\'s exercises are listed with a rep target (🎯) and rest time. Type the weight and reps for each set. Numbers save as you go.</p><p>Your first session becomes the <b>Baseline</b>: the starting point every later session is compared to.</p>','today'],
+  ['🏋️','Log a workout','<p>Open the Workout tab. Today\'s exercises are listed with a rep target (🎯) and rest time. Type the weight and reps for each set. Numbers save as you go.</p><p>One exercise is open at a time. Fill in its last set and the next one opens by itself, or tap <b>Next</b>. Tap any exercise in the list to jump to it, or tap <b>☰ Show all</b> to see everything at once.</p><p>Your first session becomes the <b>Baseline</b>: the starting point every later session is compared to.</p>','today'],
   ['📈','Progress tags','<p><b style="color:var(--ok)">↑ +5 lb</b> you beat last time. <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions. <b style="color:#f0b45e">↓ off best</b> below your best. <b style="color:var(--ok)">Next time</b> you hit the top of the range, so add weight.</p><p>Stuck 3+ sessions? A plateau tip appears under the exercise (turn them off in Settings).</p>','today'],
   ['⋯','Swap, skip or rename','<p>Tap ⋯ on an exercise to swap in a backup when equipment is busy (today only or for good), skip it for today, rename it, or see how to do it with a demo.</p>','today'],
   ['↶','Undo and fix mistakes','<p>Typed something wrong? Tap ↶ on the exercise to see every change, then tap one to undo just that. It also lists sessions from the past week, so you can remove one logged by mistake.</p>','today'],
