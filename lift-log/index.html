@@ -1219,7 +1219,14 @@ const rec=()=>M.days[mDate]||(M.days[mDate]={plan:curPlan().id,eaten:{},extras:[
 const allItems=p=>p.meals.flatMap(m=>m.items);
 // swap for today: r.swap[itemId] = the food eaten instead (its own amount and macros)
 const mSwap=(r,x)=>r&&r.swap&&r.swap[x.id];
-const eatenTotals=(p,r)=>addUp([...allItems(p).filter(x=>r.eaten[x.id]).map(x=>{const w=mSwap(r,x);return w?{...w,k:r.eaten[x.id]}:{...x,k:r.eaten[x.id]*((r.fac||{})[x.id]??1)}}),...(r.extras||[])]);
+// What you ate is saved on the day itself: each checked-off food keeps a copy of its name and macros at that moment (r.snap),
+// so later plan changes (permanent swaps, Qty, AI clean-up, edits, deleting a food) never rewrite past days.
+// Today-only swaps are saved on the day too (r.swap). The weight coach averages these saved numbers.
+const snapItem=x=>({n:x.n,q:x.q,u:x.u,cal:+x.cal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0});
+const eatenTotals=(p,r)=>{const items=allItems(p),L=Object.keys(r.eaten||{}).filter(id=>r.eaten[id]).map(id=>{const k=r.eaten[id],w=r.swap&&r.swap[id];if(w)return{...w,k};
+    const x=(r.snap&&r.snap[id])||items.find(y=>y.id===id);return x?{...x,k:k*((r.fac||{})[id]??1)}:null}).filter(Boolean);return addUp([...L,...(r.extras||[])])};
+if(!M.snap1){Object.entries(M.days||{}).forEach(([k,r])=>{if(k>todayIso||!r||!r.eaten)return;const p=planById(r.plan)||M.plans[0],items=allItems(p);r.snap=r.snap||{};
+  Object.keys(r.eaten).forEach(id=>{if(r.eaten[id]&&!r.snap[id]){const x=items.find(y=>y.id===id);if(x)r.snap[id]=snapItem(x)}})});M.snap1=true;msave()}
 const por=k=>k===0.5?'½':k===1.5?'1½':k;
 function ideas(rem){if(rem.cal<60)return[];const R={p:Math.max(rem.p,0),c:Math.max(rem.c,0),f:Math.max(rem.f,0)};
   return IDEAS.filter(x=>x.cal<=rem.cal+60).map(x=>{const use=8*Math.min(x.p,R.p)+4*Math.min(x.c,R.c)+9*Math.min(x.f,R.f),over=4*Math.max(0,x.p-R.p)+4*Math.max(0,x.c-R.c)+9*Math.max(0,x.f-R.f);return{x,s:use-1.5*over}})
@@ -1857,12 +1864,12 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
   if(!a||a==='wmopen')return;if(a!=='delplan')delArm=false;
   const r=['tog','por','mealall','addidea','delx'].includes(a)?rec():null;
   switch(a){
-    case'tog':{const id=row.dataset.id;if(r.eaten[id]){delete r.eaten[id];if(r.fac)delete r.fac[id]}else{freeze(p,r,[id]);r.eaten[id]=1}break}
+    case'tog':{const id=row.dataset.id;if(r.eaten[id]){delete r.eaten[id];if(r.fac)delete r.fac[id];if(r.snap)delete r.snap[id]}else{freeze(p,r,[id]);r.eaten[id]=1;const x=allItems(p).find(y=>y.id===id);if(x)(r.snap=r.snap||{})[id]=snapItem(x)}break}
     case'state':{const x=allItems(p).find(i=>i.id===row.dataset.id);if(x){setState(x,b.dataset.st);toast(`Weighing ${x.n.split(',')[0]} ${x.st}: ${fmt(x.q)} g`)}break}
     case'qty':{SH.qid=row.dataset.id;SH.qn=null;SH.qg=null;openSheet('qty');return}
     case'qm':case'qp':{const x=allItems(p).find(i=>i.id===row.dataset.id);if(x){const q=+x.q||0,nq=a==='qp'?Math.floor(q)+1:(q>1?Math.ceil(q)-1:q);if(nq!==q){setQ(x,nq);toast(`${x.n.split(',')[0]}: ${fmt(nq)} ${unitLabel(x.u,nq)} · ${fmt(x.cal)} cal`)}}break}
     case'por':{const id=row.dataset.id,c=[1,1.5,2,0.5];r.eaten[id]=c[(c.indexOf(r.eaten[id])+1)%c.length];break}
-    case'mealall':{const m=p.meals.find(x=>x.id===t.closest('[data-meal]').dataset.meal),all=m.items.every(x=>r.eaten[x.id]);if(all)m.items.forEach(x=>{delete r.eaten[x.id];if(r.fac)delete r.fac[x.id]});else{const ids=m.items.filter(x=>!r.eaten[x.id]).map(x=>x.id);freeze(p,r,ids);ids.forEach(id=>r.eaten[id]=1)}break}
+    case'mealall':{const m=p.meals.find(x=>x.id===t.closest('[data-meal]').dataset.meal),all=m.items.every(x=>r.eaten[x.id]);if(all)m.items.forEach(x=>{delete r.eaten[x.id];if(r.fac)delete r.fac[x.id];if(r.snap)delete r.snap[x.id]});else{const ids=m.items.filter(x=>!r.eaten[x.id]).map(x=>x.id);freeze(p,r,ids);r.snap=r.snap||{};ids.forEach(id=>{r.eaten[id]=1;const x=m.items.find(y=>y.id===id);if(x)r.snap[id]=snapItem(x)})}break}
     case'addidea':{const f=IDEAS.find(x=>x.n===b.dataset.n);if(f){r.extras.push({id:uid(),n:`${f.n} (${amt(f)})`,cal:f.cal,p:f.p,c:f.c,f:f.f});toast('Added '+f.n)}break}
     case'delx':r.extras=r.extras.filter(x=>x.id!==row.dataset.x);break;
     case'prev':{const d=new Date(mDate+'T12:00');d.setDate(d.getDate()-1);mDate=iso(d);break}
