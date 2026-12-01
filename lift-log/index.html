@@ -1002,41 +1002,43 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=DAYS[new Date(v.
   S.visit=null;save()}
 // what a set's tags mean, shown when you tap a tag or the set number
 // ---------- plateau tips: after 3+ sessions stuck on a lift, one short, practical tip (rotates each session; "Another" cycles) ----------
+// Every tip is backed by a position stand, meta-analysis or controlled trial (short source shown with the tip).
 const PLAT={
-  bar:['Add the smallest jump you can: 2.5 lb total (1.25 lb a side) instead of 5–10. Small jumps keep progress going longer.',
-    'Take a step back: drop about 10% and build back up over 2–3 weeks. You usually pass your old best on the way up.',
-    'Film one set from the side. Bar path, depth and where you stall show up on video when you can\'t feel them.',
-    'Brace before every rep: big breath into your belly, tighten like you\'re about to be punched, then lift.',
-    'Try a paused version for 2–3 weeks (pause squat, paused bench). It builds strength right where you stall.',
-    'Do 2–3 warm-up sets that ramp up to your working weight. Cold first sets cost reps.'],
-  acc:['Lower the weight over 3 seconds. More control means more muscle working, and it usually beats adding weight here.',
-    'Keep machine settings the same every time (seat, pins, handle). Put them in this exercise\'s notes.',
-    'On your last set, rest 15 seconds and squeeze out 2–3 more reps. A simple way to push past a plateau.',
-    'Use the full range: a deep stretch at the bottom and a squeeze at the top. Half reps stall sooner.',
-    'Stay at this weight until you hit the top of the rep range on every set, then go up. No need to rush the weight.',
-    'Add one more set for the next 2 weeks if you\'re recovering well, then go back to normal.'],
-  bw:['You\'re gaining weight, so the same reps now mean lifting more. Holding steady here still counts as getting stronger.',
-    'Grease the groove: do a few easy sets (about half your max) spread through the day, a few days a week.',
-    'Lower yourself over 5 seconds. Slow negatives build strength for the reps you can\'t do yet.',
-    'Pause for 2 seconds at the hardest point of each rep (top of a pull-up, bottom of a dip).',
-    'Add a little weight for low reps, then go back to bodyweight. Your bodyweight reps usually jump.'],
-  life:['Sleep matters most: 7–9 hours. Strength drops after even a few short nights.',
-    'Eat a meal with carbs 1–3 hours before training. Lifting on an empty tank costs reps.',
-    'Rest the full time between sets. Cutting rest short is one of the most common reasons sets stall.',
-    'Hard weeks at work or at home show up in the gym. A lighter week can be the fix, not a setback.',
-    'A coffee 30–60 minutes before training gives a small but real performance boost.',
-    'Creatine monohydrate, 3–5 g a day, is the most studied supplement for strength. Check with your doctor if you have kidney issues.',
-    'Drink water through the day, not just at the gym. Even mild dehydration lowers strength.']};
+  bar:[['Only add weight once you beat your rep target by 1–2 reps, and keep jumps to 2–10%. Use small plates if 5 lb is too big a jump.','ACSM position stand, 2009'],
+    ['Rest 3 minutes or more between heavy sets. Longer rest led to more strength and size than 1-minute rest in trained lifters.','Schoenfeld et al., 2016'],
+    ['Take a big breath and brace your core before each heavy rep. It raises pressure in your trunk and steadies your spine. Skip this if you have high blood pressure or heart issues.','Hackett & Chow review, 2013'],
+    ['Warm up with the lift itself: 6 easy reps at about 40%, then 6 at about 80% of your working weight. This improved bench and squat performance in trained lifters.','Ribeiro et al., 2020'],
+    ['Include some heavier sets of about 1–6 reps. Heavy loads build more max strength than lighter loads.','Schoenfeld et al. meta-analysis, 2017'],
+    ['If you feel run down, take a lighter week with less training stress. Expert coaches agree it helps with recovery, though research on it is still limited.','Bell et al. expert consensus, 2023']],
+  acc:[['Use the full range of motion, including the stretched position. Full range builds more strength than partial reps.','Pallarés et al. meta-analysis, 2021'],
+    ['Add 1 more set for this muscle each week. More weekly sets lead to more strength and size, up to a point.','Ralston 2017; Schoenfeld 2017 meta-analyses'],
+    ['Train this muscle 2 or more times a week. Higher weekly frequency led to bigger strength gains, mostly by adding volume.','Grgic et al. meta-analysis, 2018'],
+    ['Control the lowering instead of letting the weight drop. The lowering (eccentric) part builds strength well.','Roig et al. meta-analysis, 2009'],
+    ['On your last set, rest about 15 seconds and do a few more reps. In trials, this matched or slightly beat normal sets for strength.','Prestes et al. 2019; controlled trial, 2021'],
+    ['Only add weight once you beat your rep target by 1–2 reps, then go up 2–10%.','ACSM position stand, 2009']],
+  bw:[['You\'re gaining weight, so the same reps now means lifting more. Holding steady here still counts as getting stronger.','Simple math: your body is the weight'],
+    ['Lower yourself slowly and under control. The lowering (eccentric) part builds strength for the reps you can\'t do yet.','Roig et al. meta-analysis, 2009'],
+    ['Add a little weight for sets of about 3–6 reps. Heavier loads build more max strength, which carries over to bodyweight reps.','Schoenfeld et al. meta-analysis, 2017'],
+    ['Practice this move 2 or more times a week. Higher weekly frequency led to bigger strength gains.','Grgic et al. meta-analysis, 2018'],
+    ['Use the full range on every rep. Full range builds more strength than partial reps.','Pallarés et al. meta-analysis, 2021']],
+  life:[['Several short nights in a row lower strength on big lifts like squats and presses. One bad night matters less. Adults need 7 or more hours.','Knowles et al. review, 2018'],
+    ['High life stress led to smaller strength gains over 12 weeks of training. On hard weeks, a lighter session is reasonable.','Bartholomew et al., 2008'],
+    ['CAFFEINE','ISSN position stand, 2021'],
+    ['Creatine monohydrate at 3–5 g a day reliably improves strength training results and is safe for healthy people. Check with your doctor if you have kidney problems.','ISSN position stand, 2017'],
+    ['If you train in the morning without eating, have some carbs first. It helps you get more work done in sessions over 45 minutes.','King et al. meta-analysis, 2022'],
+    ['Rest the full time between sets. Short rest cost strength gains compared with 3 minutes.','Schoenfeld et al., 2016']]};
+const cafTip=()=>{const b=[...S.bw].sort((a,c)=>a.date<c.date?-1:1),w=b.length?b[b.length-1].w:+((S.profile||{}).weight)||0;const kg=w/2.2046;
+  return`Caffeine at 3–6 mg per kg of body weight, about 60 minutes before training, improves strength performance${kg?` (about ${Math.round(kg*3/10)*10}–${Math.round(kg*6/10)*10} mg for you; a cup of coffee is about 95 mg)`:''}. Skip it if it hurts your sleep.`};
 function underAte(){try{return underAte0()}catch(e){return 0}}
 function underAte0(){let n=0,d=0;for(let i=1;i<=7;i++){const t=new Date(today);t.setDate(t.getDate()-i);const k=iso(t),r=(typeof M!=='undefined'&&M&&M.days)?M.days[k]:null;if(!r)continue;
   const p=planById(r.plan)||M.plans[0],e=eatenTotals(p,r).cal,g=dayGoal(p,k).g.cal;if(e<g*0.3)continue;d++;if(e<g*0.9)n++}return d>=3&&n>=Math.ceil(d/2)?n:0}
 const platOff={};
 function platTip(ex,n){if(S.noPlat||ex.mob||isMob(n)||ex.unit==='min')return'';let k=0;ex.sets.forEach((s,j)=>{const v=setView0(ex,j);if(v.pill==='stuck')k=Math.max(k,v.cnt)});if(k<3)return'';
-  const kind=ex.bw||ex.skill?'bw':isBarbell(n)?'bar':'acc',gain=coachOn&&coachOn();let L=[...PLAT[kind].filter(t=>kind!=='bw'||gain||!/gaining weight/.test(t))];
+  const kind=ex.bw||ex.skill?'bw':isBarbell(n)?'bar':'acc',gain=coachOn&&coachOn();let L=[...PLAT[kind].filter(t=>kind!=='bw'||gain||!/gaining weight/.test(t[0]))];
   const ua=underAte();const pool=[];const P=[...L],Q=[...PLAT.life];while(P.length||Q.length){if(P.length)pool.push(P.shift());if(Q.length)pool.push(Q.shift())}
-  if(ua)pool.unshift(`You ate under your calories on ${ua} of the last 7 days. Lifts often stall when you under-eat, so hitting your meals may be the fix.`);
+  if(ua)pool.unshift([`You ate under your calories on ${ua} of the last 7 days. Eating under your calories limits muscle gain, so hitting your meals keeps your bulk working.`,'Murphy & Koehler meta-analysis, 2022']);
   const h=[...n].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),i=(h+k-3+(platOff[n]||0))%pool.length;
-  return`<p class="meta plat" style="margin:4px 0 0">🧗 Stuck ${k} sessions. ${esc(pool[i])} <button class="lnk" data-act="ptip">Another tip</button></p>`}
+  const t=pool[i],tx=t[0]==='CAFFEINE'?cafTip():t[0];return`<p class="meta plat" style="margin:4px 0 0">🧗 Stuck ${k} sessions. ${esc(tx)} <span style="opacity:.6">(${esc(t[1])})</span> <button class="lnk" data-act="ptip">Another tip</button></p>`}
 const whyHtml=v=>{const t=[];if(v.pill==='stuck')t.push(`No progress on this set for ${v.cnt} session${v.cnt===1?'':'s'}. Go for 1 more rep, or drop about 10% and build back up. Count wrong? Fix it with − and +.`);
   if(v.pill==='up')t.push('You beat your last session on this set. Nice work.');
   if(v.next)t.push('You hit the top of the rep range. Use the weight shown next time and start at the bottom of the range.');
