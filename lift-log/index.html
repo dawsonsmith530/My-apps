@@ -1195,7 +1195,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=!v.fix&&DAYS[new
   const skip=n=>{const ex=S.lib[n];if(ex&&ex.alt&&plan.includes(ex.alt)&&!used(n))return true;return plan.some(m=>m!==n&&(S.lib[m]||{}).alt===n&&used(m)&&!used(n))};
   plan.forEach(n=>{const ex=S.lib[n];if(!ex)return;const d=v.reopen[n]||v.date,{w,r}=vals(ex);if(!w.some(x=>x!==''))return;if(skip(n)&&!v.edited[n]&&!v.reopen[n])return;
     if(v.edited[n]||v.reopen[n]){liveLog(n);return}
-    if(sched&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date)){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
+    if(sched&&used(n)&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date)){ex.log.push({date:d,w,r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
   // finalize every live session from this visit; first sessions become the Baseline
   Object.keys(S.lib).forEach(n=>{if(finalizeEx(n,v)){const ex=S.lib[n];if(v.fix){const L=ex.log[ex.log.length-1];if(L)ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''})}else toBaseline(ex)}});
   S.visit=null;save()}
@@ -1314,7 +1314,8 @@ function focOpen(shown,AR){if(S.showAll||editing)return null;const v=S.visit&&S.
 function focSet(n){if(!S.visit||S.visit.day!==sel)startVisit();S.visit.foc=n;save()}
 function focNext(from,shown){const i=shown.indexOf(from),AR=arrange(),pair=(AR.tags[from]||[])[2];const skip=x=>x===from||x===pair;
   return shown.slice(i+1).find(n=>!skip(n)&&exState(n).st!=='done')||shown.find(n=>!skip(n)&&exState(n).st!=='done')||null}
-function focGo(n,quiet){focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-16;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
+const safeTop=()=>{let e=document.getElementById('satop');if(!e){e=document.createElement('div');e.id='satop';e.style.cssText='position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';document.body.appendChild(e)}return e.offsetHeight||0};
+function focGo(n,quiet){focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-safeTop()-20;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
 function renderDay(){
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
@@ -3506,6 +3507,10 @@ const coachUp=()=>{const b=$('#setCoach'),r=readyCoaches();if(!b)return;b.hidden
 $('#setCoach').addEventListener('click',()=>{const r=readyCoaches();if(!S.profile)return;S.profile.coach=r[(r.indexOf(coachK())+1)%r.length];save();coachUp();renderAll();mascotPop('Let\'s get to work!','cheer')});
 $('#setGym').addEventListener('click',()=>{delete S.gymOff;save();gymTabUi();$('#settings').hidden=true;document.body.style.overflow='';document.querySelector('nav [data-v=gym]').click()});
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openGuide()});
+if(!S.ghostFix){try{let gone=0;const cur=S.visit;Object.entries(S.lib).forEach(([n,ex])=>{const L=ex.log||[];
+    for(let i=L.length-1;i>0;i--){const x=L[i];if(x.live||x.date<'2026-11-30'||x.date>'2026-12-02')continue;if(cur&&cur.date===x.date&&(cur.edited[n]||(cur.touched||{})[n]))continue;
+      const prev=L.slice(0,i).filter(y=>y.date<x.date).sort((a,b)=>a.date<b.date?-1:1).pop();if(prev&&JSON.stringify(prev.w)===JSON.stringify(x.w)&&JSON.stringify(prev.r)===JSON.stringify(x.r)){L.splice(i,1);gone++}}});
+    S.ghostFix=1;save();if(gone)setTimeout(()=>{renderAll();toast('Fixed: removed sessions that were saved without you logging them')},300)}catch(e){S.ghostFix=1}}
 checkGain();
 // one-time cleanup: notes the app pre-filled from plans move to the plan tip line; notes you wrote stay
 Object.entries(S.lib).forEach(([n,e])=>{if(isMob(n)&&!e.mob){e.mob=true;e.unit='sec'}});
