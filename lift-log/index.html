@@ -483,7 +483,7 @@ nav button[hidden]{display:none}
     <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
     <button class="btn wide" id="setCoach" hidden></button><button class="btn wide" id="setGym" hidden>Show the Gym pass tab</button><button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
-    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button>
+    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button><button class="btn wide" id="setExTip" aria-pressed="true" style="margin-top:8px">Exercise tips: On</button>
     <button class="btn wide" id="setTips">Show tips again</button>
     <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
     <span class="cap" style="margin:16px 0 6px">Backup</span>
@@ -1254,6 +1254,17 @@ function underAte(){try{return underAte0()}catch(e){return 0}}
 function underAte0(){let n=0,d=0;for(let i=1;i<=7;i++){const t=new Date(today);t.setDate(t.getDate()-i);const k=iso(t),r=(typeof M!=='undefined'&&M&&M.days)?M.days[k]:null;if(!r)continue;
   const p=planById(r.plan)||M.plans[0],e=eatenTotals(p,r).cal,g=dayGoal(p,k).g.cal;if(e<g*0.3)continue;d++;if(e<g*0.9)n++}return d>=3&&n>=Math.ceil(d/2)?n:0}
 const platOff={};
+// one short, research-backed tip for the exercise you're on (only on the open exercise; picks what fits: top of range, compound or isolation)
+const EXTIP={prog:['You hit the top of your rep range. Add the smallest jump (about 2–10%) next time and build the reps back up.','ACSM position stand, 2009'],
+  rest:['On big compound lifts, resting 2–3+ minutes between sets led to more strength and muscle than resting 1 minute.','Schoenfeld et al., 2016'],
+  fail:['Take most working sets to within about 1–3 reps of failure. Sets stopped far short build less muscle.','Refalo et al. meta-analysis, 2023'],
+  rom:['Use a full range of motion, including the stretched position. It generally builds more muscle than partial reps.','Schoenfeld & Grgic review, 2020'],
+  tempo:['Lower the weight under control. Rep speeds from about 0.5 to 8 seconds build muscle similarly, so no need to go super slow.','Schoenfeld et al. meta-analysis, 2015'],
+  vol:['About 10 or more hard sets per muscle each week tends to build more muscle than fewer sets.','Schoenfeld et al. meta-analysis, 2017']};
+function exTip(ex,n){if(S.noExTip||editing||ex.mob||isMob(n)||ex.unit==='min'||ex.unit==='sec'||ex.skill)return'';
+  if(ex.sets.some((_,j)=>setView(ex,j).next))return exTipHtml('prog');const loc=exOf(n),comp=(loc&&loc.mc==='compound')||isBarbell(n);
+  const pool=ex.bw?['fail','rom','vol']:comp?['rest','fail','rom','vol']:['tempo','rom','fail','vol'],h=[...(n+todayIso)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);return exTipHtml(pool[h%pool.length])}
+const exTipHtml=k=>`<p class="meta plat" style="margin:4px 0 0">💡 ${esc(EXTIP[k][0])} <span style="opacity:.7">(${esc(EXTIP[k][1])})</span> <button class="lnk" data-act="noextip">Hide tips</button></p>`;
 function platTip(ex,n){if(S.noPlat||ex.mob||isMob(n)||ex.unit==='min')return'';let k=0;ex.sets.forEach((s,j)=>{const v=setView0(ex,j);if(v.pill==='stuck')k=Math.max(k,v.cnt)});if(k<3)return'';
   const kind=ex.bw||ex.skill?'bw':isBarbell(n)?'bar':'acc',gain=coachOn&&coachOn();let L=[...PLAT[kind].filter(t=>kind!=='bw'||gain||!/gaining weight/.test(t[0]))];
   const ua=underAte();const pool=[];const P=[...L],Q=[...PLAT.life];while(P.length||Q.length){if(P.length)pool.push(P.shift());if(Q.length)pool.push(Q.shift())}
@@ -1306,7 +1317,7 @@ document.addEventListener('click',e=>{if(e.target.id==='instGo'&&instEvt){instEv
 // first-visit coach tips: one short card per screen, shown once, gone after "Got it"
 const ctipHtml=(k,mood,msg)=>(S.tips||{})['c_'+k]?'':`<div class="ctip" data-ctipbox="${k}"><img src="${poseSrc(mood)}" alt=""><p>${msg}</p><button class="btn sm" data-ctip="${k}">Got it</button></div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ctip]');if(!b)return;(S.tips=S.tips||{})['c_'+b.dataset.ctip]=1;save();const box=b.closest('.ctip');if(box)box.remove()});
-function tipHtml(shown){const seen=S.tips||{},t=TIPS.find(x=>!seen[x[0]]&&(!x[2]||x[2](shown)));if(!t)return'';
+function tipHtml(shown){return'';const seen=S.tips||{},t=TIPS.find(x=>!seen[x[0]]&&(!x[2]||x[2](shown)));if(!t)return'';
   return`<div class="tip"><p>💡 ${esc(t[1])}</p><button class="btn sm" data-tip="${t[0]}">Got it</button></div>`}
 const CHIPAB={shoulders:'Delts',conditioning:'Cardio',dynamic:'Full',hamstrings:'Hams',posterior:'Legs'};
 const chipName=l=>{let t=(l||'').replace(/\s*[(:+&].*$/,'').replace(/ body\b/i,'').replace(/ [A-C]$/,'').trim();if(t.length>6)t=t.split(' ')[0];const ab=CHIPAB[t.toLowerCase()];if(ab)return ab;return t.length>6?t.slice(0,5)+'.':t};
@@ -1385,7 +1396,7 @@ function renderDay(){
       ${AR.fill.includes(n)?`<p class="meta fillb">＋ Added to fill your ${fmtM(cfg.min)} · <button class="lnk" data-act="unfill">Remove</button></p>`:''}
       ${!ex.log.length&&!ex.mob?(()=>{const hp=prevHint(n);return hp?`<p class="meta" style="margin:2px 0 0">↺ On another plan you did about ${hp.w?hp.w+' lb × ':''}${hp.r} ${hp.unit==='sec'?'sec':hp.unit==='min'?'min':'reps'} (${nice(hp.date)}). Use it as a rough start.</p>`:''})():''}
       ${tgtHtml(ex,rr)}
-      ${platTip(ex,n)}
+      ${platTip(ex,n)||(FO?exTip(ex,n):'')}
       ${usesAssist(ex)?`<p class="meta" style="margin:2px 0 0">−lb = help from a band or machine. Less help means you're getting stronger.</p>`:''}
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
@@ -1496,6 +1507,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el&&!c.session){const row=el.querySelector(`.set[data-s="${c.j}"]`);const t=row&&(c.k==='adj'?row.querySelector('.step'):(row.querySelector(`[data-k="${c.k}"]`)||row.querySelector('.bwb')));const L=t&&(t.closest('label')||t);if(L){L.classList.remove('flash');void L.offsetWidth;L.classList.add('flash')}}}return}
   if(b.dataset.act==='undo1'){openUndo(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='mobdone'){const n=exAt(+b.closest('.ex').dataset.i),D=(S.mobDone=S.mobDone||{}),d=(D[todayIso]=D[todayIso]||{});if(d[n])delete d[n];else d[n]=1;Object.keys(D).forEach(k=>{if(k<todayIso&&Object.keys(D).length>30)delete D[k]});save();renderDay();return}
+  if(b.dataset.act==='noextip'){S.noExTip=1;save();renderDay();exTipUp();toast('Exercise tips hidden. Turn them back on in Settings.');return}
   if(b.dataset.act==='ptip'){const n=exAt(+b.closest('.ex').dataset.i);platOff[n]=(platOff[n]||0)+1;renderDay();return}
   if(b.dataset.act==='unfill'){const n=exAt(+b.closest('.ex').dataset.i),c=dayCfg(sel),AR=arrange();c.freeze={date:todayIso,min:c.min,list:AR.fill.filter(x=>x!==n)};save();renderDay();toast(`Removed ${dn(n)} for today. Nothing new gets added in its place.`);return}
   if(b.dataset.act==='more'){openActions(exAt(+b.closest('.ex').dataset.i));return}
@@ -3598,6 +3610,8 @@ $('#guide').addEventListener('click',e=>{if(e.target.id==='guide'||e.target.id==
   if(b.dataset.gd==='intro'){closeGuide();openTour(0)}else{closeGuide();const nb=document.querySelector(`nav [data-v=${b.dataset.tab}]`);if(nb)nb.click();window.scrollTo({top:0,behavior:'smooth'})}});
 const bigUp=()=>{document.documentElement.classList.toggle('big',!!S.bigText);const b=$('#setBig');if(b){b.textContent=`Larger text: ${S.bigText?'On':'Off'}`;b.setAttribute('aria-pressed',!!S.bigText)}};bigUp();
 $('#setBig').addEventListener('click',()=>{S.bigText=!S.bigText;save();bigUp()});
+const exTipUp=()=>{const b=$('#setExTip');if(b){b.textContent=`Exercise tips: ${S.noExTip?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noExTip)}};exTipUp();
+$('#setExTip').addEventListener('click',()=>{S.noExTip=!S.noExTip;save();exTipUp();renderDay();toast(S.noExTip?'Exercise tips off':'Exercise tips on')});
 const platUp=()=>{const b=$('#setPlat');if(b){b.textContent=`Plateau tips: ${S.noPlat?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noPlat)}};platUp();
 $('#setPlat').addEventListener('click',()=>{S.noPlat=!S.noPlat;save();platUp();renderDay();toast(S.noPlat?'Plateau tips off':'Plateau tips on')});
 $('#setEdit').addEventListener('click',()=>{closeSet();HX.view='editday';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()});
