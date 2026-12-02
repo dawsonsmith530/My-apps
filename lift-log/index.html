@@ -1733,11 +1733,30 @@ function portionChanges(p,tg){const orig=allItems(p),W=orig.map(x=>({id:x.id,n:x
   W.forEach(w=>{if(w.q!==w.q0)w.q=Math.round(w.q)});
   for(let it=0;it<3;it++)groups.forEach(([k,L])=>{const best=L.reduce((a,w)=>w.r[k]>a.r[k]?w:a),need=tg[k]-tot(k);best.q=Math.max(1,best.q+Math.round(need/best.r[k]))});
   return W.filter(w=>w.q!==w.q0).map(w=>({id:w.id,n:w.n,u:w.u,from:w.q0,to:w.q,f:w.q/w.q0}))}
+const PAIRED=/\bbuns?\b|\brolls?\b|tortilla|\bwraps?\b|cheese/i,MAINP=/patt|burger|chicken|beef|steak|pork|turkey|salmon|tuna|fish|shrimp|\begg|tofu/i;
+function refitPlan(p,tg){const items=allItems(p),mealOf={};p.meals.forEach(m=>m.items.forEach(x=>mealOf[x.id]=m));
+  const q0={},per={};items.forEach(x=>{q0[x.id]=+x.q;const q=+x.q||1;per[x.id]={cal:(+x.cal||0)/q,p:(+x.p||0)/q,c:(+x.c||0)/q,f:(+x.f||0)/q}});
+  // weighed foods (rice, oats, chicken…) flex between half and double their current amount
+  const Wt=items.filter(x=>+x.q>0&&['p','c','f'].some(k=>scalable(x,k))),groups=['c','f','p'].map(k=>[k,Wt.filter(x=>scalable(x,k))]).filter(([k,L])=>L.length&&tg[k]!=null);
+  // counted foods move by whole units (1 → 2 slices of bread). Main proteins, toppings/condiments, and buns or cheese that go with patties stay as they are.
+  const C=items.filter(x=>!isWt(x)&&+x.q>=1&&+x.cal>0&&!COND.test(x.n)&&!isAcc(x)&&!MAINP.test(x.n)&&!(PAIRED.test(x.n)&&mealOf[x.id].items.some(y=>/patt|burger/i.test(y.n))));
+  const tot=(q,k)=>items.reduce((a,x)=>a+per[x.id][k]*q[x.id],0);
+  const fitW=q=>{Wt.forEach(x=>q[x.id]=q0[x.id]);for(let it=0;it<40;it++)groups.forEach(([k,L])=>{const need=tg[k]-tot(q,k);if(Math.abs(need)<0.05)return;
+      const live=L.filter(x=>need>0?q[x.id]<q0[x.id]*2:q[x.id]>q0[x.id]*0.5);if(!live.length)return;const have=live.reduce((a,x)=>a+per[x.id][k]*q[x.id],0);if(!(have>0))return;
+      const r=1+need/have;live.forEach(x=>{q[x.id]=Math.min(q0[x.id]*2,Math.max(q0[x.id]*0.5,q[x.id]*r))})});return q};  // same % change for every food, so small ones don't get gutted
+  // how far off the goals are, plus a small cost for stretching weighed foods far from what you're used to, so whole-unit steps get used
+  const err=q=>['p','c','f'].reduce((a,k)=>{const g=+tg[k]||0;if(!g)return a;const d=(tot(q,k)-g)/g;return a+d*d},0)+[...Wt,...C].reduce((a,x)=>{const d=(q[x.id]-q0[x.id])*per[x.id].cal/100;return a+0.002*d*d},0);  // cost grows with the square of each food's calorie change, so a change gets shared out
+  let q=fitW({...q0}),E=err(q);
+  for(let guard=0;guard<12;guard++){let best=null;
+    C.forEach(x=>[1,-1].forEach(d=>{const nq=q[x.id]+d;if(nq<1||nq>Math.max(q0[x.id]+2,q0[x.id]*2))return;const t=fitW({...q,[x.id]:nq}),e=err(t);if(!best||e<best.e)best={e,t}}));
+    if(!best||best.e>E*0.95-1e-5)break;q=best.t;E=best.e}
+  const out=[];items.forEach(x=>{let nq=isWt(x)?Math.round(q[x.id]):q[x.id];if(nq!==q0[x.id]&&Math.abs(nq-q0[x.id])>=(isWt(x)?1:0.5)){setQ(x,nq);x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*nq/q0[x.id])} g cooked`);out.push({id:x.id,n:x.n,u:x.u,from:q0[x.id],to:nq})}});
+  return out}
 function previewTotals(p,ch){const m=new Map(ch.map(c=>[c.id,c.f]));return addUp(allItems(p).map(x=>{const f=m.get(x.id)||1;return{cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f}}))}
 function scaleItems(p,ch){ch.forEach(c=>{const x=allItems(p).find(i=>i.id===c.id);if(!x)return;['cal','p','c','f'].forEach(k=>x[k]=Math.round(x[k]*c.f*10)/10);x.q=c.to;x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*c.f)} g cooked`)})}
 function applyAdj(d){const W=trend().avg||curW(),before={},after={},items={};
   M.plans.forEach(p=>{before[p.id]={...p.goal};const ng=mk(PRO,fatFor(W),Math.max(0,Math.round(p.goal.c+d.dc)));
-    const ch=portionChanges(p,ng);items[p.id]=ch.map(c=>({...allItems(p).find(i=>i.id===c.id)}));scaleItems(p,ch);if(ch.length)ng.cal=Math.round(addUp(allItems(p)).cal);
+    items[p.id]=allItems(p).map(i=>({...i}));const ch=refitPlan(p,ng);if(ch.length)ng.cal=Math.round(addUp(allItems(p)).cal);
     p.goal=ng;after[p.id]={...p.goal}});
   if(d.maint)M.gain.maint=true;M.gain.last={date:todayIso};M.gain.hist.unshift({date:todayIso,dc:d.dc,why:d.why,maint:!!d.maint,before,after,items});M.gain.hist=M.gain.hist.slice(0,12);msave()}
 function undoAdj(){const h=M.gain.hist.shift();if(!h)return;M.plans.forEach(p=>{if(h.before[p.id])p.goal={...h.before[p.id]};(h.items&&h.items[p.id]||[]).forEach(o=>{const x=allItems(p).find(i=>i.id===o.id);if(x)Object.assign(x,o)})});if(h.maint)M.gain.maint=false;
@@ -2438,7 +2457,9 @@ function tasteHtml(p){const L=tasteCheck(p);
   <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm pri" data-act="aiclean">✨ AI clean-up</button><span class="note" style="flex-basis:100%;margin:2px 0 0;color:var(--mute)">Resizes portions across the whole plan so everything is in proportion, keeping your macros the same. You review it before anything changes.</span>${M.cleanUndo&&M.cleanUndo.pid===p.id?`<button class="btn sm" data-act="cleanundo">↩︎ Undo clean-up</button>`:''}</div></div>`}
 // how the plan's foods compare to its goals. The Tracker resizes weighed foods every day to land on the goals,
 // but counted foods (patties, slices, buns) stay as set, so a gap they cause is called out with what to change.
-function planGapHtml(p,t){const G=p.goal;if(!allItems(p).length)return'';
+function planGapHtml(p,t){const G=p.goal;if(!allItems(p).length)return'';const und=M.goalUndo&&M.goalUndo.pid===p.id?`<button class="btn sm" data-act="goalundo" style="margin:2px 0 8px">↩︎ Undo goal change</button>`:'';
+  return und+planGapCore(p,t)}
+function planGapCore(p,t){const G=p.goal;
   // what a normal day ends at once the Tracker has auto-adjusted (weighed foods resized, fatty extras like cheese trimmed)
   const e=projDay(p,{eaten:{},extras:[]},G).tot,off=['cal','p','c','f'].filter(k=>+G[k]>0&&Math.abs(e[k]-G[k])>OTOL[k]);
   if(!off.length)return`<p class="note" style="margin:4px 2px 10px;color:var(--ok)">✓ With daily auto-adjusting, your days land on your goals.</p>`;
@@ -2830,6 +2851,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'delsx':p.shop.extra=p.shop.extra.filter(x=>x.id!==row.dataset.sx);break;
     case'shopreset':p.shop.done={};p.shop.sent={};p.shop.extra.forEach(x=>x.done=false);break;
     case'aiclean':{const r=cleanPlan(p);aiWave(()=>{if(!r||!r.changes.length){toast('Your portions are already balanced');return}SH.clean=r;openSheet('clean')});return}
+    case'goalundo':{const u=M.goalUndo;if(u&&u.pid===p.id){p.meals=u.meals;if(u.goal)p.goal=u.goal;delete M.goalUndo;msave();renderMeals();toast('Goals and portions put back')}return}
     case'cleanundo':{const u=M.cleanUndo;if(u&&u.pid===p.id){p.meals=u.meals;delete M.cleanUndo;msave();renderMeals();toast('Clean-up undone')}return}
     case'tasteapply':case'tasteall':{const L=tasteCheck(p),pick=a==='tasteall'?L:[L[+b.dataset.i]];pick.forEach(s=>{if(!s)return;const x=allItems(p).find(y=>y.id===s.id);if(x)setQ(x,s.to);
         if(s.off){const y=allItems(p).find(z=>z.id===s.off.id);if(y)setQ(y,s.off.to)}});msave();renderMeals();toast(pick.length>1?'Taste fixes applied':'Applied');return}
@@ -2842,7 +2864,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
     case'delfood':p.meals[+t.closest('[data-mi]').dataset.mi].items.splice(+t.closest('[data-ii]').dataset.ii,1);break;
     case'delplan':if(!delArm){delArm=true;break}
       M.plans=M.plans.filter(x=>x.id!==p.id);M.active=M.plans[0].id;Object.values(M.days).forEach(d=>{if(d.plan===p.id)d.plan=M.active});delArm=false;mEdit=false;toast('Plan deleted');break;
-    case'doneedit':mEdit=false;break;
+    case'doneedit':mEdit=false;delete M.goalUndo;break;
     case'balance':M.balance=!M.balance;break;
     case'logfood':SH.treat=false;openSheet('search');return;
     case'treat':SH.treat=true;openSheet('search');return;
@@ -2875,11 +2897,20 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
   msave();renderMeals()});
 $('#meals').addEventListener('input',e=>{const t=e.target,p=curPlan();
   if(t.id==='pName'){if(t.value.trim())p.name=t.value.trim();msave();return}
-  if(t.dataset.gk){p.goal[t.dataset.gk]=+t.value||0;msave();return}
-  const mi=t.closest('[data-mi]');if(!mi)return;const m=p.meals[+mi.dataset.mi];
+  if(t.dataset.gk){if(!M.goalEditFrom||M.goalEditFrom.pid!==p.id)M.goalEditFrom={pid:p.id,g:{...p.goal}};p.goal[t.dataset.gk]=+t.value||0;msave();return}
+  const mi=t.closest('[data-mi]');if(!mi)return;const m=p.meals[+mi.dataset.mi];delete M.goalUndo;
   if(t.dataset.mk){m.n=t.value;msave();return}
   const ii=t.closest('[data-ii]');if(ii&&t.dataset.ik){const x=m.items[+ii.dataset.ii],k=t.dataset.ik;if(k==='q'){const v=+t.value;if(v>0){setQ(x,v);ii.querySelectorAll('[data-ik=cal],[data-ik=p],[data-ik=c],[data-ik=f]').forEach(el=>el.value=x[el.dataset.ik])}}else x[k]=k==='n'||k==='u'?t.value.trim():(+t.value||0);msave()}});
-$('#meals').addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.nmap!=null){const v=e.target.value;if(!v)return;(M.nutMap=M.nutMap||{})[e.target.dataset.nmap.toLowerCase()]=v==='-'?'':v;msave();renderMeals();toast(v==='-'?'Skipped':'Matched to '+NDB[v][2]);return}if(e.target.id==='pName')renderMeals()});
+$('#meals').addEventListener('change',e=>{const gk=e.target.dataset&&e.target.dataset.gk;
+  if(gk){const p=curPlan(),g=p.goal,prev=M.goalEditFrom&&M.goalEditFrom.pid===p.id?M.goalEditFrom.g:null;
+    if(gk==='cal'){const base=prev||g,d=(+g.cal||0)-(4*(+base.p||0)+4*(+base.c||0)+9*(+base.f||0)),cc=4*(+g.c||0),fc=9*(+g.f||0),sh=cc+fc>0?cc/(cc+fc):0.7;
+      g.c=Math.max(0,Math.round((+g.c||0)+d*sh/4));g.f=Math.max(0,Math.round((+g.f||0)+d*(1-sh)/9))}
+    else g.cal=Math.round(4*(+g.p||0)+4*(+g.c||0)+9*(+g.f||0));
+    M.goalUndo={pid:p.id,meals:JSON.parse(JSON.stringify(p.meals)),goal:prev?{...prev}:null};delete M.goalEditFrom;
+    const ch=refitPlan(p,g);msave();renderMeals();
+    const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,''),uu=c=>['g','oz','ml'].includes(String(c.u).toLowerCase())?' '+c.u:` ${c.u}`;
+    toast(ch.length?`Resized for your new goals: ${ch.slice(0,3).map(c=>`${nm(c)} ${fmt(c.from)} → ${fmt(c.to)}${uu(c)}`).join(' · ')}${ch.length>3?` +${ch.length-3} more`:''}. Undo in Edit plan.`:'Goals updated. Your portions already fit.');return}
+  if(e.target.dataset&&e.target.dataset.nmap!=null){const v=e.target.value;if(!v)return;(M.nutMap=M.nutMap||{})[e.target.dataset.nmap.toLowerCase()]=v==='-'?'':v;msave();renderMeals();toast(v==='-'?'Skipped':'Matched to '+NDB[v][2]);return}if(e.target.id==='pName')renderMeals()});
 $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el=f.elements;
   if(f.id==='gForm'){const v=parseFloat(el.w.value),wa=parseFloat(el.waist.value),okW=v>50&&v<500,okA=wa>15&&wa<80;if(!okW&&!okA){toast('Enter your weight in lb');return}
     if(okW){S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody()}
