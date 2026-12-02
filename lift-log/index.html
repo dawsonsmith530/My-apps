@@ -1216,7 +1216,7 @@ function refreshEx(n){const i=shownList().indexOf(n),el=document.querySelector(`
     const w=row.querySelector('input[data-k=cw]'),r=row.querySelector('input[data-k=cr]');
     if(w&&document.activeElement!==w){w.value=s.cw===''?'':(bwOK(ex)?Math.abs(+s.cw):s.cw);if(s.cw===''&&!bwOK(ex)&&!ex.bw){const lw=lastW(ex,j);if(lw!==''&&lw!=null)w.placeholder=lw}}
     if(r&&document.activeElement!==r)r.value=s.cr})}
-function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(sel===todayKey&&!v.fix){const w=S.wt;if(!w||w.date!==todayIso){S.wt={date:todayIso,t0:Date.now()};save();tickTimer()}else if(w.tEnd){w.tOff=(w.tOff||0)+(Date.now()-w.tEnd);delete w.tEnd;save();tickTimer()}}if(S.lib[n]&&!(v.snap||(v.snap={}))[n]&&!v.edited[n])v.snap[n]=vals(S.lib[n]);if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
+function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(!v.fix&&typeof tmrStart==='function')tmrStart();if(S.lib[n]&&!(v.snap||(v.snap={}))[n]&&!v.edited[n])v.snap[n]=vals(S.lib[n]);if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
 function commitVisit(){const v=S.visit;if(!v)return;const sched=!v.fix&&DAYS[new Date(v.date+'T12:00').getDay()]===v.day;
   const plan=shownList(v.day,v.date),used=x=>!!(v.edited[x]||v.reopen[x]||(v.touched||{})[x]||(v.done||{})[x]);
   // OR pairs: only the one you used counts; if you used neither, the main exercise counts
@@ -1515,7 +1515,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='goFin'){if(!S.plan[sel].ex.length){toast('Add an exercise first, or mark it a rest day');return}S.go.built[sel]=true;delete (S.go.open||{})[sel];save();renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});toast(`${FULL[sel]} saved to ${S.go.name}`);return}
   if(t.id==='ordBtn'){HX.view='order';HX.name='';openHX();return}
   if(t.id==='allBtn'){S.showAll=!S.showAll;save();renderDay();toast(S.showAll?'Showing every exercise':'One exercise at a time');return}
-  {const f=t.closest('[data-foc]');if(f){focGo(f.dataset.foc,true);return}}
+  {const f=t.closest('[data-foc]');if(f){if(typeof tmrStart==='function')tmrStart();focGo(f.dataset.foc,true);return}}
   {const f=t.closest('[data-focnext]');if(f){const n=f.dataset.focnext,v=S.visit;if(v&&v.cur===n){commitEx(n)}const nx=focNext(n,shownList());if(nx)focGo(nx);else{focGo(null);window.scrollTo({top:0,behavior:'smooth'});mascotPop('Workout done. Nice work!','victory')}return}}
   if(t.dataset.tip){(S.tips=S.tips||{})[t.dataset.tip]=1;save();renderDay();return}
   const b=t.closest('[data-act]');if(!b||b.dataset.act!=='undo1')disarmUndo();if(!b)return;if(undoPick&&!['upk','updone','undo1'].includes(b.dataset.act)){undoPick=null}
@@ -3037,7 +3037,7 @@ function hxRender(){const b=$('#hxBody');let h='';
       <input id="goNm" class="txt" maxlength="40" placeholder="e.g. Coach Mike's plan" aria-label="Routine name"><button class="btn wide pri" data-hx="gocreate" style="margin-top:12px">Start building</button>
       ${hasEx(S.plan)?`<p class="note" style="margin:8px 2px 0">You start with a blank week. Your current plan is kept under Your plans.</p>`:''}`}
   else if(HX.view==='timer'){const v=tmr();$('#hxTitle').textContent='Workout timer';if(!v){closeHow();return}
-    h=`<p style="font:800 44px/1 'Plus Jakarta Sans',system-ui,sans-serif;text-align:center;margin:6px 0 4px;font-variant-numeric:tabular-nums">${tmrTxt(tmrMs(v))}</p><p class="note" style="text-align:center;margin:0 2px 14px">${v.tEnd?'Stopped. Tap into a set to pick it back up.':'Started when you first tapped a set in today\'s workout. It keeps going if you close FORM, and stops if you\'re away more than 5 minutes.'}</p>
+    h=`<p style="font:800 44px/1 'Plus Jakarta Sans',system-ui,sans-serif;text-align:center;margin:6px 0 4px;font-variant-numeric:tabular-nums">${tmrTxt(tmrMs(v))}</p><p class="note" style="text-align:center;margin:0 2px 14px">${v.tEnd?(S.wtDone===todayIso?'Workout finished. Nice work.':'Stopped. Tap into a set to pick it back up.'):'Started when you first tapped a set in today\'s workout. It keeps going if you close FORM, and stops if you\'re away more than 5 minutes.'}</p>
       <button class="btn wide${v.tEnd?' pri':''}" data-hx="tmrgo">${v.tEnd?'▶ Resume':'⏸ Stop for now'}</button><button class="btn wide" data-hx="tmr0" style="margin-top:8px">↺ Restart from 0:00</button>
       <button class="btn wide" data-hx="tmroff" style="margin-top:8px">Hide the timer</button><p class="note" style="margin:4px 2px 0">You can turn it back on in Settings.</p>`}
   else if(HX.view==='pair'){const me=HX.name,AR=arrange(),cur=(AR.tags[me]||[])[2],c=dayCfg(sel),okP=n=>n!==me&&!(S.lib[n]||{}).mob&&!isMob(n)&&!exMeta(n).cardio;
@@ -3169,12 +3169,17 @@ loadEx().catch(()=>{});
 // ---------- workout timer: starts the first time you tap into a set today; keeps running while the app is closed,
 // but if FORM is away more than 5 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
 const tmr=()=>{const v=S.wt;return v&&v.t0&&v.date===todayIso?v:null};
+const todayAllDone=()=>{try{const L=shownList(todayKey,todayIso);return L.length>0&&L.every(n=>exState(n).st==='done')}catch(e){return false}};
+// starts the first time you open or tap any exercise in today's workout, in any order; never if today's workout is already finished
+function tmrStart(){if(sel!==todayKey||S.wtDone===todayIso)return;const w=S.wt;
+  if(!w||w.date!==todayIso){if(todayAllDone()){S.wtDone=todayIso;save();return}S.wt={date:todayIso,t0:Date.now()};save();tickTimer()}
+  else if(w.tEnd){w.tOff=(w.tOff||0)+(Date.now()-w.tEnd);delete w.tEnd;save();tickTimer()}}
 const tmrMs=v=>Math.max(0,(v.tEnd||Date.now())-v.t0-(v.tOff||0));
 const tmrTxt=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
 let tmrInt=null;
 function tickTimer(){const b=$('#wkTimer');if(!b)return;const v=tmr();if(S.noTimer||!v){b.hidden=true;if(tmrInt){clearInterval(tmrInt);tmrInt=null}return}
   // everything on today's list logged: stop at the last set
-  if(!v.tEnd){try{const L=shownList(todayKey,todayIso);if(L.length&&L.every(n=>exState(n).st==='done')){v.tEnd=Date.now();save()}}catch(e){}}
+  if(!v.tEnd&&todayAllDone()){v.tEnd=Date.now();S.wtDone=todayIso;save()}
   b.hidden=false;b.classList.toggle('stop',!!v.tEnd);b.innerHTML=`<i></i>${tmrTxt(tmrMs(v))}`;b.setAttribute('aria-label',`Workout timer ${tmrTxt(tmrMs(v))}${v.tEnd?', stopped':''}`);
   if(!v.tEnd&&!tmrInt)tmrInt=setInterval(tickTimer,1000);if(v.tEnd&&tmrInt){clearInterval(tmrInt);tmrInt=null}}
 function tmrAway(){let h=0;try{h=+localStorage.getItem('form-hid')||0;localStorage.removeItem('form-hid')}catch(e){}const v=tmr();if(!v||v.tEnd)return;if(h&&Date.now()-h>5*60*1000){v.tEnd=h;save()}}
