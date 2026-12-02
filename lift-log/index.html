@@ -1435,7 +1435,7 @@ function undoHtml(n){const ex=S.lib[n],T=changesOf(n).filter(c=>!c.session),P=pa
   if(P.length){h+=`<span class="cap" style="margin:${T.length?18:2}px 0 6px">Past 7 days</span>`+P.map(o=>{const on=HX.uArm===o.i;return`<div class="urow"><div><b>${o.x.date===todayIso?'Today':new Date(o.x.date+'T12:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</b><small>${esc(sessTxt(ex,o.x))}</small></div><button class="btn sm${on?' danger':''}" data-hx="urm" data-i="${o.i}">${on?'Remove it':'Remove'}</button></div>`}).join('')
     +(HX.uArm!=null?`<p class="note" style="margin:4px 2px 0">Removing a session takes it out of your history. Your Baseline, tags and Progress update to match.</p>`:'')}
   if(!T.length&&!P.length)h+=`<p class="note" style="margin:0 2px 12px">Nothing to undo on ${esc(dn(n))}.</p>`;
-  return h+`<button class="btn wide" data-hx="uday" style="margin-top:16px">Undo a whole workout day</button>`}
+  return h}
 function udayHtml(){const d=new Date(today);d.setDate(d.getDate()-7);const cut=iso(d),v=S.visit,by={};
   Object.entries(S.lib).forEach(([n,ex])=>(ex.log||[]).forEach(x=>{if(x.date>=cut&&!isLive(x,v)&&x.w.some(w=>w!==''&&w!=null))(by[x.date]=by[x.date]||new Set()).add(n)}));
   const L=Object.keys(by).sort().reverse();
@@ -1450,7 +1450,7 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   const sg0=t.dataset.k==='cw'&&bwOK(ex)?bwSign(ex,+row.dataset.s):1;s[t.dataset.k]=num(t.value);if(t.dataset.k==='cw'&&bwOK(ex)&&s.cw!=='')s.cw=sg0*Math.abs(s.cw);
   // reps typed with the weight left on its suggestion: use the suggested weight (0 for bodyweight)
   if(!editing&&t.dataset.k==='cr'&&s.cr!==''&&s.cw===''){const wi=row.querySelector('[data-k=cw]'),ph=wi&&wi.placeholder;const v=ph!==''&&ph!=null&&!isNaN(+ph)?(bwOK(ex)?bwSign(ex,+row.dataset.s)*Math.abs(+ph):+ph):(ex.bw?0:'');if(v!==''){s.cw=v;if(wi&&wi.tagName==='INPUT')wi.value=v}const bb=row.querySelector('.bwb');if(bb)bb.classList.remove('sug')}
-  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;markSet(n,j);row.classList.add('lg');liveLog(n);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
+  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;markSet(n,j);row.classList.toggle('lg',s.cw!==''&&s.cw!=null&&s.cr!==''&&s.cr!=null);liveLog(n);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
     const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
 $('#day').addEventListener('focusout',e=>{const t=e.target;if(!t.matches||!t.matches('[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;const n=exAt(+el.dataset.i),ex=S.lib[n],j=+t.closest('[data-s]').dataset.s;
   if(bwOK(ex)&&(t.value===''||+t.value===0)&&(bwAdd.has(n+'#'+j)||+t.value===0&&t.value!=='')){bwAdd.delete(n+'#'+j);if(t.value!=='')ex.sets[j].cw=0;setTimeout(renderDay,0)}});
@@ -3482,7 +3482,7 @@ $('#day').addEventListener('input',wkSeen);
 $('#day').addEventListener('focusout',e=>{const t=e.target;if(editing||!t.matches||!t.matches('.ex input[data-k=cw],.ex input[data-k=cr]'))return;const row=t.closest('[data-s]'),el=t.closest('.ex');if(!row||!el||!S.visit||S.visit.day!==sel)return;
   const n=exAt(+el.dataset.i),ex=S.lib[n],j=+row.dataset.s,st=ex&&ex.sets[j];if(!st||st.cw===''||st.cr===''||((S.visit.sets||{})[n]||{})[j])return;
   markSet(n,j);S.visit.edited[n]=true;row.classList.add('lg');liveLog(n);save();progSoon();t.dispatchEvent(new Event('change',{bubbles:true}))});
-function markRows(){const v=S.visit;if(!v||v.day!==sel||editing)return;document.querySelectorAll('#day .ex[data-i]').forEach(el=>{const n=exAt(+el.dataset.i),T=((v.sets||{})[n])||{};el.querySelectorAll('.set[data-s]').forEach(r=>r.classList.toggle('lg',!!T[+r.dataset.s]))})}
+function markRows(){const v=S.visit;if(!v||v.day!==sel||editing)return;document.querySelectorAll('#day .ex[data-i]').forEach(el=>{const n=exAt(+el.dataset.i),T=((v.sets||{})[n])||{};el.querySelectorAll('.set[data-s]').forEach(r=>{const j=+r.dataset.s,st=(S.lib[n]||{sets:[]}).sets[j]||{};r.classList.toggle('lg',!!T[j]&&st.cw!==''&&st.cw!=null&&st.cr!==''&&st.cr!=null)})})}
 $('#day').addEventListener('change',e=>{const t=e.target;if(editing||S.showAll||!t.matches||!t.matches('input[data-k=cr],input[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;
   const n=exAt(+el.dataset.i);setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#day .ex')&&exAt(+a.closest('.ex').dataset.i)===n)return;
     if(exState(n).st!=='done')return;const shown=shownList(),AR=arrange(),pr=(AR.tags[n]||[])[2];if(pr&&shown.includes(pr)&&exState(pr).st!=='done')return;
