@@ -1193,7 +1193,8 @@ const isLive=(x,v)=>!!(v&&v.id&&x&&x.live&&x.live===v.id);
 const markSet=(n,j)=>{const v=S.visit;if(!v)return;((v.sets=v.sets||{})[n]=v.sets[n]||{})[j]=1};
 function visitVals(n,v){const ex=S.lib[n],{w,r}=vals(ex);if(v.fix||v.reopen[n])return{w,r};const T=(v.sets||{})[n]||{};return{w:w.map((x,j)=>T[j]?x:''),r:r.map((x,j)=>T[j]?x:'')}}
 function liveLog(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||editing)return;if(!v.id)v.id=vid();if(!v.edited[n]&&!v.reopen[n])return;
-  const d=v.reopen[n]||v.date,{w,r}=visitVals(n,v),i=ex.log.findIndex(x=>isLive(x,v)&&x.date===d);
+  const d=v.reopen[n]||v.date;let {w,r}=visitVals(n,v),i=ex.log.findIndex(x=>isLive(x,v)&&x.date===d);
+  if(i<0){const k=ex.log.map(x=>x.date).lastIndexOf(d);if(k>=0){const O=ex.log[k],ok=x=>x!==''&&x!=null;w=w.map((x,j)=>ok(x)?x:((O.w||[])[j]??''));r=r.map((x,j)=>ok(x)?x:((O.r||[])[j]??''));O.live=v.id;i=k}}
   if(!w.some(x=>x!=='')){if(i>=0)ex.log.splice(i,1);return}
   const e={...(i>=0?ex.log[i]:{}),date:d,w,r,live:v.id};if(i>=0)ex.log[i]=e;else ex.log.push(e)}
 // the very first session on an exercise becomes its Baseline: the numbers move over and the boxes clear for next time
@@ -1337,7 +1338,7 @@ function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st
 const focDate=()=>S.visit&&S.visit.day===sel?S.visit.date:todayIso;
 function exState(n){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=focDate();
   if(ex.mob||isMob(n))return{st:((S.mobDone||{})[d]||{})[n]?'done':'todo'};
-  const L=(ex.log||[]).find(x=>x.date===d),ok=v=>v!==''&&v!=null,k=ex.sets.length;
+  const ok=v=>v!==''&&v!=null,k=ex.sets.length,LL=(ex.log||[]).filter(x=>x.date===d),L=LL.length?{w:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.w||[])[j]));return e?e.w[j]:''}),r:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.r||[])[j]));return e?e.r[j]:''})}:null;
   if(!L)return{st:'todo'};const nd=ex.sets.filter((_,j)=>ok((L.w||[])[j])&&ok((L.r||[])[j])).length;
   let top=null;ex.sets.forEach((_,j)=>{const w=(L.w||[])[j],r=(L.r||[])[j];if(ok(w)&&ok(r)&&(!top||+w>+top.w))top={w,r}});
   return{st:nd>=k?'done':nd||(L.w||[]).some(ok)?'part':'todo',nd,k,top}}
@@ -3621,6 +3622,10 @@ $('#setCoach').addEventListener('click',()=>{const r=readyCoaches();if(!S.profil
 $('#setGym').addEventListener('click',()=>{delete S.gymOff;save();gymTabUi();$('#settings').hidden=true;document.body.style.overflow='';document.querySelector('nav [data-v=gym]').click()});
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openGuide()});
 if(!S.bestFrom){S.bestFrom=todayIso;save()}
+{let ch=0;const ok=x=>x!==''&&x!=null;Object.values(S.lib).forEach(ex=>{const L=ex&&ex.log;if(!L||L.length<2)return;const by={};L.forEach((x,i)=>{(by[x.date]=by[x.date]||[]).push(i)});
+  Object.values(by).forEach(ix=>{if(ix.length<2)return;const keep=L[ix[ix.length-1]],n=Math.max(...ix.map(i=>(L[i].w||[]).length));const w=[],r=[];
+    for(let j=0;j<n;j++){let wv='',rv='';ix.forEach(i=>{const a=(L[i].w||[])[j],b=(L[i].r||[])[j];if(ok(a)&&ok(b)){wv=a;rv=b}});w.push(wv);r.push(rv)}
+    keep.w=w;keep.r=r;ix.slice(0,-1).forEach(i=>L[i]=null);ch++});if(ch)ex.log=L.filter(Boolean)});if(ch){ch=0;save()}}
 // one-time: switch the workout in progress to faded boxes now. Sets already logged today stay exactly as they are.
 if(!S.phNow){try{const v=S.visit;if(v){const d=v.date||todayIso,ok=x=>x!==''&&x!=null;v.sets=v.sets||{};
   Object.keys(S.lib).forEach(n=>{const ex=S.lib[n];if(!ex||!ex.sets)return;const L=(ex.log||[]).find(x=>x.date===d),T=v.sets[n]||{};
