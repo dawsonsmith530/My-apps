@@ -418,6 +418,7 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.pdays{margin:0 0 10px;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.pdays button{min-width:0;padding-left:0;padding-right:0}.pdays button.off{opacity:.45}
 .wkt{margin-left:auto;display:flex;align-items:center;gap:6px;background:#17171c;border:1px solid #2a2a31;color:var(--ink);border-radius:999px;padding:6px 12px;font:700 16px/1 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}
 .wkt[hidden]{display:none}.wkt:not([hidden])+.gear{margin-left:8px}.wkt i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.wkt.stop i{background:#6a6a74}.wkt.stop{color:var(--mute)}
 .pill.bestp{background:transparent;border:1px solid #34343d;color:var(--mute)}
@@ -464,7 +465,7 @@ nav button[hidden]{display:none}
   <section id="v-meals" hidden><div id="meals"></div></section>
   <section id="v-progress" hidden>
     <div class="seg pwseg" role="group" aria-label="Progress view"><button type="button" data-pw="progress" aria-pressed="true">Lifts</button><button type="button" data-pw="body" aria-pressed="false">Body weight</button></div>
-    <div id="ptip"></div><select id="exSel" aria-label="Exercise"></select>
+    <div id="ptip"></div><div class="wdp pdays" id="pDays" role="group" aria-label="Workout day"></div><select id="exSel" aria-label="Exercise"></select>
     <div class="stats" id="pstats"></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Top set weight over time"></svg></div>
     <p class="note">Each point is your heaviest set from one session.</p>
@@ -3483,13 +3484,20 @@ const obResume=()=>{if(OB&&$('#ob')&&$('#ob').hidden&&!profDone()){$('#ob').hidd
 
 // progress
 function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
-function renderProgress(){const s=$('#exSel'),names=Object.keys(S.lib).filter(n=>S.lib[n].log.length),cur=names.includes(s.value)?s.value:names[0]||'';
-  s.innerHTML=names.length?names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(dn(n))}</option>`).join(''):'<option>No exercises logged yet</option>';
+// Progress shows the exercises on one workout day (today by default; picking another day lasts until FORM is reopened)
+let progDay=null;
+function renderProgress(){const s=$('#exSel');if(!progDay)progDay=todayKey;
+  $('#pDays').innerHTML=ORDER.map(d=>`<button type="button" data-pd="${d}" aria-pressed="${d===progDay}"${S.plan[d]&&S.plan[d].ex.length?'':' class="off"'}>${d}</button>`).join('');
+  let dl=[];try{dl=shownList(progDay,progDay===todayKey?todayIso:weekDate(progDay))}catch(e){dl=(S.plan[progDay]||{ex:[]}).ex.slice()}
+  const names=dl.filter(n=>S.lib[n]),cur=names.includes(s.value)?s.value:(names.find(n=>S.lib[n].log.length)||names[0]||'');
+  s.innerHTML=names.length?names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(dn(n))}${S.lib[n].log.length?'':' (not logged yet)'}</option>`).join(''):`<option>${FULL[progDay]} is a rest day</option>`;
+  if(!names.length){$('#pstats').innerHTML='';$('#ptip').innerHTML='';svg.innerHTML='';return}
   const d=series(cur),st={n:S.lib[cur]?Math.max(...S.lib[cur].sets.map(x=>x.n||0)):0};
   const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;$('#pstats').innerHTML=d.length?[[tw(d[d.length-1].w),'Current top set'],[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']].map(([b,x])=>`<div class="stat"><b>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
   $('#ptip').innerHTML=ctipHtml('prog','proud','<b>Every lift gets its own chart.</b> Pick an exercise above. Each point is your heaviest set from a session, so the line climbs as you get stronger.');
   draw()}
 const svg=$('#chart');
+$('#pDays').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;progDay=b.dataset.pd;$('#exSel').value='';renderProgress()});
 function draw(){const d=series($('#exSel').value);const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
   if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Log this exercise in two sessions to see a trend</text>`;return}
   const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),lo=Math.floor(Math.min(...ws)*0.95/5)*5,hi=Math.ceil(Math.max(...ws)*1.03/5)*5;
