@@ -418,6 +418,7 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.set input::placeholder{color:#5a5a64;opacity:1}
 .set .n{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s,transform .3s}.set .n.holding{opacity:.5;transform:scale(.9)}
 .set .orig{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.set .orig.holding{opacity:.55}
 .lbl .txt{margin-top:4px;width:100%}
@@ -1176,7 +1177,13 @@ function flashUndo(n,r){const i=shownList().indexOf(n),el=document.querySelector
   return r.session?`Took back your ${nice(r.session)} ${n} session. Fix the numbers, then move on to save them.`:
     u?(u.k==='adj'?`Undid the stuck count on set ${u.j+1}`:`Undid set ${u.j+1} ${u.k==='cw'?'weight':unit}: ${show(u.from)} → ${show(u.to)}`)+(r.cells.length>1?` (+${r.cells.length-1} more)`:''):'Undone'}
 const vid=()=>Math.random().toString(36).slice(2,9);
-function startVisit(){S.visit={id:vid(),day:sel,date:todayIso,edited:{},snap:{},reopen:{}};shownList().forEach(n=>{if(S.lib[n])S.visit.snap[n]=vals(S.lib[n])});save()}
+// a new workout starts with empty boxes; last time's numbers show faded in them until you type. Anything already logged today comes back as is.
+function startVisit(){const v=S.visit={id:vid(),day:sel,date:todayIso,edited:{},snap:{},reopen:{},sets:{}};
+  shownList().forEach(n=>{const ex=S.lib[n];if(!ex)return;const k=ex.log.map(x=>x.date).lastIndexOf(todayIso),L=k>=0?ex.log[k]:null;
+    if(L){L.live=v.id;v.edited[n]=true;ex.sets.forEach((s,j)=>{s.cw=(L.w||[])[j]??'';s.cr=(L.r||[])[j]??'';if(s.cw!==''&&s.cr!=='')((v.sets[n]=v.sets[n]||{})[j]=1)})}
+    else ex.sets.forEach(s=>{s.cw='';s.cr=''});
+    v.snap[n]=L?{w:ex.sets.map(()=>''),r:ex.sets.map(()=>'')}:vals(ex)});save()}
+const lastR=(ex,j)=>{const {L}=setInfo(ex,j);return L.length?L[L.length-1].r:''};
 // Live logging: as you type, this visit's session for the exercise is written straight into its history (marked live with the visit id),
 // so tags, stuck counts and the Progress chart update right away. Moving on just finalizes it.
 const isLive=(x,v)=>!!(v&&v.id&&x&&x.live&&x.live===v.id);
@@ -1270,7 +1277,7 @@ function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig${s.ow===''?' none':''}">${origHtml(ex,s)}</span>
     ${bwCell(ex,s,j)?`<label class="f"><button type="button" class="bwb${s.cw===''?' sug':''}" data-act="bwadd" aria-label="Set ${j+1}: bodyweight. Tap to add weight or assistance">BW</button><span>±</span></label>`:bwOK(ex)?(()=>{const sg=bwSign(ex,j),lw=bwLast(ex,j);return`<label class="f"><input type="number" inputmode="decimal" step="2.5" min="0" data-k="cw" value="${s.cw===''?'':esc(Math.abs(+s.cw))}"${s.cw===''?` placeholder="${sg<0&&lw<0?Math.abs(lw):'lb'}"`:''} aria-label="Set ${j+1} ${sg<0?'assistance':'added weight'} in pounds"><span>${sg<0?'assist':'+lb'}</span></label>`})():`<label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:(lastW(ex,j)||(prevHint(nameOfEx(ex))||{}).w||startWeight(nameOfEx(ex)))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>`}
-    <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}" aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':ex.unit==='min'?'minutes':'reps'}"><span>${ex.unit||'reps'}</span></label></div>
+    <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}"${s.cr===''&&ex&&lastR(ex,j)!==''?` placeholder="${lastR(ex,j)}"`:''} aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':ex.unit==='min'?'minutes':'reps'}"><span>${ex.unit||'reps'}</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p>${bwOK(ex)&&bwPick.has(nameOfEx(ex)+'#'+j)?`<div class="row bwpick" style="gap:6px;margin:6px 0 0;flex-wrap:nowrap"><button class="btn sm" style="flex:1" data-act="bwplus">+ Add weight</button><button class="btn sm" style="flex:1" data-act="bwminus">Assisted (band or machine)</button></div>`:''}</div>`}
 function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o){o.innerHTML=origHtml(ex,s);o.classList.toggle('none',s.ow==='')}}const v=setView(ex,j),fx=el.classList.contains('fix'),lg=el.classList.contains('lg');el.className='set '+v.cls+(fx?' fix':'')+(lg?' lg':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v)}
 
