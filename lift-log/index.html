@@ -1158,7 +1158,7 @@ function markPick(n){document.querySelectorAll('.armed').forEach(x=>x.classList.
   if(t){t.classList.add('armed');t.scrollIntoView({block:'center',behavior:'smooth'})}}
 function undoOne(n,key){const ex=S.lib[n],c=changesOf(n).find(x=>x.key===key);if(!c)return null;
   if(c.session){reopenLast(n)}else{const s=ex.sets[c.j];if(c.k==='adj')s.adj=+c.to||0;else s[c.k]=c.to===''?'':(isNaN(+c.to)?c.to:+c.to)}
-  if(S.visit&&S.visit.day===sel&&!c.session)S.visit.edited[n]=true;recordEx(n);save();return c}
+  if(S.visit&&S.visit.day===sel&&!c.session){S.visit.edited[n]=true;unmarkUndone(n,false)}recordEx(n);save();return c}
 function disarmUndo(){if(!undoArm)return;clearTimeout(undoArm.t);document.querySelectorAll('.armed').forEach(x=>x.classList.remove('armed'));undoArm=null}
 function flashUndo(n,r){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el)return;
   const hit=[];if(r.session)hit.push(el);r.cells.forEach(c=>{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(!row)return;const t=c.k==='adj'?row.querySelector('.step'):row.querySelector(`input[data-k="${c.k}"]`);if(t)hit.push(c.k==='adj'?t:t.closest('label'))});
@@ -1193,7 +1193,7 @@ function refreshEx(n){const i=shownList().indexOf(n),el=document.querySelector(`
     const w=row.querySelector('input[data-k=cw]'),r=row.querySelector('input[data-k=cr]');
     if(w&&document.activeElement!==w){w.value=s.cw===''?'':(bwOK(ex)?Math.abs(+s.cw):s.cw);if(s.cw===''&&!bwOK(ex)&&!ex.bw){const lw=lastW(ex,j);if(lw!==''&&lw!=null)w.placeholder=lw}}
     if(r&&document.activeElement!==r)r.value=s.cr})}
-function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
+function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(S.lib[n]&&!(v.snap||(v.snap={}))[n]&&!v.edited[n])v.snap[n]=vals(S.lib[n]);if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
 function commitVisit(){const v=S.visit;if(!v)return;const sched=!v.fix&&DAYS[new Date(v.date+'T12:00').getDay()]===v.day;
   const plan=shownList(v.day,v.date),used=x=>!!(v.edited[x]||v.reopen[x]||(v.touched||{})[x]||(v.done||{})[x]);
   // OR pairs: only the one you used counts; if you used neither, the main exercise counts
@@ -1410,6 +1410,10 @@ function unswapDays(now){const L=S.dswaps||[];if(!L.length)return;if(now&&S.visi
 function pastSess(n){const ex=S.lib[n],v=S.visit,d=new Date(today);d.setDate(d.getDate()-7);const cut=iso(d);if(!ex)return[];
   return ex.log.map((x,i)=>({x,i})).filter(o=>o.x.date>=cut&&!isLive(o.x,v)&&o.x.w.some(w=>w!==''&&w!=null)).reverse()}
 // after an undo puts every box back how it was when you opened the workout, there's no session to save
+// after an undo: a set that's back to how it started this workout no longer counts (all=true: undo everything for that exercise, as if never touched)
+function unmarkUndone(n,all){const v=S.visit,ex=S.lib[n];if(!v||!ex||v.fix||v.reopen[n]||editing)return;const T=(v.sets||{})[n],sn=v.snap&&v.snap[n],same=(a,b)=>String(a??'')===String(b??'');
+  if(T){Object.keys(T).forEach(j=>{const st=ex.sets[j];if(all||!st||!sn||(same(st.cw,sn.w[j])&&same(st.cr,sn.r[j])))delete T[j]});if(!Object.keys(T).length)delete v.sets[n]}
+  if(!(v.sets||{})[n]){delete v.edited[n];if(v.touched)delete v.touched[n];if(v.done)delete v.done[n];if(v.cur===n)v.cur=null;const i=ex.log.findIndex(x=>isLive(x,v));if(i>=0)ex.log.splice(i,1)}else liveLog(n)}
 function unliveIfSame(n){const v=S.visit,ex=S.lib[n];if(!v||v.fix||!ex||!v.snap[n])return;if(JSON.stringify(vals(ex))!==JSON.stringify(v.snap[n]))return;delete v.edited[n];const i=ex.log.findIndex(x=>isLive(x,v));if(i>=0)ex.log.splice(i,1)}
 function hasUndo(n){return changesOf(n).some(c=>!c.session)||pastSess(n).length>0}
 const sessTxt=(ex,x)=>x.w.map((w,j)=>w===''||w==null?null:`${bwOK(ex)?wTxt(ex,w):w}×${x.r[j]===''||x.r[j]==null?'–':x.r[j]}`).filter(Boolean).join(' · ');
@@ -2954,7 +2958,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='fixday'){startFix(lastDate(sel));closeHow();renderDay();refocus();return}
   if(a==='baseok'){(S.tips=S.tips||{}).base=1;S.tips.log=1;save();closeHow();renderDay();refocus();return}
   if(a==='u1'){const n=HX.name,c=undoOne(n,b.dataset.k);if(c){liveLog(n);unliveIfSame(n);save();renderDay();renderProgress();toast(`Undone: ${c.label.toLowerCase()}`)}if(!hasUndo(n)){closeHow();return}hxRender();return}
-  if(a==='uall'){const n=HX.name;changesOf(n).filter(c=>!c.session).forEach(c=>undoOne(n,c.key));liveLog(n);unliveIfSame(n);save();renderDay();renderProgress();toast("Today's changes undone");if(!hasUndo(n)){closeHow();return}hxRender();return}
+  if(a==='uall'){const n=HX.name;changesOf(n).filter(c=>!c.session).forEach(c=>undoOne(n,c.key));unmarkUndone(n,true);unliveIfSame(n);save();renderDay();renderProgress();toast("Today's changes undone");if(!hasUndo(n)){closeHow();return}hxRender();return}
   if(a==='urm'){const i=+b.dataset.i;if(HX.uArm!==i){HX.uArm=i;hxRender();return}HX.uArm=null;const n=HX.name;rmSess(n,i);save();renderDay();renderProgress();toast('Session removed. Your stats are updated.');if(!hasUndo(n)){closeHow();return}hxRender();return}
   if(a==='uday'){HX.view='uday';HX.uArm=null;hxRender();return}
   if(a==='uback'){HX.view='undo';HX.uArm=null;hxRender();return}
@@ -2997,7 +3001,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='rmex'){if(!HX.rmArm){HX.rmArm=true;hxRender();return}HX.rmArm=false;const n=HX.name,b=baseOf(n);if(b){S.plan[sel].ex=S.plan[sel].ex.filter(x=>x!==b);save();closeHow();renderDay();renderDays&&renderDays();toast(`Removed ${n} from ${FULL[sel]}`)}return}
   if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
   if(a==='unswap'){const m=mainOf(HX.name);undoSwap(HX.name);closeHow();renderDay();toast(`Back to ${m}`);return}
-  if(a==='undo'){undoSession(HX.name);closeHow();renderDay();toast('Changes undone');return}
+  if(a==='undo'){undoSession(HX.name);unmarkUndone(HX.name,true);closeHow();renderDay();toast('Changes undone');return}
   if(a==='reopen'){reopenLast(HX.name);closeHow();renderDay();renderProgress();toast('Last session reopened');return}
   if(a==='close')closeHow();else if(a==='pick'){openBrowse(sel,HX.name)}else if(a==='mus'){HX.mus=HX.mus===b.dataset.m?'':b.dataset.m;runBrowse()}
   else if(a==='preview'){HX.it=HX.list[+b.dataset.i];HX.view='preview';hxRender();$('#howto .sbox').scrollTop=0}else if(a==='back'){HX.view='browse';hxRender()}
