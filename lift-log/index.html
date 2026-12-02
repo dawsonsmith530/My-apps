@@ -418,6 +418,8 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.set .orig{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.set .orig.holding{opacity:.55}
+.lbl .txt{margin-top:4px;width:100%}
 .btn.aopt{display:block;text-align:left;white-space:normal;margin-bottom:10px;border-radius:20px;padding:14px 18px;line-height:1.35;height:auto}.btn.aopt small{display:block;margin-top:4px;font-size:13.5px}
 .mke{display:block;background:var(--card);border:1px solid #26262c;border-radius:16px;padding:10px 12px;cursor:text}.mke small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mk{width:100%;background:transparent;border:0;border-bottom:1px dashed #3a3a42;color:var(--ink);padding:2px 0;margin-top:4px;font:800 clamp(18px,5.4vw,24px)/1.1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.03em}.mk:focus{outline:none;border-bottom-color:var(--ok)}
@@ -2962,6 +2964,12 @@ function hxRender(){const b=$('#hxBody');let h='';
     h=`<input id="renIn" class="txt" maxlength="30" value="${esc(x?savedName(x):(S.planName||'My plan'))}" aria-label="Plan name"><button class="btn wide pri" data-hx="rensave" style="margin-top:10px">Save name</button><button class="btn sm" data-hx="progs" style="margin-top:12px">‹ Back to plans</button>`}
   else if(HX.view==='editday'){$('#hxTitle').textContent='Edit workouts';
     h=`<p class="note" style="margin:0 2px 12px">Pick a day to add, remove or reorder its exercises. Rest days can get a workout too.</p>`+ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="editpick" data-d="${d}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span></button>`}).join('')}
+  else if(HX.view==='base'){const B=HX.base,ex=S.lib[B.n],st=ex&&ex.sets[B.j];if(!st){closeHow();return}const un=ex.unit==='min'?'minutes':ex.unit==='sec'?'seconds':'reps';
+    $('#hxTitle').textContent=`Baseline · ${dn(B.n)} set ${B.j+1}`;
+    h=`<p class="note" style="margin:0 2px 12px">Your Baseline is the starting point this set is measured against. Changing it updates this set's tags and stuck count. Your logged sessions don't change.</p>
+      <div class="row" style="flex-wrap:nowrap;gap:10px"><label class="lbl" style="flex:1">${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}${ex.unit==='min'?'':` (${ex.wu||'lb'})`}<input id="bsW" class="txt" type="number" inputmode="decimal" step="any" value="${esc(st.ow)}"></label>
+      <label class="lbl" style="flex:1">${un[0].toUpperCase()+un.slice(1)}<input id="bsR" class="txt" type="number" inputmode="numeric" value="${esc(st.or)}"></label></div>
+      <button class="btn pri wide" data-hx="bsave" style="margin-top:14px">Save Baseline</button><button class="btn wide" data-hx="close" style="margin-top:8px">Cancel</button>`}
   else if(HX.view==='dur'){$('#hxTitle').textContent=`${FULL[sel]} workout length`;const c=dayCfg(sel),full=(()=>{const m=c.min;c.min=null;const r=arrange();c.min=m;return r.mins})(),age=+(S.profile||{}).age||30;
     h=`<p class="note" style="margin:0 2px 12px">Everything takes about <b>${full} min</b>${c.ss?' with supersets':''}, including a 5 min warm-up. Rest times come from each exercise and your age (${age}). If you pick less time, FORM skips the smallest moves first and always keeps your main lifts.${fillable()?' If you pick more, FORM adds moves to fill it: muscles that need more sets this week, natural partners of today\'s lifts, never what you train tomorrow, then easy cardio.':''}</p><div class="durs">`+
     [0,30,45,60,75,90,120].map(m=>`<button class="styopt" data-hx="dur" data-v="${m}" aria-pressed="${(c.min||0)===m}"><b>${m?m+' min':'No limit'}</b>${(c.min||0)===m?' ✓':''}${m&&m<full?`<small>Skips some moves to fit</small>`:m&&m>full+5&&fillable()?`<small>Adds moves to fill it</small>`:m?`<small>Fits everything</small>`:''}</button>`).join('')+`</div>${c.ss?'':'<p class="note" style="margin:10px 2px 0">Tip: turn on supersets to fit more into less time.</p>'}`}
@@ -3000,6 +3008,8 @@ function hxRender(){const b=$('#hxBody');let h='';
   b.innerHTML=h}
 document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
+  if(a==='bsave'){const B=HX.base,ex=S.lib[B.n],st=ex&&ex.sets[B.j],w=$('#bsW').value.trim(),r=$('#bsR').value.trim();if(!st)return;if(w===''||isNaN(+w)){toast('Enter a weight');return}
+    recordEx(B.n);st.ow=+w;st.or=r===''||isNaN(+r)?'':+r;save();closeHow();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${B.j+1} Baseline: ${fmt(+w)}${st.or!==''?' × '+st.or:''}`);return}
   if(a==='swap'||a==='swapperm'){HX.swapPerm=a==='swapperm';HX.view='swap';HX.q='';hxRender();loadEx().then(()=>{if(HX.view==='swap')hxRender()}).catch(()=>{});return}
   if(a==='backact'){HX.view='actions';hxRender();return}
   if(a==='ren1'){HX.view='rename';hxRender();setTimeout(()=>{const x=$('#exRen');x&&(x.focus(),x.select())},60);return}
@@ -3073,6 +3083,14 @@ $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Ente
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
 loadEx().catch(()=>{});
+// press and hold a set's Baseline box (about a second) to change it
+{let t=null,sx=0,sy=0,held=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .orig.holding').forEach(x=>x.classList.remove('holding'))};
+  day.addEventListener('pointerdown',e=>{const o=e.target.closest('.set .orig');if(!o||editing)return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;sx=e.clientX;sy=e.clientY;o.classList.add('holding');
+    t=setTimeout(()=>{t=null;o.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);$('#howto').classList.add('nohit');held=true;HX.base={n:exAt(+el.dataset.i),j:+row.dataset.s};HX.view='base';HX.name=HX.base.n;openHX();
+      setTimeout(()=>{const w=$('#bsW');if(w)w.select()},400)},800)});
+  ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{if(held){held=false;if(ev==='touchend')e.preventDefault();setTimeout(()=>$('#howto').classList.remove('nohit'),350)}},{capture:true,passive:false}));
+  day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);
+  day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.set .orig'))e.preventDefault()})}
 
 // ---------- your profile: sets the starting point; your own logged sets take over from there ----------
 const GOALS={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',health:'Overall health'},EXP={new:'New',lt1:'Under 1 yr',y13:'1–3 yrs',y3:'3+ yrs'};
