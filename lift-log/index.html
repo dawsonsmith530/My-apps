@@ -418,6 +418,8 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.wkt{margin-left:auto;display:flex;align-items:center;gap:6px;background:#17171c;border:1px solid #2a2a31;color:var(--ink);border-radius:999px;padding:6px 12px;font:700 16px/1 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}
+.wkt[hidden]{display:none}.wkt:not([hidden])+.gear{margin-left:8px}.wkt i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.wkt.stop i{background:#6a6a74}.wkt.stop{color:var(--mute)}
 .pill.bestp{background:transparent;border:1px solid #34343d;color:var(--mute)}
 .set input::placeholder{color:#5a5a64;opacity:1}
 .set .n{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s,transform .3s}.set .n.holding{opacity:.5;transform:scale(.9)}
@@ -440,7 +442,7 @@ nav button[hidden]{display:none}
 </head>
 <body>
 <header><div class="hin">
-  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd1d6"/><stop offset="1" stop-color="#8a8d94"/></linearGradient></defs><g fill="url(#fmark)"><path d="M33 18H98L86 33H21Z"/><path d="M27 42H76L64 56H37L9 88Z"/></g></svg><span class="wm">FORM</span><button class="ico gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.5a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1-2.6c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 0 0 2.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fmark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfd1d6"/><stop offset="1" stop-color="#8a8d94"/></linearGradient></defs><g fill="url(#fmark)"><path d="M33 18H98L86 33H21Z"/><path d="M27 42H76L64 56H37L9 88Z"/></g></svg><span class="wm">FORM</span><button class="wkt" id="wkTimer" hidden aria-label="Workout timer"></button><button class="ico gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.5a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1-2.6c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 0 0 2.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <h1 id="greet" hidden></h1>
   <p id="sub"></p>
   <nav role="tablist">
@@ -483,7 +485,7 @@ nav button[hidden]{display:none}
     <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
     <button class="btn wide" id="setCoach" hidden></button><button class="btn wide" id="setGym" hidden>Show the Gym pass tab</button><button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
-    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button><button class="btn wide" id="setExTip" aria-pressed="true" style="margin-top:8px">Exercise tips: On</button>
+    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button><button class="btn wide" id="setExTip" aria-pressed="true" style="margin-top:8px">Exercise tips: On</button><button class="btn wide" id="setTimer" aria-pressed="true" style="margin-top:8px">Workout timer: On</button>
     <button class="btn wide" id="setTips">Show tips again</button>
     <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
     <span class="cap" style="margin:16px 0 6px">Backup</span>
@@ -1213,7 +1215,7 @@ function refreshEx(n){const i=shownList().indexOf(n),el=document.querySelector(`
     const w=row.querySelector('input[data-k=cw]'),r=row.querySelector('input[data-k=cr]');
     if(w&&document.activeElement!==w){w.value=s.cw===''?'':(bwOK(ex)?Math.abs(+s.cw):s.cw);if(s.cw===''&&!bwOK(ex)&&!ex.bw){const lw=lastW(ex,j);if(lw!==''&&lw!=null)w.placeholder=lw}}
     if(r&&document.activeElement!==r)r.value=s.cr})}
-function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(S.lib[n]&&!(v.snap||(v.snap={}))[n]&&!v.edited[n])v.snap[n]=vals(S.lib[n]);if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
+function touchEx(n){if(editing)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit;if(sel===todayKey&&!v.fix){const w=S.wt;if(!w||w.date!==todayIso){S.wt={date:todayIso,t0:Date.now()};save();tickTimer()}else if(w.tEnd){w.tOff=(w.tOff||0)+(Date.now()-w.tEnd);delete w.tEnd;save();tickTimer()}}if(S.lib[n]&&!(v.snap||(v.snap={}))[n]&&!v.edited[n])v.snap[n]=vals(S.lib[n]);if(v.cur&&v.cur!==n){const p=v.cur;commitEx(p);refreshEx(p)}v.cur=n;(v.touched=v.touched||{})[n]=true;save()}
 function commitVisit(){const v=S.visit;if(!v)return;const sched=!v.fix&&DAYS[new Date(v.date+'T12:00').getDay()]===v.day;
   const plan=shownList(v.day,v.date),used=x=>!!(v.edited[x]||v.reopen[x]||(v.touched||{})[x]||(v.done||{})[x]);
   // OR pairs: only the one you used counts; if you used neither, the main exercise counts
@@ -1407,7 +1409,7 @@ function renderDay(){
       `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${lastOpen?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:'Finish workout ✓'}</button>`:''}</div>`}).join('');
     {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(n)}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
   }
-  $('#day').innerHTML=h;if(typeof markRows==='function')markRows();
+  $('#day').innerHTML=h;if(typeof markRows==='function')markRows();if(typeof tickTimer==='function')setTimeout(tickTimer,0);
 }
 $('#styBtn').addEventListener('click',()=>openProgs(false));
 $('#day').addEventListener('click',e=>{const b=e.target.closest('#trainNow');if(!b)return;const nx=b.dataset.nx;swapDays(todayKey,nx,false);renderDays();renderDay();toast(`${FULL[nx]}'s workout moved to today, this week only`)});
@@ -3006,6 +3008,10 @@ function hxRender(){const b=$('#hxBody');let h='';
       +(inPlan&&!editing?`<button class="btn wide${HX.rmArm?' pri':''}" data-hx="rmex" style="${HX.rmArm?'background:var(--red);border-color:var(--red);color:#fff':''}">${HX.rmArm?'Tap again to remove it':'🗑 Remove from my plan'}</button><p class="note" style="margin:4px 2px 10px">${HX.rmArm?`Removes ${esc(HX.name)} from every ${FULL[sel]}. Your past sets stay in Progress.`:`Takes it off ${FULL[sel]} for good.`}${isProPlan()?' This is part of a pro\'s program, so removing it changes their routine.':''}</p>`:'')
       +(editing?'':`<button class="btn wide" data-hx="pairv">⇄ Superset with…</button><p class="note" style="margin:4px 2px 10px">Pick the exercise to pair it with on ${FULL[sel]}s.</p><button class="btn wide" data-hx="orderv">↕ Change the order</button><div style="height:10px"></div>`)
       +`<button class="btn wide" data-hx="ren1">✎ Rename</button><p class="note" style="margin:4px 2px 10px">Call it what you call it. Only you see the new name.</p><div style="height:6px"></div>`}
+  else if(HX.view==='timer'){const v=tmr();$('#hxTitle').textContent='Workout timer';if(!v){closeHow();return}
+    h=`<p style="font:800 44px/1 'Plus Jakarta Sans',system-ui,sans-serif;text-align:center;margin:6px 0 4px;font-variant-numeric:tabular-nums">${tmrTxt(tmrMs(v))}</p><p class="note" style="text-align:center;margin:0 2px 14px">${v.tEnd?'Stopped. Tap into a set to pick it back up.':'Started when you first tapped a set in today\'s workout. It keeps going if you close FORM, and stops if you\'re away more than 5 minutes.'}</p>
+      <button class="btn wide${v.tEnd?' pri':''}" data-hx="tmrgo">${v.tEnd?'▶ Resume':'⏸ Stop for now'}</button><button class="btn wide" data-hx="tmr0" style="margin-top:8px">↺ Restart from 0:00</button>
+      <button class="btn wide" data-hx="tmroff" style="margin-top:8px">Hide the timer</button><p class="note" style="margin:4px 2px 0">You can turn it back on in Settings.</p>`}
   else if(HX.view==='pair'){const me=HX.name,AR=arrange(),cur=(AR.tags[me]||[])[2],c=dayCfg(sel),okP=n=>n!==me&&!(S.lib[n]||{}).mob&&!isMob(n)&&!exMeta(n).cardio;
     $('#hxTitle').textContent=`Superset · ${dn(me)}`;
     h=`<p class="note" style="margin:0 2px 10px">Do a set of each back to back, then rest. Your pair stays for every ${FULL[sel]}.</p>`+shownList().filter(okP).map(n=>`<button class="btn wide" data-hx="pairpick" data-n="${esc(n)}" style="text-align:left;margin-bottom:8px${n===cur?';border-color:var(--ok);color:var(--ok)':''}">${n===cur?'✓ ':''}${esc(dn(n))}</button>`).join('')
@@ -3041,6 +3047,9 @@ function hxRender(){const b=$('#hxBody');let h='';
   b.innerHTML=h}
 document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
+  if(a==='tmrgo'){const v=tmr();if(v){if(v.tEnd){v.tOff=(v.tOff||0)+(Date.now()-v.tEnd);delete v.tEnd}else v.tEnd=Date.now();save();tickTimer();hxRender()}return}
+  if(a==='tmr0'){const v=tmr();if(v){v.t0=Date.now();delete v.tEnd;v.tOff=0;save();tickTimer();hxRender()}return}
+  if(a==='tmroff'){S.noTimer=1;save();tickTimer();timerUp();closeHow();toast('Timer hidden. Turn it back on in Settings.');return}
   if(a==='pairv'){HX.view='pair';hxRender();return}
   if(a==='orderv'){HX.view='order';hxRender();return}
   if(a==='pairpick'||a==='pairnone'){const me=HX.name,c=dayCfg(sel),m=b.dataset.n;c.pairs=(c.pairs||[]).filter(([x,y])=>x!==me&&y!==me&&(!m||(x!==m&&y!==m)));
@@ -3122,6 +3131,21 @@ $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Ente
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
 loadEx().catch(()=>{});
+// ---------- workout timer: starts the first time you tap into a set today; keeps running while the app is closed,
+// but if FORM is away more than 5 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
+const tmr=()=>{const v=S.wt;return v&&v.t0&&v.date===todayIso?v:null};
+const tmrMs=v=>Math.max(0,(v.tEnd||Date.now())-v.t0-(v.tOff||0));
+const tmrTxt=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=t%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
+let tmrInt=null;
+function tickTimer(){const b=$('#wkTimer');if(!b)return;const v=tmr();if(S.noTimer||!v){b.hidden=true;if(tmrInt){clearInterval(tmrInt);tmrInt=null}return}
+  // everything on today's list logged: stop at the last set
+  if(!v.tEnd){try{const L=shownList(todayKey,todayIso);if(L.length&&L.every(n=>exState(n).st==='done')){v.tEnd=Date.now();save()}}catch(e){}}
+  b.hidden=false;b.classList.toggle('stop',!!v.tEnd);b.innerHTML=`<i></i>${tmrTxt(tmrMs(v))}`;b.setAttribute('aria-label',`Workout timer ${tmrTxt(tmrMs(v))}${v.tEnd?', stopped':''}`);
+  if(!v.tEnd&&!tmrInt)tmrInt=setInterval(tickTimer,1000);if(v.tEnd&&tmrInt){clearInterval(tmrInt);tmrInt=null}}
+function tmrAway(){let h=0;try{h=+localStorage.getItem('form-hid')||0;localStorage.removeItem('form-hid')}catch(e){}const v=tmr();if(!v||v.tEnd)return;if(h&&Date.now()-h>5*60*1000){v.tEnd=h;save()}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{localStorage.setItem('form-hid',String(Date.now()))}catch(e){}}else{tmrAway();tickTimer()}});
+window.addEventListener('pagehide',()=>{try{localStorage.setItem('form-hid',String(Date.now()))}catch(e){}});
+$('#wkTimer').addEventListener('click',()=>{HX.view='timer';HX.name='';openHX()});
 // press and hold a set's number (about a second) to mark it entered (green) or take that back
 function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit,T=(v.sets||{})[n]||{},ok=x=>x!==''&&x!=null;
   if(T[j]){delete T[j];if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
@@ -3553,7 +3577,7 @@ $('#day').addEventListener('change',e=>{const t=e.target;if(editing||S.showAll||
   const n=exAt(+el.dataset.i);setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#day .ex')&&exAt(+a.closest('.ex').dataset.i)===n)return;
     if(exState(n).st!=='done')return;const shown=shownList(),AR=arrange(),pr=(AR.tags[n]||[])[2];if(pr&&shown.includes(pr)&&exState(pr).st!=='done')return;
     const v=S.visit;if(v&&v.foc&&v.foc!==n&&v.foc!==pr)return;const nx=focNext(n,shown);if(nx)focGo(nx)},700)});
-function renderAll(){renderDays();renderDay();renderMeals();renderProgress();renderBody();renderGym();gymTabUi();sampleUI();renderHome()}
+function renderAll(){if(typeof tmrAway==='function'){tmrAway();setTimeout(tickTimer,0)}renderDays();renderDay();renderMeals();renderProgress();renderBody();renderGym();gymTabUi();sampleUI();renderHome()}
 if(S.dswaps&&S.dswaps.some(x=>todayIso>x.until)){if(S.visit)commitVisit();unswapDays(false)}
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 {const v=S.visit;Object.values(S.lib).forEach(ex=>(ex.log||[]).forEach(x=>{if(x.live&&!(v&&x.live===v.id))delete x.live}))}
@@ -3628,6 +3652,8 @@ $('#guide').addEventListener('click',e=>{if(e.target.id==='guide'||e.target.id==
   if(b.dataset.gd==='intro'){closeGuide();openTour(0)}else{closeGuide();const nb=document.querySelector(`nav [data-v=${b.dataset.tab}]`);if(nb)nb.click();window.scrollTo({top:0,behavior:'smooth'})}});
 const bigUp=()=>{document.documentElement.classList.toggle('big',!!S.bigText);const b=$('#setBig');if(b){b.textContent=`Larger text: ${S.bigText?'On':'Off'}`;b.setAttribute('aria-pressed',!!S.bigText)}};bigUp();
 $('#setBig').addEventListener('click',()=>{S.bigText=!S.bigText;save();bigUp()});
+const timerUp=()=>{const b=$('#setTimer');if(b){b.textContent=`Workout timer: ${S.noTimer?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noTimer)}};timerUp();
+$('#setTimer').addEventListener('click',()=>{S.noTimer=!S.noTimer;save();timerUp();tickTimer();toast(S.noTimer?'Workout timer off':'Workout timer on')});
 const exTipUp=()=>{const b=$('#setExTip');if(b){b.textContent=`Exercise tips: ${S.noExTip?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noExTip)}};exTipUp();
 $('#setExTip').addEventListener('click',()=>{S.noExTip=!S.noExTip;save();exTipUp();renderDay();toast(S.noExTip?'Exercise tips off':'Exercise tips on')});
 const platUp=()=>{const b=$('#setPlat');if(b){b.textContent=`Plateau tips: ${S.noPlat?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noPlat)}};platUp();
