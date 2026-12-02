@@ -702,6 +702,7 @@ function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>'';
     sv.map(x=>`<button class="styopt" data-hx="popt" data-id="${x.id}"><b>${x.own?'★ ':''}${esc(savedName(x))}</b>${x.own?' <span class="yours">YOURS</span>':''}<small>${esc(cap1(originName(x.from)))} · saved ${nice(x.date)} · tap for options</small></button>`).join('')+`<span class="cap" style="margin:14px 0 6px">Start something new</span>`:'';
   return mine+`<p class="note" style="margin:0 2px 12px">How do you want to train? You can switch anytime.</p>
   <button class="styopt" data-hx="mode" data-v="sci"><b>Let AI build it</b>${on(cur==='p:sci')}<small>A science-based plan built around your goals.</small></button>
+  <button class="styopt" data-hx="mode" data-v="go"><b>Build as I go</b><small>Already have a routine or a trainer? Add each exercise as you do it. Every day you train becomes part of your week, one day at a time.</small></button>
   <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b>${on(cur==='gym'&&Object.values(S.plan).some(d=>d.ex.length))}<small>Pick your exercises, sets, and schedule.</small></button>
   ${n?`<button class="styopt" data-hx="mode" data-v="models"><b>Follow a pro</b>${on(cur.startsWith('p:')&&!!PROGRAMS[cur.slice(2)])}<small>Run a program from a fitness influencer.</small></button>`:''}
   <button class="btn sm" data-hx="more" style="margin-top:6px">More plans (bodyweight & others) ›</button>`}
@@ -1354,6 +1355,8 @@ function focNext(from,shown){const i=shown.indexOf(from),AR=arrange(),pair=(AR.t
   return shown.slice(i+1).find(n=>!skip(n)&&exState(n).st!=='done')||shown.find(n=>!skip(n)&&exState(n).st!=='done')||null}
 const safeTop=()=>{let e=document.getElementById('satop');if(!e){e=document.createElement('div');e.id='satop';e.style.cssText='position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';document.body.appendChild(e)}return e.offsetHeight||0};
 function focGo(n,quiet){focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-safeTop()-20;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
+const goOn=()=>!!S.goMode&&(S.style||'gym')==='gym'&&!editing;
+const goAddHtml=first=>`<div class="meal goadd" style="padding:14px 16px;margin-top:10px">${first?`<p style="margin:0 0 4px"><b>No ${FULL[sel]} workout yet.</b></p><p class="note" style="margin:0 0 10px">Add each exercise as you do it. FORM remembers them, so next ${FULL[sel]} they're ready to log.</p>`:''}<button class="btn wide${first?' pri':''}" id="goAdd" type="button">＋ Add ${first?'your first':'an'} exercise</button></div>`;
 function renderDay(){
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
@@ -1373,6 +1376,7 @@ function renderDay(){
       <datalist id="libList">${opts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button><button class="btn wide" id="browseProgs" type="button">⭐ Use a ready-made routine instead</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
+  }else if(!p.ex.length&&goOn()){h+=goAddHtml(true)
   }else if(!p.ex.length){
     if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
     if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`;
@@ -1406,7 +1410,8 @@ function renderDay(){
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
       ${ex.mob||isMob(n)?(()=>{const dn=((S.mobDone||{})[todayIso]||{})[n];const r=ex.rr||[30,45];return`<div class="mobrow"><span class="meta" style="margin:0">Hold ${r[0]}–${r[1]} sec · ${ex.sets.length} round${ex.sets.length>1?'s':''}</span><button class="chipb${dn?' on':''}" data-act="mobdone" aria-pressed="${!!dn}">${dn?'✓ Done':'Mark done'}</button></div>`})():
-      `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${lastOpen?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:'Finish workout ✓'}</button>`:''}</div>`}).join('');
+      `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${goOn()&&!ex.mob?`<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="gosadd" type="button">＋ Add a set</button>${ex.sets.length>1?`<button class="btn sm" data-act="gosrm" type="button">− Remove last set</button>`:''}</div>`:''}${lastOpen?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:goOn()?'Done with this one ✓':'Finish workout ✓'}</button>`:''}</div>`}).join('');
+    if(goOn())h+=goAddHtml(false);
     {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(n)}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
   }
   $('#day').innerHTML=h;if(typeof markRows==='function')markRows();if(typeof tickTimer==='function')setTimeout(tickTimer,0);
@@ -1497,7 +1502,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='cutAll'){dayCfg(sel).all=todayIso;save();renderDay();return}
   if(t.id==='lvlUp'){S.sci.lvlSeen=1;save();openProgs(false);HX.mode='sci';hxRender();return}
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
-  if(t.id==='browseEx'){openBrowse(sel);return}
+  if(t.id==='browseEx'||t.id==='goAdd'){openBrowse(sel);return}
   if(t.id==='ordBtn'){HX.view='order';HX.name='';openHX();return}
   if(t.id==='allBtn'){S.showAll=!S.showAll;save();renderDay();toast(S.showAll?'Showing every exercise':'One exercise at a time');return}
   {const f=t.closest('[data-foc]');if(f){focGo(f.dataset.foc,true);return}}
@@ -1513,6 +1518,10 @@ $('#day').addEventListener('click',e=>{const t=e.target;
       const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el&&!c.session){const row=el.querySelector(`.set[data-s="${c.j}"]`);const t=row&&(c.k==='adj'?row.querySelector('.step'):(row.querySelector(`[data-k="${c.k}"]`)||row.querySelector('.bwb')));const L=t&&(t.closest('label')||t);if(L){L.classList.remove('flash');void L.offsetWidth;L.classList.add('flash')}}}return}
   if(b.dataset.act==='undo1'){openUndo(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='mobdone'){const n=exAt(+b.closest('.ex').dataset.i),D=(S.mobDone=S.mobDone||{}),d=(D[todayIso]=D[todayIso]||{});if(d[n])delete d[n];else d[n]=1;Object.keys(D).forEach(k=>{if(k<todayIso&&Object.keys(D).length>30)delete D[k]});save();renderDay();return}
+  if(b.dataset.act==='gosadd'||b.dataset.act==='gosrm'){const n=exAt(+b.closest('.ex').dataset.i),ex=S.lib[n];if(!ex)return;
+    if(b.dataset.act==='gosadd'){const l=ex.sets[ex.sets.length-1]||{};ex.sets.push({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false});if(S.visit&&S.visit.snap&&S.visit.snap[n]){S.visit.snap[n].w.push('');S.visit.snap[n].r.push('')}save();renderDay();return}
+    const j=ex.sets.length-1,v=S.visit;if(j<1)return;if(v&&((v.sets||{})[n]||{})[j]){toast('That set is logged. Hold its number to take it back first.');return}
+    ex.sets.pop();if(v&&v.snap&&v.snap[n]){v.snap[n].w.length=ex.sets.length;v.snap[n].r.length=ex.sets.length}save();renderDay();return}
   if(b.dataset.act==='noextip'){S.noExTip=1;save();renderDay();exTipUp();toast('Exercise tips hidden. Turn them back on in Settings.');return}
   if(b.dataset.act==='ptip'){const n=exAt(+b.closest('.ex').dataset.i);platOff[n]=(platOff[n]||0)+1;renderDay();return}
   if(b.dataset.act==='unfill'){const n=exAt(+b.closest('.ex').dataset.i),c=dayCfg(sel),AR=arrange();c.freeze={date:todayIso,min:c.min,list:AR.fill.filter(x=>x!==n)};save();renderDay();toast(`Removed ${dn(n)} for today. Nothing new gets added in its place.`);return}
@@ -3088,7 +3097,8 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='more'){HX.view='style';HX.back=1;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='back'){HX.view='prog';HX.mode='';HX.back=0;hxRender();return}
   if(a==='editpick'){const d=b.dataset.d;closeHow();const x=document.querySelector(`#days [data-d="${d}"]`);if(x&&d!==sel)x.click();sel=d;editing=true;renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});return}
-  if(a==='mode'){const v=b.dataset.v;if(v==='own'){if((S.style||'gym')!=='gym'){captureOld();setStyle('gym');setTimeout(askKeep,400);renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
+  if(a==='mode'){const v=b.dataset.v;if(v==='go'){if((S.style||'gym')!=='gym'){captureOld();setStyle('gym');setTimeout(askKeep,400);if(typeof renderProgress==='function')renderProgress()}S.goMode=1;editing=false;save();closeHow();renderDays();goTab('today');renderDay();toast('Build as you go: add each exercise as you do it');return}
+    if(v==='own'){delete S.goMode;if((S.style||'gym')!=='gym'){captureOld();setStyle('gym');setTimeout(askKeep,400);renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan maxes out at ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
@@ -3115,7 +3125,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   else if(a==='preview'){HX.it=HX.list[+b.dataset.i];HX.view='preview';hxRender();$('#howto .sbox').scrollTop=0}else if(a==='back'){HX.view='browse';hxRender()}
   else if(a==='usefor'){const e2=S.lib[HX.pick];e2.db=HX.it.id;e2.edb=null;save();HX.name=HX.pick;HX.view='howto';hxRender();renderDay();toast('Exercise updated')}
   else if(a==='addex'){const x=HX.it,nm=x.n.replace(/\b\w/g,c=>c.toUpperCase()),n=Object.keys(S.lib).find(k=>k.toLowerCase()===nm.toLowerCase())||nm;if(S.plan[HX.forDay].ex.includes(n)){toast('Already on this day');return}
-    if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();closeHow();renderDays();renderDay();toast(`Added ${nm}`)}});
+    if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();closeHow();renderDays();if(goOn()&&HX.forDay===sel){focSet(n)}renderDay();if(goOn()&&HX.forDay===sel)focGo(n,true);toast(`Added ${nm}`)}});
 $('#howto').addEventListener('input',e=>{if(e.target.id==='swQ'){HX.q=e.target.value;const d=document.createElement('div');d.innerHTML=swapHtml(HX.name);const nr=d.querySelector('#swRes'),r=$('#swRes');if(r&&nr)r.innerHTML=nr.innerHTML;return}if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
 $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(hxTimer);e.target.blur();runBrowse()}});
 // press and hold an exercise name for its how-to
@@ -3544,7 +3554,8 @@ function renderHome(){const el=$('#home');if(!el)return;
       ${done?`<div class="hmbar"><i style="width:${Math.round(done/list.length*100)}%"></i></div><small class="hmp">${all?'All done. Nice work.':`${done} of ${list.length} done`}</small>`:''}
       <button class="btn pri wide" data-hm="go">${all?'View workout':done?'Keep going':'Start workout'}</button>`}
   else{const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>(S.plan[d]||{ex:[]}).ex.length);
-    h+=`<div class="hmc hmwk"><span class="cap">Today</span><h3>${nx?'Rest day':'No workouts yet'}</h3><p class="hmm">${nx?`Next up: ${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}`:'Set up your weekly plan to get started.'}</p>
+    if(S.goMode&&(S.style||'gym')==='gym')h+=`<div class="hmc hmwk"><span class="cap">Today</span><h3>Log as you go</h3><p class="hmm">Add each exercise as you do it. FORM remembers it for next ${FULL[todayKey]}.</p><button class="btn pri wide" data-hm="go">Start today's workout</button>`;
+    else h+=`<div class="hmc hmwk"><span class="cap">Today</span><h3>${nx?'Rest day':'No workouts yet'}</h3><p class="hmm">${nx?`Next up: ${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}`:'Set up your weekly plan to get started.'}</p>
       <button class="btn wide" data-hm="go">${nx?'See my week':'Set up workouts'}</button>`}
   // this week at a glance
   const mon=new Date(today);mon.setDate(mon.getDate()-((today.getDay()+6)%7));
