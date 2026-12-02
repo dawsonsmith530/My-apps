@@ -418,6 +418,7 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.set .n{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s,transform .3s}.set .n.holding{opacity:.5;transform:scale(.9)}
 .set .orig{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.set .orig.holding{opacity:.55}
 .lbl .txt{margin-top:4px;width:100%}
 .btn.aopt{display:block;text-align:left;white-space:normal;margin-bottom:10px;border-radius:20px;padding:14px 18px;line-height:1.35;height:auto}.btn.aopt small{display:block;margin-top:4px;font-size:13.5px}
@@ -3083,6 +3084,17 @@ $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Ente
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
 loadEx().catch(()=>{});
+// press and hold a set's number (about a second) to mark it entered (green) or take that back
+function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit,T=(v.sets||{})[n]||{},ok=x=>x!==''&&x!=null;
+  if(T[j]){delete T[j];if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
+  if(!ok(st.cw)||!ok(st.cr)){toast('Enter the weight and reps first');return}
+  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${fmt(+st.cw)} × ${st.cr}`)}
+{let t=null,sx=0,sy=0,swallow=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .n.holding').forEach(x=>x.classList.remove('holding'))};
+  day.addEventListener('pointerdown',e=>{const o=e.target.closest('.set .n');if(!o||editing)return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;sx=e.clientX;sy=e.clientY;o.classList.add('holding');
+    t=setTimeout(()=>{t=null;o.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);swallow=true;setTimeout(()=>swallow=false,700);toggleSetLog(exAt(+el.dataset.i),+row.dataset.s)},800)});
+  day.addEventListener('click',e=>{if(swallow&&e.target.closest('.set')){swallow=false;e.preventDefault();e.stopPropagation()}},true);
+  day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);
+  day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.set .n'))e.preventDefault()})}
 // press and hold a set's Baseline box (about a second) to change it
 {let t=null,sx=0,sy=0,held=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .orig.holding').forEach(x=>x.classList.remove('holding'))};
   day.addEventListener('pointerdown',e=>{const o=e.target.closest('.set .orig');if(!o||editing)return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;sx=e.clientX;sy=e.clientY;o.classList.add('holding');
