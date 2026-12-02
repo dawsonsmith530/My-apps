@@ -418,6 +418,7 @@ nav button[hidden]{display:none}
 .hmweek i{display:block;width:12px;height:12px;border-radius:50%;margin:6px auto 0;border:1.5px solid #3a3a42}.hmweek i.d{background:var(--ok);border-color:var(--ok)}.hmweek i.r{border-style:dashed;border-color:#2a2a31}
 .hmweek .t span{color:var(--ink)}.hmweek .t i:not(.d){border-color:var(--ink)}
 .pwseg{margin:0 0 12px}
+.pill.bestp{background:transparent;border:1px solid #34343d;color:var(--mute)}
 .set input::placeholder{color:#5a5a64;opacity:1}
 .set .n{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s,transform .3s}.set .n.holding{opacity:.5;transform:scale(.9)}
 .set .orig{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.set .orig.holding{opacity:.55}
@@ -1110,7 +1111,7 @@ const bodyLb=()=>{const b=[...(S.bw||[])].sort((a,c)=>a.date<c.date?-1:1);return
 const e1rmX=(ex,x)=>ex&&ex.bw&&!ex.wu?(bodyLb()+x.w)*(1+x.r/30):e1rm(x);
 const wTxt=(ex,w)=>{if(w===''||w==null)return'';w=+w;return ex&&ex.bw&&!ex.wu?(w===0?'BW':w<0?`−${fmt(-w)}`:`BW+${fmt(w)}`):String(w)};
 const usesAssist=ex=>bwOK(ex)&&(ex.sets.some(s=>+s.cw<0||+s.ow<0)||(ex.log||[]).slice(-1).some(x=>(x.w||[]).some(w=>+w<0)));   // Epley estimate: compares 220×12 and 230×7 fairly
-function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.reduce((b,x)=>!b||e1rmX(ex,x)>e1rmX(ex,b)+1e-9?x:b,null),
+function setView(ex,j){const v=setView0(ex,j),s=ex.sets[j],{L}=setInfo(ex,j),best=L.filter(x=>!S.bestFrom||x.date>=S.bestFrom).reduce((b,x)=>!b||e1rmX(ex,x)>e1rmX(ex,b)+1e-9?x:b,null),
     cur=s.cw!==''&&s.cr!==''?{w:+s.cw,r:+s.cr}:L[L.length-1];
   const n=nameOfEx(ex);if(n&&cur&&!editing){const rr=ex.rr||recRange(ex,n);if(cur.r>=rr[1]){if(ex.bw&&!ex.wu&&+cur.w<0){const nw=Math.min(0,+cur.w+5);v.next=nw===0?`Next time: bodyweight, no assist × ${rr[0]} reps`:`Next time: ${fmt(-nw)} lb assist × ${rr[0]} reps`}else if(+cur.w===0)v.next=`Next time: add weight × ${rr[0]} reps`;else{const nw=Math.round((cur.w+stepFor(ex,n,j,cur.w))/2.5)*2.5;v.next=`Next time: ${nw} lb × ${rr[0]} reps`}}}
   if(ex.skill)delete v.next;else if(ex.bw&&v.next&&cur&&+cur.w===0)v.next=`Next time: harder or +weight × ${(ex.rr||recRange(ex,n))[0]} reps`;
@@ -1264,7 +1265,7 @@ const whyHtml=v=>{const t=[];if(v.pill==='stuck')t.push(`No progress on this set
   if(v.next)t.push('You hit the top of the rep range. Use the weight shown next time and start at the bottom of the range.');
   if(v.down)t.push(`You're below your best on this set (${v.best}). It happens. Rest up and build back to it.`);
   if(!t.length)t.push('Type the weight and reps you did today. FORM compares them with last time.');return t.join(' ')};
-const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.next?`<button class="pill next" data-act="fix">${esc(v.next)}</button>`:'')+(v.down?`<button data-act="fix" class="pill down" title="Best: ${esc(v.best)}" aria-label="${esc(v.down.slice(2))}. Best is ${esc(v.best)}">${esc(v.down)}</button>`:'');
+const pillHtml=v=>(v.pill?`<button class="pill ${v.pill}" data-act="fix" aria-label="${esc(v.text)}. Tap to correct the count">${esc(v.text)}</button>`:'')+(v.next?`<button class="pill next" data-act="fix">${esc(v.next)}</button>`:'')+(v.down?`<button data-act="fix" class="pill bestp" aria-label="Your best on this set is ${esc(v.best)}">Best ${esc(v.best.replace('×',' × '))}</button>`:'');
 // bodyweight moves: the weight cell reads BW (no added weight) until you tap it to add weight; clearing the weight goes back to BW
 const bwAdd=new Map(),bwPick=new Set(),bwOK=ex=>!!(ex&&ex.bw&&!ex.wu&&ex.unit!=='min'),
   bwLast=(ex,j)=>{const L=(ex.log||[]).filter(x=>x.w&&x.w[j]!==''&&x.w[j]!=null);const v=L.length?+L[L.length-1].w[j]:(ex.sets[j].ow!==''?+ex.sets[j].ow:0);return isNaN(v)?0:v},
@@ -3564,7 +3565,7 @@ const GUIDE=[['Home',[
   ['🏠','Your day at a glance','<p>FORM opens on Home: today\'s workout, food left for the day, your weight and your gym pass. Tap any card to jump straight there.</p>','home']]],
  ['Workouts',[
   ['🏋️','Log a workout','<p>Open the Workout tab. Today\'s exercises are listed with a rep target (🎯) and rest time. Type the weight and reps for each set. Numbers save as you go.</p><p>A set counts once you type in it; its number turns green. Did the same as last time? Hold the set number for a second to log it as is (hold again to undo). One exercise is open at a time. Fill in its last set and the next one opens by itself, or tap <b>Next</b>. Tap any exercise in the list to jump to it, or tap <b>☰ Show all</b> to see everything at once.</p><p>Your first session becomes the <b>Baseline</b>: the starting point every later session is compared to.</p>','today'],
-  ['📈','Progress tags','<p><b style="color:var(--ok)">↑ +5 lb</b> you beat last time. <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions. <b style="color:#f0b45e">↓ off best</b> below your best. <b style="color:var(--ok)">Next time</b> you hit the top of the range, so add weight.</p><p>Stuck 3+ sessions? A plateau tip appears under the exercise (turn them off in Settings).</p>','today'],
+  ['📈','Progress tags','<p><b style="color:var(--ok)">↑ +5 lb</b> you beat last time. <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions. <b style="color:var(--mute)">Best 185 × 8</b> your best on that set (since Dec 1), shown when today is below it. <b style="color:var(--ok)">Next time</b> you hit the top of the range, so add weight.</p><p>Stuck 3+ sessions? A plateau tip appears under the exercise (turn them off in Settings).</p>','today'],
   ['⋯','Swap, skip or rename','<p>Tap ⋯ on an exercise to swap in a backup when equipment is busy (today only or for good), skip it for today, rename it, or see how to do it with a demo.</p>','today'],
   ['↶','Undo and fix mistakes','<p>Typed something wrong? Tap ↶ on the exercise to see every change, then tap one to undo just that. It also lists sessions from the past week, so you can remove one logged by mistake.</p>','today'],
   ['⏱','Short on time','<p>Tap the ⏱ chip above your exercises and pick how long you have. FORM trims or fills the workout to fit. Turn on ⇄ Supersets to pair moves and save time.</p>','today'],
@@ -3605,6 +3606,7 @@ const coachUp=()=>{const b=$('#setCoach'),r=readyCoaches();if(!b)return;b.hidden
 $('#setCoach').addEventListener('click',()=>{const r=readyCoaches();if(!S.profile)return;S.profile.coach=r[(r.indexOf(coachK())+1)%r.length];save();coachUp();renderAll();mascotPop('Let\'s get to work!','cheer')});
 $('#setGym').addEventListener('click',()=>{delete S.gymOff;save();gymTabUi();$('#settings').hidden=true;document.body.style.overflow='';document.querySelector('nav [data-v=gym]').click()});
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openGuide()});
+if(!S.bestFrom){S.bestFrom=todayIso;save()}
 if(!S.ghostFix){try{let gone=0;const cur=S.visit;Object.entries(S.lib).forEach(([n,ex])=>{const L=ex.log||[];
     for(let i=L.length-1;i>0;i--){const x=L[i];if(x.live||x.date<'2026-11-30'||x.date>'2026-12-02')continue;if(cur&&cur.date===x.date&&(cur.edited[n]||(cur.touched||{})[n]))continue;
       const prev=L.slice(0,i).filter(y=>y.date<x.date).sort((a,b)=>a.date<b.date?-1:1).pop();if(prev&&JSON.stringify(prev.w)===JSON.stringify(x.w)&&JSON.stringify(prev.r)===JSON.stringify(x.r)){L.splice(i,1);gone++}}});
