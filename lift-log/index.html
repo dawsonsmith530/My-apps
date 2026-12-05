@@ -559,7 +559,32 @@ if(NEW){S={plan:{},lib:{},bw:[],sample:false,fresh:true,needTour:true,onboard:tr
 // earlier family installs picked up the owner's history as "on another plan" hints and as the "Original FORM split": remove it
 if(S.fresh&&!S.leakFix){const A=S.libArchive||{};if(A['Linear Leg Press']&&A['Center-Loaded Seated Calf Raise']&&A['Bayesian Cable Curl'])delete S.libArchive;
   const T=S.tpl&&S.tpl.days;if(T&&T.Mon&&T.Mon.ex.includes('Hack Squat')&&T.Mon.ex.includes('Center-Loaded Seated Calf Raise'))delete S.tpl;S.leakFix=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
+// Repeat exercises: an exercise on more than one day keeps a separate record per day (sets, last time, history), so Tuesday and Friday never share numbers.
+// The first day it's on (Mon→Sun) keeps the plain name; later days use "Name · Day". Existing history is split by the weekday each session was logged on.
+const repBase=n=>n.replace(/ · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/,'');
+function splitRepeats(){
+  const occ={};ORDER.forEach(d=>((S.plan[d]||{}).ex||[]).forEach((n,i)=>{const b=repBase(n);(occ[b]=occ[b]||[]).push({d,i,n})}));
+  let changed=false;
+  Object.keys(occ).forEach(b=>{
+    const days=[...new Set(occ[b].map(o=>o.d))],keyOf=d=>d===days[0]?b:b+' · '+d;
+    const want=occ[b].map(o=>keyOf(o.d));
+    if(!occ[b].some((o,k)=>o.n!==want[k])&&days.every(d=>S.lib[keyOf(d)]))return;
+    const srcs=[...new Set([b,...days.map(keyOf)])].filter(k=>S.lib[k]).map(k=>S.lib[k]);
+    const tmpl=S.lib[b]||srcs[0]||{sets:blankSets(),log:[],real:true};
+    const logs={};days.forEach(d=>logs[d]=[]);
+    srcs.forEach(src=>(src.log||[]).forEach(e=>{const wd=DAYS[new Date(e.date+'T12:00').getDay()];logs[days.includes(wd)?wd:days[0]].push(e)}));
+    days.forEach(d=>{
+      const L=logs[d].sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
+      const sets=(tmpl.sets||[]).map((s,j)=>{let cw='',cr='';for(let q=L.length-1;q>=0;q--){const w=(L[q].w||[])[j],r=(L[q].r||[])[j];if(w!==''&&w!=null&&r!==''&&r!=null){cw=w;cr=r;break}}return{...s,cw,cr}});
+      S.lib[keyOf(d)]={...tmpl,sets,log:L,hist:d===days[0]?(tmpl.hist||[]):[]};
+    });
+    occ[b].forEach((o,k)=>{S.plan[o.d].ex[o.i]=want[k]});
+    changed=true;
+  });
+  return changed;
+}
+const save=()=>{splitRepeats();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
+splitRepeats();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),Math.max(1900,m.length*55))};
 
 // one-time (Nov 30, 2026): Dawson asked to reset his own split to exactly what he entered, and mark it as his.
@@ -1579,9 +1604,10 @@ $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id
 $('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r)r.innerHTML=goResHtml(e.target.value)}});
 function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
   const n=Object.keys(S.lib).find(k=>k.toLowerCase()===raw.toLowerCase())||raw;
-  if(S.plan[sel].ex.includes(n)){toast('Already on this day');return}
+  if(S.plan[sel].ex.some(x=>repBase(x)===n)){toast('Already on this day');return}
   if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:EXDB?matchEx(n):undefined};S.plan[sel].ex.push(n);save();renderDays();
-  if(goBuilding()){goSearch=false;focSet(n);renderDay();focGo(n,true);toast(`Added ${dn(n)}`);return}renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},0)}
+  const kn=S.plan[sel].ex[S.plan[sel].ex.length-1];
+  if(goBuilding()){goSearch=false;focSet(kn);renderDay();focGo(kn,true);toast(`Added ${dn(n)}`);return}renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},0)}
 
 // ---------- meals ----------
 const MKEY='liftlog-meals-v1';
@@ -3196,7 +3222,7 @@ function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={
   if(!S.swap||S.swap.date!==todayIso||S.swap.day!==sel)S.swap={date:todayIso,day:sel,map:{}};S.swap.map[main]=name;if(S.visit&&S.visit.day===sel)S.visit.snap[name]=vals(S.lib[name]);save()}
 // keep a swap for good: the backup takes the main exercise's place on every day, and the old main becomes its backup
 function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],Mn=S.lib[m];
-  Object.values(S.plan).forEach(d=>{d.ex=d.ex.map(x=>x===m?alt:x)});
+  Object.values(S.plan).forEach(d=>{d.ex=d.ex.map(x=>repBase(x)===m?alt+x.slice(m.length):x)});
   A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
   if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
@@ -3403,8 +3429,8 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='close')closeHow();else if(a==='pick'){openBrowse(sel,HX.name)}else if(a==='mus'){HX.mus=HX.mus===b.dataset.m?'':b.dataset.m;runBrowse()}
   else if(a==='preview'){HX.it=HX.list[+b.dataset.i];HX.view='preview';hxRender();$('#howto .sbox').scrollTop=0}else if(a==='back'){HX.view='browse';hxRender()}
   else if(a==='usefor'){const e2=S.lib[HX.pick];e2.db=HX.it.id;e2.edb=null;save();HX.name=HX.pick;HX.view='howto';hxRender();renderDay();toast('Exercise updated')}
-  else if(a==='addex'){const x=HX.it,nm=x.n.replace(/\b\w/g,c=>c.toUpperCase()),n=Object.keys(S.lib).find(k=>k.toLowerCase()===nm.toLowerCase())||nm;if(S.plan[HX.forDay].ex.includes(n)){toast('Already on this day');return}
-    if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();closeHow();renderDays();if(goOn()&&HX.forDay===sel){focSet(n)}renderDay();if(goOn()&&HX.forDay===sel)focGo(n,true);toast(`Added ${nm}`)}});
+  else if(a==='addex'){const x=HX.it,nm=x.n.replace(/\b\w/g,c=>c.toUpperCase()),n=Object.keys(S.lib).find(k=>k.toLowerCase()===nm.toLowerCase())||nm;if(S.plan[HX.forDay].ex.some(y=>repBase(y)===n)){toast('Already on this day');return}
+    if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();const kn=S.plan[HX.forDay].ex[S.plan[HX.forDay].ex.length-1];closeHow();renderDays();if(goOn()&&HX.forDay===sel){focSet(kn)}renderDay();if(goOn()&&HX.forDay===sel)focGo(kn,true);toast(`Added ${nm}`)}});
 $('#howto').addEventListener('input',e=>{if(e.target.id==='swQ'){HX.q=e.target.value;const d=document.createElement('div');d.innerHTML=swapHtml(HX.name);const nr=d.querySelector('#swRes'),r=$('#swRes');if(r&&nr)r.innerHTML=nr.innerHTML;return}if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
 $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(hxTimer);e.target.blur();runBrowse()}});
 // press and hold an exercise name for its how-to
