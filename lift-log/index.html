@@ -1769,52 +1769,70 @@ const PAIRED=/\bbuns?\b|\brolls?\b|tortilla|\bwraps?\b|cheese/i,MAINP=/patt|burg
 // (see SENSE: 5 g steps, never less than a teaspoon of a sauce), then nudged one step at a time until the day lands on the goals.
 function portionPlan(p){const items=allItems(p).filter(x=>+x.q>0),mealOf={};p.meals.forEach(m=>m.items.forEach(x=>mealOf[x.id]=m));
   const per={};items.forEach(x=>{const q=+x.q;per[x.id]={cal:(+x.cal||0)/q,p:(+x.p||0)/q,c:(+x.c||0)/q,f:(+x.f||0)/q}});
-  const fol={};// follower id -> base id
+  const fol={},acc={};// follower id -> base id; follower id -> serving-ratio rule
   p.meals.forEach(m=>{const I=m.items.filter(x=>+x.q>0),pat=I.filter(x=>/patt|burger/i.test(x.n)&&!/\bbuns?\b|bread|roll/i.test(x.n)).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];
     const mains=I.filter(x=>!isAcc(x)&&+x.cal>0&&!(pat&&x!==pat&&PAIRED.test(x.n))),wtMain=mains.filter(isWt).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0],big=mains.slice().sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];
-    I.forEach(x=>{if(pat&&x!==pat&&(PAIRED.test(x.n)||/ketchup|mustard|mayo|cheese|pickle|relish/i.test(x.n))){fol[x.id]=pat.id;return}
-      if(isAcc(x)){const sweet=/honey|syrup|jam|jelly|cream|creamer|sugar|butter/i.test(x.n),oat=I.find(y=>/\boats?\b|oatmeal|bagel|bread|toast|pancake|waffle/i.test(y.n)&&!isAcc(y)),b=(sweet&&oat)||wtMain||big;if(b&&b!==x)fol[x.id]=b.id}})});
+    I.forEach(x=>{if(pat&&x!==pat&&(PAIRED.test(x.n)||/ketchup|mustard|mayo|cheese|pickle|relish/i.test(x.n)))fol[x.id]=pat.id;
+      else if(isAcc(x)){const sweet=/honey|syrup|jam|jelly|cream|creamer|sugar|butter/i.test(x.n),oat=I.find(y=>/\boats?\b|oatmeal|bagel|bread|toast|pancake|waffle/i.test(y.n)&&!isAcc(y)),b=(sweet&&oat)||wtMain||big;if(b&&b!==x)fol[x.id]=b.id}
+      if(fol[x.id]){const r=accRule(x,I);if(r)acc[x.id]=r}})});
   const flex=items.filter(x=>!fol[x.id]&&+x.cal>0),dom=x=>{const P=per[x.id];return[['p',4*P.p],['c',4*P.c],['f',9*P.f]].sort((a,b)=>b[1]-a[1])[0][0]};
   const grp={};flex.forEach(x=>grp[x.id]=dom(x));
-  return{items,per,fol,flex,grp,mealOf}}
-function refitPlan(p,tg,o={}){const P=portionPlan(p),{items,per,fol,flex,grp}=P;if(!items.length)return[];
-  const q0={};items.forEach(x=>q0[x.id]=+x.q);
+  return{items,per,fol,acc,flex,grp,mealOf}}
+// Resizing a plan for its goals (after a goal change, the weight coach, or the one-time tidy-up):
+//  1. every food in a group (carbs, protein, fat) grows or shrinks by the same share, so oats and rice move together
+//  2. no food goes past a normal plate for one meal (SENSE); what's left over goes to the other foods instead
+//  3. sauces and toppings are sized from the food they go on (accRule), buns and cheese follow the patties
+//  4. whole units for counted foods (up to double, at least 3), then rounded to sensible steps and nudged until the day lands
+function refitPlan(p,tg,o={}){const P=portionPlan(p),{items,per,fol,acc,flex,grp}=P;if(!items.length)return[];
+  const q0={},byId={};items.forEach(x=>{q0[x.id]=+x.q;byId[x.id]=x});
   const K=['p','c','f'],T={p:+tg.p||0,c:+tg.c||0,f:+tg.f||0,cal:+tg.cal||(4*(+tg.p||0)+4*(+tg.c||0)+9*(+tg.f||0))};
-  const fq=(q,id)=>{const b=fol[id];return b?q0[id]*q[b]/q0[b]*(q['o'+id]??1):q[id]};   // a follower keeps its ratio to its base (fine-tuning may shift it up to 30%)
+  const mx=x=>isWt(x)?senseMax(x):Math.max(3,Math.ceil(q0[x.id]*2)),mn=x=>isWt(x)?senseOf(x).min:1;
+  const fbase=(q,id)=>{if(acc[id])return acc[id](q);const b=fol[id];return q0[id]*q[b]/q0[b]};
+  const fq=(q,id)=>{if(!fol[id])return q[id];const x=byId[id];let v=fbase(q,id)*(q['o'+id]??1);if(isWt(x))v=Math.min(senseMax(x),Math.max(senseOf(x).min,v));return v};
   const tot=q=>{const t={cal:0,p:0,c:0,f:0};items.forEach(x=>{const v=fq(q,x.id);['cal','p','c','f'].forEach(k=>t[k]+=per[x.id][k]*v)});return t};
-  // 1. one factor per group, solved together (least squares) so protein, carbs, fat and calories all land
-  const gs=K.filter(g=>flex.some(x=>grp[x.id]===g)),A={},fixed={cal:0,p:0,c:0,f:0};
-  gs.forEach(g=>A[g]={cal:0,p:0,c:0,f:0});
-  items.forEach(x=>{const b=fol[x.id]||x.id,g=flex.find(y=>y.id===b)?grp[b]:null;['cal','p','c','f'].forEach(k=>{const v=per[x.id][k]*q0[x.id];if(g)A[g][k]+=v;else fixed[k]+=v})});
-  // calories count most (the day has to add up); no group drops under half, so the chicken never vanishes to make room for carbs
-  const rows=['p','c','f','cal'].filter(k=>T[k]>0),W={p:1,c:1,f:1,cal:40},fac={},lam=1e-4;let free=[...gs];
-  for(let pass=0;pass<4&&free.length;pass++){const fx={...fixed};gs.filter(g=>!free.includes(g)).forEach(g=>['cal','p','c','f'].forEach(k=>fx[k]+=A[g][k]*fac[g]));
-    const n=free.length,M2=[...Array(n)].map(()=>Array(n).fill(0)),B=Array(n).fill(0);
-    rows.forEach(k=>{const s=W[k]/Math.max(T[k],20)**2;for(let i=0;i<n;i++){B[i]+=s*A[free[i]][k]*(T[k]-fx[k]);for(let j=0;j<n;j++)M2[i][j]+=s*A[free[i]][k]*A[free[j]][k]}});
-    for(let i=0;i<n;i++){const r=lam*(A[free[i]].cal/100)**2+1e-12;M2[i][i]+=r;B[i]+=r}
-    const F=solveLin(M2,B);free.forEach((g,i)=>fac[g]=isFinite(F[i])?F[i]:1);const fl=g=>g==='p'?0.5:0.3,low=free.filter(g=>fac[g]<fl(g));if(!low.length)break;low.forEach(g=>fac[g]=fl(g));free=free.filter(g=>!low.includes(g))}
-  // 2. sensible amounts
-  const q={...q0};flex.forEach(x=>q[x.id]=senseRound(x,q0[x.id]*fac[grp[x.id]]));
-  // 3. polish: nudge one step at a time (5 g, one slice…) until it lands; a small pull keeps every food near the even share
+  // 1+2. one factor per group, solved together (least squares; calories count most). Foods that would pass a normal plate are held there and the rest re-solved.
+  const gs=K.filter(g=>flex.some(x=>grp[x.id]===g)),rows=['p','c','f','cal'].filter(k=>T[k]>0),W={p:1,c:1,f:1,cal:40},lam=1e-4,cap={};let fac={};
+  for(let round=0;round<8;round++){const A={},fixed={cal:0,p:0,c:0,f:0};gs.forEach(g=>A[g]={cal:0,p:0,c:0,f:0});
+    items.forEach(x=>{const b=fol[x.id]||x.id,bx=byId[b],isF=flex.includes(bx);['cal','p','c','f'].forEach(k=>{if(isF&&cap[b]==null)A[grp[b]][k]+=per[x.id][k]*q0[x.id];else fixed[k]+=per[x.id][k]*(cap[b]!=null?q0[x.id]*cap[b]/q0[b]:q0[x.id])})});
+    fac={};let free=gs.filter(g=>A[g].cal>0);
+    for(let pass=0;pass<4&&free.length;pass++){const fx={...fixed};gs.filter(g=>!free.includes(g)&&fac[g]!=null).forEach(g=>['cal','p','c','f'].forEach(k=>fx[k]+=A[g][k]*fac[g]));
+      const n=free.length,M2=[...Array(n)].map(()=>Array(n).fill(0)),B=Array(n).fill(0);
+      rows.forEach(k=>{const sc=W[k]/Math.max(T[k],20)**2;for(let i=0;i<n;i++){B[i]+=sc*A[free[i]][k]*(T[k]-fx[k]);for(let j=0;j<n;j++)M2[i][j]+=sc*A[free[i]][k]*A[free[j]][k]}});
+      for(let i=0;i<n;i++){const r=lam*(A[free[i]].cal/100)**2+1e-12;M2[i][i]+=r;B[i]+=r}
+      const F=solveLin(M2,B);free.forEach((g,i)=>fac[g]=isFinite(F[i])?F[i]:1);const fl=g=>g==='p'?0.5:0.3,low=free.filter(g=>fac[g]<fl(g));if(!low.length)break;low.forEach(g=>fac[g]=fl(g));free=free.filter(g=>!low.includes(g))}
+    gs.forEach(g=>{if(fac[g]==null)fac[g]=1});
+    const over=flex.filter(x=>cap[x.id]==null&&q0[x.id]*fac[grp[x.id]]>mx(x));if(!over.length)break;over.forEach(x=>cap[x.id]=mx(x))}
+  const ev=x=>cap[x.id]!=null?cap[x.id]:Math.min(mx(x),q0[x.id]*fac[grp[x.id]]);
+  // 3. sensible amounts
+  const q={...q0};flex.forEach(x=>q[x.id]=Math.min(mx(x),senseRound(x,ev(x))));
+  // 4. polish: nudge one step at a time (5 g, one slice…) until it lands; a small pull keeps every food near its even share
   const err=w=>{const t=tot(w);let e=0;rows.forEach(k=>{const d=(t[k]-T[k])/Math.max(T[k],20);e+=W[k]*d*d});
-    flex.forEach(x=>{const ev=q0[x.id]*fac[grp[x.id]],d=(w[x.id]-ev)/Math.max(ev,senseOf(x).step);e+=0.0006*d*d});return e};
+    flex.forEach(x=>{const v=ev(x),d=(w[x.id]-v)/Math.max(v,senseOf(x).step);e+=0.0006*d*d});return e};
   let E=err(q);for(let it=0;it<200;it++){let best=null;
-    flex.forEach(x=>[1,-1].forEach(sg=>{const st=isWt(x)?senseOf(x).step:1,nv=q[x.id]+sg*st,ev=q0[x.id]*fac[grp[x.id]],room=isWt(x)?Math.max(2*st,ev*0.08):1;
-      if(nv<(isWt(x)?senseOf(x).min:1)||Math.abs(nv-ev)>room+st/2)return;
+    flex.forEach(x=>[1,-1].forEach(sg=>{const st=isWt(x)?senseOf(x).step:1,nv=q[x.id]+sg*st,v=ev(x),room=isWt(x)?Math.max(2*st,v*0.08):1;
+      if(nv<mn(x)||nv>mx(x)||Math.abs(nv-v)>room+st/2)return;
       const w={...q,[x.id]:nv},e=err(w);if(e<E-1e-9&&(!best||e<best.e))best={e,w}}));
-    items.filter(y=>fol[y.id]&&isWt(y)).forEach(y=>[1,-1].forEach(sg=>{const st=senseOf(y).step,base=q0[y.id]*q[fol[y.id]]/q0[fol[y.id]];if(!(base>0))return;const r=(q['o'+y.id]??1)+sg*st/base,v=base*r;
-      if(v<senseOf(y).min||Math.abs(r-1)>0.3+1e-9)return;const w={...q,['o'+y.id]:r},e=err(w);if(e<E-1e-9&&(!best||e<best.e))best={e,w}}));
+    items.filter(y=>fol[y.id]&&isWt(y)).forEach(y=>[1,-1].forEach(sg=>{const st=senseOf(y).step,base=fbase(q,y.id);if(!(base>0))return;const r=(q['o'+y.id]??1)+sg*st/base,v=base*r;
+      if(v<senseOf(y).min||v>senseMax(y)||Math.abs(r-1)>0.3+1e-9)return;const w={...q,['o'+y.id]:r},e=err(w);if(e<E-1e-9&&(!best||e<best.e))best={e,w}}));
     if(!best)break;Object.assign(q,best.w);E=best.e}
-  // 4. calories still off (very high or very low goals)? Share what's left evenly, by the same %, across the weighed foods, then whole units
-  for(let it=0;it<6;it++){const gap=T.cal-tot(q).cal;if(Math.abs(gap)<=OTOL.cal)break;const L=flex.filter(x=>isWt(x)&&(gap>0||q[x.id]>senseOf(x).min)),have=L.reduce((a,x)=>a+per[x.id].cal*q[x.id]+items.filter(y=>fol[y.id]===x.id).reduce((b,y)=>b+per[y.id].cal*fq(q,y.id),0),0);
-    if(have>0)L.forEach(x=>q[x.id]=senseRound(x,q[x.id]*(1+gap/have)));
-    const g2=T.cal-tot(q).cal;if(Math.abs(g2)>OTOL.cal){const cc=g2>0?flex.filter(x=>!isWt(x)).sort((a,b)=>q[a.id]/q0[a.id]-q[b.id]/q0[b.id])[0]:flex.filter(x=>!isWt(x)&&q[x.id]>1).sort((a,b)=>q[b.id]/q0[b.id]-q[a.id]/q0[a.id])[0];
-      if(cc&&Math.abs(g2)>per[cc.id].cal*0.6)q[cc.id]+=g2>0?1:-1}}
+  // 5. calories still off? Share what's left evenly across the weighed foods that still have room, then whole units
+  for(let it=0;it<8;it++){const gap=T.cal-tot(q).cal;if(Math.abs(gap)<=OTOL.cal)break;const L=flex.filter(x=>isWt(x)&&(gap>0?q[x.id]<mx(x):q[x.id]>mn(x))),have=L.reduce((a,x)=>a+per[x.id].cal*q[x.id],0);
+    if(have>0)L.forEach(x=>q[x.id]=Math.min(mx(x),senseRound(x,q[x.id]*(1+gap/have))));
+    const g2=T.cal-tot(q).cal;if(Math.abs(g2)>OTOL.cal){const cc=g2>0?flex.filter(x=>!isWt(x)&&q[x.id]<mx(x)).sort((a,b)=>q[a.id]/q0[a.id]-q[b.id]/q0[b.id])[0]:flex.filter(x=>!isWt(x)&&q[x.id]>1).sort((a,b)=>q[b.id]/q0[b.id]-q[a.id]/q0[a.id])[0];
+      if(cc&&Math.abs(g2)>per[cc.id].cal*0.6)q[cc.id]+=g2>0?1:-1;else if(!have)break}}
   const out=[];
   items.forEach(x=>{let nq=fol[x.id]?senseRound(x,fq(q,x.id)):q[x.id];if(nq!==q0[x.id]){if(!o.dry){setQ(x,nq);x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*nq/q0[x.id])} g cooked`)}
     out.push({id:x.id,n:x.n,u:x.u,from:q0[x.id],to:nq,f:nq/q0[x.id]})}});
-  out.big=Object.values(fac).reduce((a,v)=>Math.max(a,v>=1?v:1/v),1);
-  out.fac=fac;return out}
+  out.big=Object.values(fac).reduce((a,v)=>Math.max(a,v>=1?v:1/v),1);out.fac=fac;out.capped=Object.keys(cap).length;
+  if(o.dry)out.tot=(()=>{const w={...q};return tot(w)})();
+  return out}
+// One-time tidy-up (and after edits): a plan with a food past a normal plate, or a sauce/topping far from the food it goes on, is re-portioned.
+function planNeedsTidy(p){const P=portionPlan(p);return P.items.some(x=>{if(isWt(x)&&+x.q>senseMax(x)*1.05)return true;const r=P.acc[x.id];if(!r)return false;
+  const want=senseRound(x,r(Object.fromEntries(P.items.map(y=>[y.id,+y.q])))),have=+x.q;return Math.abs(have-want)>=senseOf(x).step*2&&(have/want<0.65||have/want>1.5)})}
+function tidyPlans(){if(M.tidy2)return;let msg='';M.plans.forEach(p=>{if(!planNeedsTidy(p))return;const before=JSON.parse(JSON.stringify(p.meals)),ch=refitPlan(p,p.goal);if(!ch.length)return;
+    if(p.id===curPlan().id){M.cleanUndo={pid:p.id,meals:before};const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,'');msg=`Portions tidied up: ${ch.slice(0,3).map(c=>`${nm(c)} ${fmt(c.from)} → ${fmt(c.to)} ${c.u}`).join(' · ')}${ch.length>3?` +${ch.length-3} more`:''}. Undo in Edit plan.`}});
+  M.tidy2=1;msave();if(msg){if(typeof renderMeals==='function')renderMeals();setTimeout(()=>toast(msg),600)}}
+setTimeout(tidyPlans,0);
 // solve a small linear system (Gaussian elimination with pivoting)
 function solveLin(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
     if(Math.abs(M[c][c])<1e-15)continue;for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}
@@ -1948,13 +1966,38 @@ const ACC=/ketchup|mustard|sauce|syrup|dressing|mayo|seasoning|spice|salt|honey|
 const isAcc=x=>ACC.test(x.n)&&!/peanut butter|almond butter|cottage cheese|cream of wheat|greek yogurt/i.test(x.n);
 // Sensible amounts, in grams: [name, usual serving (FDA reference amount, 21 CFR 101.12), smallest amount worth eating, step].
 // Portions are rounded to the step and never go under the smallest amount, so a resize never asks for 2.5 g of BBQ sauce.
-const SENSE=[[/bbq|barbecue|teriyaki|sweet chili|buffalo|\bsauce\b|salsa|gravy|pesto|glaze/i,35,15,5],[/ketchup/i,17,10,5],[/mustard/i,5,5,5],[/mayo|dressing|relish/i,15,10,5],
-  [/honey|syrup|jam|jelly|sugar/i,21,7,7],[/peanut butter|almond butter|nut butter/i,32,16,8],[/butter(?!milk)|\boil\b/i,14,5,5],[/whipped|cream(?! of wheat)|creamer/i,15,10,5],
-  [/yogurt|cottage/i,170,85,5],[/cheese/i,30,14,7],[/hummus|guac/i,30,15,5],[/\boats?\b|oatmeal/i,40,20,5],[/\brice\b/i,45,25,5],[/pasta|spaghetti|noodle|macaroni|penne/i,55,30,5],[/quinoa|lentil|beans/i,45,25,5],
-  [/potato/i,110,60,10],[/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|tuna|ground|tofu/i,113,60,5],[/fruit|berr|banana|apple|mango|grape|peach|pineapple/i,140,40,10]];
-const senseOf=x=>{const r=SENSE.find(([re])=>re.test(x.n||''));const g=r?{racc:r[1],min:r[2],step:r[3]}:{racc:0,min:5,step:+x.q>=40?5:1};const u=String(x.u||'').toLowerCase();
-  if(u==='oz')return{racc:g.racc/28.35,min:Math.max(0.25,Math.round(g.min/28.35*4)/4),step:0.25};if(['tbsp','tsp','cup','cups','lb','kg'].includes(u))return{racc:0,min:u==='kg'||u==='lb'?0.05:0.25,step:u==='kg'||u==='lb'?0.05:0.25};return g};
-function senseRound(x,q){if(!(q>0))return 0;if(!isWt(x))return Math.max(1,Math.round(q));const s=senseOf(x),v=Math.round(q/s.step)*s.step;return Math.round(Math.max(s.min,v)*100)/100}
+// Sensible amounts, in grams as bought (raw meat, dry rice/oats/pasta):
+// [name, usual serving (FDA reference amount, 21 CFR 101.12), smallest amount worth eating, step, most for one meal].
+// The most for one meal is about what fits on a normal plate: ~2 cups cooked rice, 12 oz raw meat, 1½ cups dry oats, ¼ cup of sauce.
+// Portions are rounded to the step, never go under the smallest amount, and never go over the most for one meal.
+const SENSE=[[/bbq|barbecue|teriyaki|sweet chili|buffalo|\bsauce\b|salsa|gravy|pesto|glaze/i,35,15,5,70],[/ketchup/i,17,10,5,45],[/mustard/i,5,5,5,20],[/mayo|dressing|relish/i,15,10,5,30],
+  [/honey|syrup|jam|jelly|sugar/i,21,7,7,42],[/peanut butter|almond butter|nut butter/i,32,16,8,48],[/butter(?!milk)|\boil\b/i,14,5,5,28],[/whipped|cream(?! of wheat)|creamer/i,15,10,5,45],
+  [/yogurt|cottage/i,170,85,5,340],[/cheese/i,30,14,7,56],[/hummus|guac/i,30,15,5,60],[/\boats?\b|oatmeal/i,40,20,5,120],[/\brice\b/i,45,25,5,115],[/pasta|spaghetti|noodle|macaroni|penne/i,55,30,5,140],[/quinoa|lentil|beans/i,45,25,5,115],
+  [/potato/i,110,60,10,450],[/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|tuna|ground|tofu/i,113,60,5,340],[/fruit|berr|banana|apple|mango|grape|peach|pineapple/i,140,40,10,300]];
+// weighed cooked? the same limits, converted to cooked grams (2 cups of cooked rice, not 2 cups of dry)
+const stY=x=>x.sk&&STATE[x.sk]&&x.st&&x.st!==stNames(x.sk)[0]?STATE[x.sk].y:1;
+const senseOf=x=>{const r=SENSE.find(([re])=>re.test(x.n||''));let g=r?{racc:r[1],min:r[2],step:r[3],max:r[4]}:{racc:0,min:5,step:+x.q>=40?5:1,max:0};const u=String(x.u||'').toLowerCase(),y=stY(x);
+  if(y!==1)g={racc:g.racc*y,min:Math.round(g.min*y/5)*5||5,step:g.step,max:g.max?Math.round(g.max*y/5)*5:0};
+  if(u==='oz')return{racc:g.racc/28.35,min:Math.max(0.25,Math.round(g.min/28.35*4)/4),step:0.25,max:g.max?Math.round(g.max/28.35*4)/4:0};if(['tbsp','tsp','cup','cups','lb','kg'].includes(u))return{racc:0,min:u==='kg'||u==='lb'?0.05:0.25,step:u==='kg'||u==='lb'?0.05:0.25,max:0};return g};
+const senseMax=x=>isWt(x)?(senseOf(x).max||Infinity):Infinity;
+// how much of a sauce or topping goes with the food on the same plate (common serving ratios, as in Taste check):
+// BBQ/teriyaki sauce 1 tbsp (17 g) per 4 oz raw meat + ½ tbsp per 45 g dry rice/pasta · honey/syrup 1 tsp (7 g) per 40 g dry oats · cream 10 g per 40 g dry oats
+// cheese 1 slice (20 g), ketchup 1 tbsp (15 g), mustard 1 tsp (5 g) per patty · butter 1 tbsp per bagel, ½ tbsp per slice · peanut butter 1 tbsp per slice
+// Returns a function of the current amounts (q[id]) giving grams, or null when there's no rule for it.
+function accRule(x,I){if(!isWt(x))return null;const n=x.n,g=y=>(String(y.u).toLowerCase()==='oz'?28.35:1)/stY(y),W=re=>I.filter(y=>y!==x&&isWt(y)&&!isAcc(y)&&re.test(y.n)),C=re=>I.filter(y=>y!==x&&!isWt(y)&&re.test(y.n));
+  const sum=(L,q)=>L.reduce((a,y)=>a+(q[y.id]??+y.q)*g(y),0),cnt=(L,q)=>L.reduce((a,y)=>a+(q[y.id]??+y.q),0),out=u=>String(x.u).toLowerCase()==='oz'?u/28.35:u;
+  const meat=W(/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|ground|tuna/i).filter(y=>!/burger|patt/i.test(y.n)),starch=W(/\brice\b|pasta|noodle|macaroni|penne|quinoa/i),oats=W(/\boats?\b|oatmeal/i);
+  const pat=C(/patt|burger/i).filter(y=>!/\bbuns?\b|bread|roll/i.test(y.n)),bagel=C(/bagel/i),bread=C(/bread|toast/i);
+  if(/bbq|barbecue|teriyaki|sweet chili|buffalo|\bsauce\b/i.test(n)&&!/soy|hot sauce|worcester/i.test(n)&&(meat.length||starch.length))return q=>out(sum(meat,q)/113*17+sum(starch,q)/45*8.5);
+  if(/honey|syrup/i.test(n)&&oats.length)return q=>out(sum(oats,q)/40*7);
+  if(/cream|creamer|\bmilk\b/i.test(n)&&!/cream cheese/i.test(n)&&oats.length)return q=>out(sum(oats,q)/40*10);
+  if(pat.length&&/cheese/i.test(n)&&!/cottage|cream cheese/i.test(n))return q=>out(cnt(pat,q)*20);
+  if(pat.length&&/ketchup/i.test(n))return q=>out(cnt(pat,q)*15);
+  if(pat.length&&/mustard/i.test(n))return q=>out(cnt(pat,q)*5);
+  if(bread.length&&/peanut butter|almond butter/i.test(n))return q=>out(cnt(bread,q)*16);
+  if((bagel.length||bread.length)&&/butter/i.test(n)&&!/peanut|almond/i.test(n))return q=>out(cnt(bagel,q)*14+cnt(bread,q)*7);
+  return null}
+function senseRound(x,q){if(!(q>0))return 0;if(!isWt(x))return Math.max(1,Math.round(q));const s=senseOf(x);let v=Math.round(q/s.step)*s.step;if(s.max)v=Math.min(v,Math.floor(s.max/s.step)*s.step);return Math.round(Math.max(s.min,v)*100)/100}
 // r.skip[id] = share of a food skipped today: 1 = all of it, 0.5 = 1 of 2 patties
 const skipPart=(r,x)=>{const v=r&&r.skip&&r.skip[x.id];return v?Math.min(1,+v||1):0},skipOf=(r,x)=>skipPart(r,x)>=1;
 function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)return out;const items=allItems(p),fac=r.fac||{},un=items.filter(x=>!r.eaten[x.id]&&+x.q>0&&!mSwap(r,x)&&!skipOf(r,x));
@@ -1969,7 +2012,7 @@ function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)retur
     m.items.forEach(x=>{if(isAcc(x)&&isWt(x)&&un.includes(x)&&!followers.has(x))orphan[x.id]=senseRound(x,x.q*f)/x.q})});
   const rate=(x,k)=>((+x[k]||0)+(follow[x.id]||[]).reduce((a,y)=>a+(+y[k]||0),0))/x.q;   // the main food carries its sauce/topping along
   let fixedL=()=>[...eatenL,...un.filter(x=>!isG(x)&&!followers.has(x)).map(x=>({...x,k:(orphan[x.id]??1)*(1-skipPart(r,x))}))];
-  const lo=x=>x.q*0.5,hi=x=>x.q*1.5;
+  const hi=x=>Math.min(x.q*1.5,senseMax(x)),lo=x=>Math.min(x.q*0.5,hi(x));
   // fat floor: if even the smallest weighed portions leave the day over on fat, drop whole units of counted, fat-heavy extras
   // (cheese slices, bacon strips, butter pats…) one at a time, fattiest first. Patties, chicken and other main proteins stay as set.
   const MAIN=/patt|burger|chicken|beef|steak|pork|turkey|salmon|tuna|fish|shrimp|\begg|tofu|protein/i,tr={};
@@ -1990,7 +2033,7 @@ function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)retur
     // round to sensible sizes (5 g steps), then nudge one step at a time to land back on the goal. A little extra protein is fine.
     const ev={...q};G.forEach(x=>{q[x.id]=senseRound(x,q[x.id])});
     const err=()=>['p','c','f'].reduce((a,k)=>{let d=(tot(k)-T[k])/Math.max(T[k],20);if(k==='p'&&d>0)d*=0.3;return a+d*d},0)+((calT()-T.cal)/Math.max(T.cal,100))**2*40;
-    let E=err();for(let it=0;it<40;it++){let best=null;G.forEach(x=>[1,-1].forEach(sg=>{const st=senseOf(x).step,o=q[x.id],nv=o+sg*st;if(nv<Math.max(senseOf(x).min,lo(x)-st)||nv>hi(x)+st||Math.abs(nv-ev[x.id])>st*1.01)return;q[x.id]=nv;const e=err();q[x.id]=o;if(e<E-1e-9&&(!best||e<best.e))best={e,x,nv}}));
+    let E=err();for(let it=0;it<40;it++){let best=null;G.forEach(x=>[1,-1].forEach(sg=>{const st=senseOf(x).step,o=q[x.id],nv=o+sg*st;if(nv<Math.max(senseOf(x).min,lo(x)-st)||nv>Math.max(hi(x),x.q)||Math.abs(nv-ev[x.id])>st*1.01)return;q[x.id]=nv;const e=err();q[x.id]=o;if(e<E-1e-9&&(!best||e<best.e))best={e,x,nv}}));
       if(!best)break;q[best.x.id]=best.nv;E=best.e}};
   solve();
   // fat still over after all that (fixed foods like patties)? Take those extra calories out of carbs so calories still land on goal.
@@ -2535,7 +2578,7 @@ function cleanPlan(p,toGoal){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.
     // no known pairing: keep today's ratio to the biggest food in the meal
     const b=I.filter(y=>isWt(y)&&!acc.has(y.id)).sort((a,c)=>(+c.cal||0)-(+a.cal||0))[0];return b?{f:v=>(+x.q)*v[b.id]/(+b.q),why:'kept in step with the '+b.n.split(',')[0].toLowerCase()}:{f:()=>+x.q,why:''}};
   const R={};vars.forEach(x=>{if(acc.has(x.id))R[x.id]=rule(x)});
-  const lo={},hi={};vars.forEach(x=>{const q=+x.q;if(acc.has(x.id)){const id=R[x.id].f(v0),mn=senseOf(x).min;lo[x.id]=Math.max(mn,Math.min(q,id)*0.5);hi[x.id]=Math.max(q,id,mn)*1.3}else{lo[x.id]=q*0.6;hi[x.id]=q*1.5}});
+  const lo={},hi={};vars.forEach(x=>{const q=+x.q;if(acc.has(x.id)){const id=R[x.id].f(v0),mn=senseOf(x).min;lo[x.id]=Math.max(mn,Math.min(q,id)*0.5);hi[x.id]=Math.max(q,id,mn)*1.3}else{hi[x.id]=Math.min(q*1.5,senseMax(x));lo[x.id]=Math.min(q*0.6,hi[x.id])}});
   const fixedT=addUp(items.filter(x=>!v0[x.id]));
   const tot=v=>{const t={...fixedT};vars.forEach(x=>['cal','p','c','f'].forEach(k=>t[k]+=per[x.id][k]*v[x.id]));return t};
   // guard rails: no macro may end up further from its goal than it is now (beyond a small rounding allowance), and each meal keeps
@@ -3038,9 +3081,8 @@ function goalPatch(p){const act=document.activeElement;document.querySelectorAll
 function goalFlush(p,quiet){const pend=goalTimer;clearTimeout(goalTimer);goalTimer=null;if(!goalKey)return false;const gk=goalKey;goalKey=null;
   if(pend)goalApply(p,gk);const u=M.goalUndo;if(!u||u.pid!==p.id)return true;
   const was={};u.meals.forEach(m=>m.items.forEach(x=>was[x.id]=x));const ch=allItems(p).filter(x=>was[x.id]&&+was[x.id].q!==+x.q).map(x=>({n:x.n,u:x.u,from:+was[x.id].q,to:+x.q}));
-  const big=ch.reduce((a,c)=>Math.max(a,c.to/c.from,c.from/c.to),1);
-  const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,''),uu=c=>['g','oz','ml'].includes(String(c.u).toLowerCase())?' '+c.u:` ${unitLabel(c.u,c.to)}`;
-  if(!quiet)toast(ch.length?`Resized for ${fmt(p.goal.cal)} cal: ${ch.slice(0,3).map(c=>`${nm(c)} ${fmt(c.from)} → ${fmt(c.to)}${uu(c)}`).join(' · ')}${ch.length>3?` +${ch.length-3} more`:''}.${big>=2.5?' That is a big jump, so adding a meal or snack may be easier to eat.':''} Undo in Edit plan.`:'Goals updated. Your portions already fit.');
+    const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,''),uu=c=>['g','oz','ml'].includes(String(c.u).toLowerCase())?' '+c.u:` ${unitLabel(c.u,c.to)}`;
+  if(!quiet)toast(ch.length?`Resized for ${fmt(p.goal.cal)} cal: ${ch.slice(0,3).map(c=>`${nm(c)} ${fmt(c.from)} → ${fmt(c.to)}${uu(c)}`).join(' · ')}${ch.length>3?` +${ch.length-3} more`:''}.${(()=>{const t=addUp(allItems(p)).cal,g=+p.goal.cal||0;return g-t>150?` At normal plate sizes these foods top out around ${fmt(Math.round(t/10)*10)} cal. Add a meal or snack to reach ${fmt(g)}.`:''})()} Undo in Edit plan.`:'Goals updated. Your portions already fit.');
   return true}
 $('#meals').addEventListener('change',e=>{const gk=e.target.dataset&&e.target.dataset.gk;
   if(gk){const p=curPlan();if(!goalKey){goalKey=gk;goalTimer=1}goalFlush(p);renderMeals();return}
