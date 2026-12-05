@@ -117,6 +117,55 @@ export default {
         const r = await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?' + q.toString(), { cf: { cacheTtl: 86400, cacheEverything: true } });
         return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
       }
+      // workout partners: two signed-in people share a short code for the day. Each logs their own sets in their own account;
+      // every finished set is also posted here so the partner's phone can show it (and how to change the plates).
+      // pr:<code> = {a, b, t} (who is paired) · pe:<code>:<user> = that person's recent sets (one writer per key, so no lost updates)
+      const pm = url.pathname.match(/^\/api\/pair(?:\/([A-Z0-9]{6}))?(?:\/(join|set))?$/);
+      if (pm) {
+        const user = await checkToken(env, req);
+        if (!user) return json({ error: 'Please sign in first' }, 401);
+        const TTL = { expirationTtl: 12 * 3600 };
+        if (!pm[1] && req.method === 'POST') {
+          const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+          let code = '';
+          for (let i = 0; i < 5 && !code; i++) {
+            const c = [...crypto.getRandomValues(new Uint8Array(6))].map(v => ABC[v % ABC.length]).join('');
+            if (!(await env.FORM_KV.get('pr:' + c))) code = c;
+          }
+          if (!code) return json({ error: 'Try again' }, 503);
+          await env.FORM_KV.put('pr:' + code, JSON.stringify({ a: user, b: null, t: Date.now() }), TTL);
+          return json({ code });
+        }
+        if (!pm[1]) return json({ error: 'Not found' }, 404);
+        const key = 'pr:' + pm[1], rec = await env.FORM_KV.get(key, 'json');
+        if (!rec) return json({ error: 'That code has ended or is wrong' }, 404);
+        if (pm[2] === 'join' && req.method === 'POST') {
+          if (rec.a === user) return json({ error: "That's your own code. Your partner enters it on their phone." }, 400);
+          if (rec.b && rec.b !== user) return json({ error: 'Someone already joined with that code' }, 409);
+          rec.b = user;
+          await env.FORM_KV.put(key, JSON.stringify(rec), TTL);
+          return json({ partner: rec.a });
+        }
+        if (rec.a !== user && rec.b !== user) return json({ error: 'Not your pairing' }, 403);
+        const partner = rec.a === user ? rec.b : rec.a;
+        if (pm[2] === 'set' && req.method === 'POST') {
+          const b = await req.json(), n = x => Math.max(-2000, Math.min(5000, +x || 0));
+          if (!b || typeof b.ex !== 'string') return json({ error: 'Bad set' }, 400);
+          const ek = `pe:${pm[1]}:${user}`, ev = ((await env.FORM_KV.get(ek, 'json')) || []).filter(e => !(e.ex === b.ex.slice(0, 80) && e.j === (b.j | 0)));
+          ev.push({ ex: b.ex.slice(0, 80), j: Math.max(0, Math.min(30, b.j | 0)), w: n(b.w), r: n(b.r), u: String(b.u || 'lb').slice(0, 8), t: Date.now() });
+          await env.FORM_KV.put(ek, JSON.stringify(ev.slice(-40)), TTL);
+          return json({ ok: true });
+        }
+        if (req.method === 'GET') {
+          const ev = partner ? (await env.FORM_KV.get(`pe:${pm[1]}:${partner}`, 'json')) || [] : [];
+          const since = +url.searchParams.get('since') || 0;
+          return json({ a: rec.a, b: rec.b, partner, ev: ev.filter(e => e.t > since), now: Date.now() });
+        }
+        if (req.method === 'DELETE') {
+          await env.FORM_KV.delete(key);
+          return json({ ok: true });
+        }
+      }
       if (url.pathname === '/api/data') {
         const user = await checkToken(env, req);
         if (!user) return json({ error: 'Please sign in again' }, 401);

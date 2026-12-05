@@ -439,6 +439,10 @@ nav button[hidden]{display:none}
 .exrow b{display:block;font-size:17px;font-weight:700;line-height:1.25}.exrow small{display:block;color:var(--mute);font-size:13.5px;margin-top:1px}.exrow .car2{margin-left:auto;color:var(--mute);font-size:22px;flex:none}
 .exc.done .exn{background:var(--ok);border-color:var(--ok);color:#0a0a0c}.exc.done b{color:var(--mute)}.exc.part .exn{border-color:var(--ok);color:var(--ok)}
 .ex.exo{border-color:#34343d}.focnext{margin-top:14px}.wkdone{text-align:center;padding:16px}.wkdone b{display:block;font-size:19px;margin-bottom:2px}
+/* workout partner banner */
+.budban{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60;background:var(--card);color:var(--ink);border:1.5px solid var(--ok);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px #0008;max-width:560px;margin:0 auto;cursor:pointer}
+.budban b{display:block;font-size:16px}.budban span{display:block;margin-top:4px;font-size:15px;line-height:1.35}.budban small{display:block;margin-top:6px;color:var(--mute);font-size:12px}
+.budcode{font:800 40px/1 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.18em;text-align:center;margin:10px 0 6px}
 /* Build as I go: add new, one search, finish at the bottom right */
 .goaddb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border-style:dashed;border-width:1.5px;color:var(--ink)}
 .gosrch{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px}
@@ -1411,9 +1415,10 @@ function renderDay(){
     const shown=shownList(),GB=goBuilding();if(!GB){const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}
     const AR=arrange(),cfg=dayCfg(sel),fmtM=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
-    if(!GB)h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button><button class="chipb" id="ordBtn">↕ Order</button></div>`;
+    if(!GB)h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button><button class="chipb" id="ordBtn">↕ Order</button><button class="chipb${BUD?' on':''}" id="budBtn">👥 ${BUD&&BUD.partner?esc(BUD.partner):'Partner'}</button></div>`;
     if(AR.fill.length&&!GB)h+=`<p class="note" style="margin:0 2px 12px">Added ${AR.fill.length} move${AR.fill.length>1?'s':''} to fill ${fmtM(cfg.min)}, picked for the muscles that need it this week and kept off what you train tomorrow.${Object.keys(cfg.skip||{}).length||(cfg.freeze&&cfg.freeze.date===todayIso)?` <button class="lnk" id="unskip">Reset removed moves</button>`:''}</p>`;
     if(AR.cut.length&&!GB)h+=`<p class="note" style="margin:0 2px 12px">To fit ${fmtM(cfg.min)}, skipping ${AR.cut.map(esc).join(', ')}. <button class="lnk" id="cutAll">Show all</button></p>`;
+    if(BUD&&sel===todayKey)h+=`<p class="note" style="margin:0 2px 10px">👥 ${BUD.partner?`Training with <b>${esc(BUD.partner)}</b>. When they finish a set, you'll see how to change the plates.`:`Waiting for your partner to enter code <b>${esc(BUD.code)}</b>.`} <button class="lnk" id="budBtn2">Manage</button></p>`;
     if(!GB)h+=tipHtml(shown);
     const SKP=skipMap(),FO=focOpen(shown,AR);
     if(FO&&!FO.cur&&shown.length&&!GB)h+=`<div class="meal wkdone"><b>All ${shown.length} exercises logged 💪</b><small style="color:var(--mute)">Tap any one to look back or fix a number.</small></div>`;
@@ -1507,7 +1512,7 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   const sg0=t.dataset.k==='cw'&&bwOK(ex)?bwSign(ex,+row.dataset.s):1;s[t.dataset.k]=num(t.value);if(t.dataset.k==='cw'&&bwOK(ex)&&s.cw!=='')s.cw=sg0*Math.abs(s.cw);
   // reps typed with the weight left on its suggestion: use the suggested weight (0 for bodyweight)
   if(!editing&&t.dataset.k==='cr'&&s.cr!==''&&s.cw===''){const wi=row.querySelector('[data-k=cw]'),ph=wi&&wi.placeholder;const v=ph!==''&&ph!=null&&!isNaN(+ph)?(bwOK(ex)?bwSign(ex,+row.dataset.s)*Math.abs(+ph):+ph):(ex.bw?0:'');if(v!==''){s.cw=v;if(wi&&wi.tagName==='INPUT')wi.value=v}const bb=row.querySelector('.bwb');if(bb)bb.classList.remove('sug')}
-  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;markSet(n,j);row.classList.toggle('lg',s.cw!==''&&s.cw!=null&&s.cr!==''&&s.cr!=null);liveLog(n);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
+  if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;markSet(n,j);row.classList.toggle('lg',s.cw!==''&&s.cw!=null&&s.cr!==''&&s.cr!=null);liveLog(n);budSend(n,j);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
     const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
 $('#day').addEventListener('focusout',e=>{const t=e.target;if(!t.matches||!t.matches('[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;const n=exAt(+el.dataset.i),ex=S.lib[n],j=+t.closest('[data-s]').dataset.s;
   if(bwOK(ex)&&(t.value===''||+t.value===0)&&(bwAdd.has(n+'#'+j)||+t.value===0&&t.value!=='')){bwAdd.delete(n+'#'+j);if(t.value!=='')ex.sets[j].cw=0;setTimeout(renderDay,0)}});
@@ -1535,6 +1540,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='goRest'){S.go.built[sel]='rest';save();renderDays();renderDay();toast(`${FULL[sel]} is a rest day in ${S.go.name}`);return}
   if(t.id==='goFin'){if(!S.plan[sel].ex.length){toast('Add an exercise first, or mark it a rest day');return}goSearch=false;S.go.built[sel]=true;delete (S.go.open||{})[sel];save();renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});toast(`${FULL[sel]} saved to ${S.go.name}`);return}
   if(t.id==='ordBtn'){HX.view='order';HX.name='';openHX();return}
+  if(t.id==='budBtn'||t.id==='budBtn2'){HX.view='buddy';HX.name='';openHX();return}
   if(t.id==='allBtn'){S.showAll=!S.showAll;save();renderDay();toast(S.showAll?'Showing every exercise':'One exercise at a time');return}
   {const f=t.closest('[data-foc]');if(f){if(typeof tmrStart==='function')tmrStart();focGo(f.dataset.foc,true);return}}
   {const f=t.closest('[data-focnext]');if(f){const n=f.dataset.focnext,v=S.visit;if(v&&v.cur===n){commitEx(n)}const nx=focNext(n,shownList());if(nx)focGo(nx);else{focGo(null);window.scrollTo({top:0,behavior:'smooth'});mascotPop('Workout done. Nice work!','victory')}return}}
@@ -3227,6 +3233,16 @@ function hxRender(){const b=$('#hxBody');let h='';
     h=`<p class="note" style="margin:0 2px 10px">Following your own routine or a trainer's? Name it, then add each exercise as you do it. Your week fills in one day at a time.</p>
       <input id="goNm" class="txt" maxlength="40" placeholder="e.g. Coach Mike's plan" aria-label="Routine name"><button class="btn wide pri" data-hx="gocreate" style="margin-top:12px">Start building</button>
       ${hasEx(S.plan)?`<p class="note" style="margin:8px 2px 0">You start with a blank week. Your current plan is kept under Your plans.</p>`:''}`}
+  else if(HX.view==='buddy'){$('#hxTitle').textContent='👥 Train with a partner';
+    if(!AC||!AC.token)h=`<p class="note" style="margin:0 2px 12px">You each keep your own numbers in your own FORM account. When one of you finishes a set, the other's phone shows their weight and how many pounds to add or take off each side of the bar.</p><p style="margin:0 2px 12px"><b>Both of you need to be signed in.</b> Sign in under Settings → Account, then come back here.</p>`;
+    else if(!BUD)h=`<p class="note" style="margin:0 2px 12px">You each keep your own numbers in your own account. When one of you finishes a set, the other's phone shows their weight and how many pounds to add or take off each side of the bar. Pairing lasts for today.</p>
+      <button class="btn pri wide" data-hx="budnew">Start: get a code</button><span class="cap" style="margin:18px 2px 6px">Or join your partner</span>
+      <div class="row" style="flex-wrap:nowrap;gap:8px"><input class="txt" id="budCode" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="Their 6-letter code" aria-label="Partner's code" style="flex:1;text-transform:uppercase;letter-spacing:.1em"><button class="btn" data-hx="budjoin">Join</button></div>`;
+    else if(!BUD.partner)h=`<p class="note" style="margin:0 2px 4px;text-align:center">Your partner opens 👥 Partner on their phone and enters</p><p class="budcode">${esc(BUD.code)}</p><p class="note" style="text-align:center;margin:0 2px 14px">Waiting for them to join…</p><button class="btn wide" data-hx="budend">Cancel</button>`;
+    else h=`<p style="margin:0 2px 8px">Paired with <b>${esc(BUD.partner)}</b> for today.</p><p class="note" style="margin:0 2px 12px">Log your sets like normal. When ${esc(BUD.partner)} finishes one, you'll see their weight and the plate change for yours (45s, 25s, 10s, 5s, 2.5s per side).</p>
+      ${(BUD.log||[]).length?`<span class="cap" style="margin:4px 2px 6px">Their latest sets</span>${BUD.log.slice(-5).reverse().map(e=>`<p class="note" style="margin:2px 2px 6px">${esc(budLine(e).head)}<br><span style="color:var(--ink)">${esc(budLine(e).tip)}</span></p>`).join('')}`:''}
+      ${'Notification' in window&&Notification.permission==='default'?`<button class="btn wide" data-hx="budnote" style="margin-top:8px">Also notify me when FORM is in the background</button>`:''}
+      <button class="btn wide" data-hx="budend" style="margin-top:8px">End pairing</button>`}
   else if(HX.view==='timer'){const v=tmr();$('#hxTitle').textContent='Workout timer';if(!v){closeHow();return}
     h=`<p style="font:800 44px/1 'Plus Jakarta Sans',system-ui,sans-serif;text-align:center;margin:6px 0 4px;font-variant-numeric:tabular-nums">${tmrTxt(tmrMs(v))}</p><p class="note" style="text-align:center;margin:0 2px 14px">${v.tEnd?(S.wtDone===todayIso?'Workout finished. Nice work.':'Stopped. Tap into a set to pick it back up.'):'Started when you first tapped a set in today\'s workout. It keeps going if you close FORM, and stops if you\'re away more than 5 minutes.'}</p>
       <button class="btn wide${v.tEnd?' pri':''}" data-hx="tmrgo">${v.tEnd?'▶ Resume':'⏸ Stop for now'}</button><button class="btn wide" data-hx="tmr0" style="margin-top:8px">↺ Restart from 0:00</button>
@@ -3268,6 +3284,11 @@ document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidd
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
   if(a==='gocont'){closeHow();if(!S.go.built[todayKey]){(S.go.open=S.go.open||{})[todayKey]=1;save()}const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();goTab('today');renderDay();return}
   if(a==='gonewq'){HX.view='goname';hxRender();return}
+  if(a==='budnew'){api('pair',{method:'POST'}).then(r=>{BUD={code:r.code,date:todayIso,partner:null,since:0,log:[]};budSave();hxRender();renderDay();budPoll()}).catch(er=>toast(er.message));return}
+  if(a==='budjoin'){const c=($('#budCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){toast('Codes are 6 letters and numbers');return}
+    api('pair/'+c+'/join',{method:'POST'}).then(r=>{BUD={code:c,date:todayIso,partner:r.partner,since:0,log:[]};budSave();hxRender();renderDay();toast(`Paired with ${r.partner}`);budPoll()}).catch(er=>toast(er.message));return}
+  if(a==='budend'){const c=BUD&&BUD.code;BUD=null;budSave();if(c)api('pair/'+c,{method:'DELETE'}).catch(()=>{});closeHow();renderDay();toast('Pairing ended');return}
+  if(a==='budnote'){try{Notification.requestPermission().then(()=>hxRender())}catch(e){}return}
   if(a==='godone'){S.go.active=false;save();closeHow();renderDay();toast(`${S.go.name} is set. Change it anytime with Edit.`);return}
   if(a==='gocreate'){const nm=($('#goNm').value||'').trim();if(!nm){toast('Give your routine a name');return}captureOld();if((S.style||'gym')!=='gym')setStyle('gym');
     S.plan=Object.fromEntries(ORDER.map(d=>[d,{label:'',ex:[]}]));S.planName=nm;S.ownPlan=true;S.go={name:nm,active:true,built:{},open:{[todayKey]:1}};save();closeHow();
@@ -3381,7 +3402,7 @@ $('#wkTimer').addEventListener('click',()=>{HX.view='timer';HX.name='';openHX()}
 function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit,T=(v.sets||{})[n]||{},ok=x=>x!==''&&x!=null;
   if(T[j]){delete T[j];if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
   if(!ok(st.cw)||!ok(st.cr)){toast('Enter the weight and reps first');return}
-  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${fmt(+st.cw)} × ${st.cr}`)}
+  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);budSend(n,j,true);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${fmt(+st.cw)} × ${st.cr}`)}
 {let t=null,sx=0,sy=0,swallow=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .n.holding').forEach(x=>x.classList.remove('holding'))};
   day.addEventListener('pointerdown',e=>{const o=e.target.closest('.set .n');if(!o||editing)return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;sx=e.clientX;sy=e.clientY;o.classList.add('holding');
     t=setTimeout(()=>{t=null;o.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);swallow=true;setTimeout(()=>swallow=false,700);toggleSetLog(exAt(+el.dataset.i),+row.dataset.s)},800)});
@@ -3397,6 +3418,44 @@ function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.set .orig'))e.preventDefault()})}
 
+// ---------- workout partner: pair up for the day. Each of you logs your own sets; when one finishes a set,
+// the other's phone shows the weight and the plate change per side to get the bar to their own weight. ----------
+let BUD=null;try{BUD=JSON.parse(localStorage.getItem('form-buddy'))}catch(e){}if(BUD&&BUD.date!==todayIso)BUD=null;
+const budSave=()=>{try{if(BUD)localStorage.setItem('form-buddy',JSON.stringify(BUD));else localStorage.removeItem('form-buddy')}catch(e){}};
+const PLATES=[45,35,25,10,5,2.5];
+function plateSplit(side){const out=[];let r=Math.round(side*4)/4;for(const p of PLATES)while(r>=p-1e-9){out.push(p);r=Math.round((r-p)*100)/100}return{out,left:r}}
+const plateTxt=L=>{const c={};L.forEach(p=>c[p]=(c[p]||0)+1);return Object.keys(c).map(Number).sort((a,b)=>b-a).map(p=>c[p]>1?`${c[p]}×${fmt(p)}`:fmt(p)).join(' + ')};
+// a barbell or plate-loaded lift (plate math makes sense) vs dumbbells, cables, machines with a pin, bodyweight
+const isPlateLift=n=>!/dumbbell|\bdb\b|cable|band|kettlebell|bodyweight|pull.?up|chin.?up|\bdips?\b|push.?up|pulldown|pushdown/i.test(n)&&/barbell|bench|squat|deadlift|\brows?\b|press|thrust|rdl|romanian|clean|snatch|good morning|landmine|t-bar|smith|lunge|shrug/i.test(n);
+// your own weight for that lift and set: what you've typed, otherwise what FORM suggests (last time, or a starting weight)
+function budMine(name,j){const k=Object.keys(S.lib).find(x=>x.toLowerCase()===String(name).toLowerCase());if(!k)return null;const ex=S.lib[k];if(ex.bw||ex.unit==='min'||ex.unit==='sec')return{k,ex,w:null};
+  const s=ex.sets[Math.min(j,ex.sets.length-1)]||{};const w=s.cw!==''&&s.cw!=null?+s.cw:+(lastW(ex,j)||(prevHint(k)||{}).w||startWeight(k)||0);return{k,ex,w:w>0?w:null}}
+function budLine(e){const who=BUD&&BUD.partner||'Partner',u=e.u||'lb',head=`${who}: ${dn(e.ex)}, set ${e.j+1} · ${fmt(e.w)} ${u} × ${fmt(e.r)}`,me=budMine(e.ex,e.j);
+  if(!me)return{head,tip:`You don't have ${dn(e.ex)} today.`};if(me.w==null)return{head,tip:''};
+  const d=e.w-me.w;if(!isPlateLift(me.k))return{head,tip:d===0?`Same as yours (${fmt(me.w)} ${u}).`:`Yours: ${fmt(me.w)} ${u}.`};
+  if(Math.abs(d)<0.01)return{head,tip:`Same as your ${fmt(me.w)} ${u}. Leave the bar as is.`};
+  const side=Math.abs(d)/2,P=plateSplit(side),f2=v=>String(+v.toFixed(2));
+  return{head,tip:`For your ${fmt(me.w)} ${u}: ${d>0?'take off':'add'} ${f2(side)} ${u} each side${P.out.length?` (${plateTxt(P.out)}${P.left>0?` + ${f2(P.left)} in small plates`:''})`:''}.`}}
+function budShow(e){const L=budLine(e);let b=$('#budBan');if(!b){document.body.insertAdjacentHTML('beforeend','<div id="budBan" class="budban" role="status" aria-live="polite" hidden></div>');b=$('#budBan');b.addEventListener('click',()=>{b.hidden=true})}
+  b.innerHTML=`<b>👥 ${esc(L.head)}</b>${L.tip?`<span>${esc(L.tip)}</span>`:''}<small>Tap to close</small>`;b.hidden=false;clearTimeout(budShow.t);budShow.t=setTimeout(()=>{b.hidden=true},20000);
+  if(navigator.vibrate)navigator.vibrate([60,60,60]);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(L.head,{body:L.tip,tag:'form-buddy'})}catch(er){}}}
+// tell your partner about a finished set (weight and reps both filled in). Waits a moment so a quick correction sends once.
+const budQ={};
+function budSend(n,j,now){if(!BUD||!BUD.code||sel!==todayKey)return;const ex=S.lib[n],s=ex&&ex.sets[j];if(!s||s.cw===''||s.cw==null||s.cr===''||s.cr==null)return;
+  const k=n+'#'+j;clearTimeout(budQ[k]);budQ[k]=setTimeout(()=>{delete budQ[k];if(!BUD)return;const s2=ex.sets[j];if(!s2||s2.cw===''||s2.cr==='')return;
+    api('pair/'+BUD.code+'/set',{method:'POST',body:JSON.stringify({ex:n,j,w:+s2.cw,r:+s2.cr,u:ex.wu||'lb'})}).catch(()=>{})},now?0:1500)}
+// check for your partner's sets: every 4 seconds while FORM is open
+let budT=null,budBusy=false;
+async function budPoll(){clearTimeout(budT);budT=null;if(!BUD)return;if(BUD.date!==todayIso){BUD=null;budSave();return}
+  if(!document.hidden&&!budBusy){budBusy=true;try{const r=await api('pair/'+BUD.code+'?since='+(BUD.since||0));
+      if(r.partner&&BUD.partner!==r.partner){BUD.partner=r.partner;toast(`👥 Paired with ${r.partner}`);renderDay();if(!$('#howto').hidden&&HX.view==='buddy')hxRender()}
+      const ev=(r.ev||[]).sort((a,b)=>a.t-b.t);ev.forEach(e=>{if(BUD.primed)budShow(e);BUD.log=[...(BUD.log||[]).filter(x=>!(x.ex===e.ex&&x.j===e.j)),e].slice(-20);BUD.since=Math.max(BUD.since||0,e.t)});
+      BUD.primed=true;budSave()}
+    catch(er){if(er.status===404){BUD=null;budSave();renderDay();toast('Your partner ended the pairing')}}finally{budBusy=false}}
+  if(BUD)budT=setTimeout(budPoll,document.hidden?15000:4000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&BUD)budPoll()});
+setTimeout(()=>{if(BUD)budPoll()},2500);
 // ---------- your profile: sets the starting point; your own logged sets take over from there ----------
 const GOALS={muscle:'Build muscle',strength:'Get stronger',fat:'Lose fat',health:'Overall health'},EXP={new:'New',lt1:'Under 1 yr',y13:'1–3 yrs',y3:'3+ yrs'};
 // rep ranges by goal (ACSM position stands): muscle 6–12 emphasis, strength heavier, health/beginners/older 10–15
