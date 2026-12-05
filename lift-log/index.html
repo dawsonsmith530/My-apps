@@ -1734,24 +1734,63 @@ function portionChanges(p,tg){const orig=allItems(p),W=orig.map(x=>({id:x.id,n:x
   for(let it=0;it<3;it++)groups.forEach(([k,L])=>{const best=L.reduce((a,w)=>w.r[k]>a.r[k]?w:a),need=tg[k]-tot(k);best.q=Math.max(1,best.q+Math.round(need/best.r[k]))});
   return W.filter(w=>w.q!==w.q0).map(w=>({id:w.id,n:w.n,u:w.u,from:w.q0,to:w.q,f:w.q/w.q0}))}
 const PAIRED=/\bbuns?\b|\brolls?\b|tortilla|\bwraps?\b|cheese/i,MAINP=/patt|burger|chicken|beef|steak|pork|turkey|salmon|tuna|fish|shrimp|\begg|tofu/i;
-function refitPlan(p,tg){const items=allItems(p),mealOf={};p.meals.forEach(m=>m.items.forEach(x=>mealOf[x.id]=m));
-  const q0={},per={};items.forEach(x=>{q0[x.id]=+x.q;const q=+x.q||1;per[x.id]={cal:(+x.cal||0)/q,p:(+x.p||0)/q,c:(+x.c||0)/q,f:(+x.f||0)/q}});
-  // weighed foods (rice, oats, chicken…) flex between half and double their current amount
-  const Wt=items.filter(x=>+x.q>0&&['p','c','f'].some(k=>scalable(x,k))),groups=['c','f','p'].map(k=>[k,Wt.filter(x=>scalable(x,k))]).filter(([k,L])=>L.length&&tg[k]!=null);
-  // counted foods move by whole units (1 → 2 slices of bread). Main proteins, toppings/condiments, and buns or cheese that go with patties stay as they are.
-  const C=items.filter(x=>!isWt(x)&&+x.q>=1&&+x.cal>0&&!COND.test(x.n)&&!isAcc(x)&&!MAINP.test(x.n)&&!(PAIRED.test(x.n)&&mealOf[x.id].items.some(y=>/patt|burger/i.test(y.n))));
-  const tot=(q,k)=>items.reduce((a,x)=>a+per[x.id][k]*q[x.id],0);
-  const fitW=q=>{Wt.forEach(x=>q[x.id]=q0[x.id]);for(let it=0;it<40;it++)groups.forEach(([k,L])=>{const need=tg[k]-tot(q,k);if(Math.abs(need)<0.05)return;
-      const live=L.filter(x=>need>0?q[x.id]<q0[x.id]*2:q[x.id]>q0[x.id]*0.5);if(!live.length)return;const have=live.reduce((a,x)=>a+per[x.id][k]*q[x.id],0);if(!(have>0))return;
-      const r=1+need/have;live.forEach(x=>{q[x.id]=Math.min(q0[x.id]*2,Math.max(q0[x.id]*0.5,q[x.id]*r))})});return q};  // same % change for every food, so small ones don't get gutted
-  // how far off the goals are, plus a small cost for stretching weighed foods far from what you're used to, so whole-unit steps get used
-  const err=q=>['p','c','f'].reduce((a,k)=>{const g=+tg[k]||0;if(!g)return a;const d=(tot(q,k)-g)/g;return a+d*d},0)+[...Wt,...C].reduce((a,x)=>{const d=(q[x.id]-q0[x.id])*per[x.id].cal/100;return a+0.002*d*d},0);  // cost grows with the square of each food's calorie change, so a change gets shared out
-  let q=fitW({...q0}),E=err(q);
-  for(let guard=0;guard<12;guard++){let best=null;
-    C.forEach(x=>[1,-1].forEach(d=>{const nq=q[x.id]+d;if(nq<1||nq>Math.max(q0[x.id]+2,q0[x.id]*2))return;const t=fitW({...q,[x.id]:nq}),e=err(t);if(!best||e<best.e)best={e,t}}));
-    if(!best||best.e>E*0.95-1e-5)break;q=best.t;E=best.e}
-  const out=[];items.forEach(x=>{let nq=isWt(x)?Math.round(q[x.id]):q[x.id];if(nq!==q0[x.id]&&Math.abs(nq-q0[x.id])>=(isWt(x)?1:0.5)){setQ(x,nq);x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*nq/q0[x.id])} g cooked`);out.push({id:x.id,n:x.n,u:x.u,from:q0[x.id],to:nq})}});
-  return out}
+// Resizing a plan for new goals. Every food is put in one group by where most of its calories come from (carbs, protein or fat),
+// and every food in a group grows or shrinks by the same share, so oats and rice move together instead of one doing all the work.
+// Sauces and toppings follow the food they go with (BBQ sauce with the chicken and rice, honey with the oats, buns and cheese with
+// the patties). Counted foods (slices, bagels, patties) move by whole units. Amounts are rounded to sizes people actually use
+// (see SENSE: 5 g steps, never less than a teaspoon of a sauce), then nudged one step at a time until the day lands on the goals.
+function portionPlan(p){const items=allItems(p).filter(x=>+x.q>0),mealOf={};p.meals.forEach(m=>m.items.forEach(x=>mealOf[x.id]=m));
+  const per={};items.forEach(x=>{const q=+x.q;per[x.id]={cal:(+x.cal||0)/q,p:(+x.p||0)/q,c:(+x.c||0)/q,f:(+x.f||0)/q}});
+  const fol={};// follower id -> base id
+  p.meals.forEach(m=>{const I=m.items.filter(x=>+x.q>0),pat=I.filter(x=>/patt|burger/i.test(x.n)&&!/\bbuns?\b|bread|roll/i.test(x.n)).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];
+    const mains=I.filter(x=>!isAcc(x)&&+x.cal>0&&!(pat&&x!==pat&&PAIRED.test(x.n))),wtMain=mains.filter(isWt).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0],big=mains.slice().sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];
+    I.forEach(x=>{if(pat&&x!==pat&&(PAIRED.test(x.n)||/ketchup|mustard|mayo|cheese|pickle|relish/i.test(x.n))){fol[x.id]=pat.id;return}
+      if(isAcc(x)){const sweet=/honey|syrup|jam|jelly|cream|creamer|sugar|butter/i.test(x.n),oat=I.find(y=>/\boats?\b|oatmeal|bagel|bread|toast|pancake|waffle/i.test(y.n)&&!isAcc(y)),b=(sweet&&oat)||wtMain||big;if(b&&b!==x)fol[x.id]=b.id}})});
+  const flex=items.filter(x=>!fol[x.id]&&+x.cal>0),dom=x=>{const P=per[x.id];return[['p',4*P.p],['c',4*P.c],['f',9*P.f]].sort((a,b)=>b[1]-a[1])[0][0]};
+  const grp={};flex.forEach(x=>grp[x.id]=dom(x));
+  return{items,per,fol,flex,grp,mealOf}}
+function refitPlan(p,tg,o={}){const P=portionPlan(p),{items,per,fol,flex,grp}=P;if(!items.length)return[];
+  const q0={};items.forEach(x=>q0[x.id]=+x.q);
+  const K=['p','c','f'],T={p:+tg.p||0,c:+tg.c||0,f:+tg.f||0,cal:+tg.cal||(4*(+tg.p||0)+4*(+tg.c||0)+9*(+tg.f||0))};
+  const fq=(q,id)=>{const b=fol[id];return b?q0[id]*q[b]/q0[b]*(q['o'+id]??1):q[id]};   // a follower keeps its ratio to its base (fine-tuning may shift it up to 30%)
+  const tot=q=>{const t={cal:0,p:0,c:0,f:0};items.forEach(x=>{const v=fq(q,x.id);['cal','p','c','f'].forEach(k=>t[k]+=per[x.id][k]*v)});return t};
+  // 1. one factor per group, solved together (least squares) so protein, carbs, fat and calories all land
+  const gs=K.filter(g=>flex.some(x=>grp[x.id]===g)),A={},fixed={cal:0,p:0,c:0,f:0};
+  gs.forEach(g=>A[g]={cal:0,p:0,c:0,f:0});
+  items.forEach(x=>{const b=fol[x.id]||x.id,g=flex.find(y=>y.id===b)?grp[b]:null;['cal','p','c','f'].forEach(k=>{const v=per[x.id][k]*q0[x.id];if(g)A[g][k]+=v;else fixed[k]+=v})});
+  // calories count most (the day has to add up); no group drops under half, so the chicken never vanishes to make room for carbs
+  const rows=['p','c','f','cal'].filter(k=>T[k]>0),W={p:1,c:1,f:1,cal:40},fac={},lam=1e-4;let free=[...gs];
+  for(let pass=0;pass<4&&free.length;pass++){const fx={...fixed};gs.filter(g=>!free.includes(g)).forEach(g=>['cal','p','c','f'].forEach(k=>fx[k]+=A[g][k]*fac[g]));
+    const n=free.length,M2=[...Array(n)].map(()=>Array(n).fill(0)),B=Array(n).fill(0);
+    rows.forEach(k=>{const s=W[k]/Math.max(T[k],20)**2;for(let i=0;i<n;i++){B[i]+=s*A[free[i]][k]*(T[k]-fx[k]);for(let j=0;j<n;j++)M2[i][j]+=s*A[free[i]][k]*A[free[j]][k]}});
+    for(let i=0;i<n;i++){const r=lam*(A[free[i]].cal/100)**2+1e-12;M2[i][i]+=r;B[i]+=r}
+    const F=solveLin(M2,B);free.forEach((g,i)=>fac[g]=isFinite(F[i])?F[i]:1);const fl=g=>g==='p'?0.5:0.3,low=free.filter(g=>fac[g]<fl(g));if(!low.length)break;low.forEach(g=>fac[g]=fl(g));free=free.filter(g=>!low.includes(g))}
+  // 2. sensible amounts
+  const q={...q0};flex.forEach(x=>q[x.id]=senseRound(x,q0[x.id]*fac[grp[x.id]]));
+  // 3. polish: nudge one step at a time (5 g, one slice…) until it lands; a small pull keeps every food near the even share
+  const err=w=>{const t=tot(w);let e=0;rows.forEach(k=>{const d=(t[k]-T[k])/Math.max(T[k],20);e+=W[k]*d*d});
+    flex.forEach(x=>{const ev=q0[x.id]*fac[grp[x.id]],d=(w[x.id]-ev)/Math.max(ev,senseOf(x).step);e+=0.0006*d*d});return e};
+  let E=err(q);for(let it=0;it<200;it++){let best=null;
+    flex.forEach(x=>[1,-1].forEach(sg=>{const st=isWt(x)?senseOf(x).step:1,nv=q[x.id]+sg*st,ev=q0[x.id]*fac[grp[x.id]],room=isWt(x)?Math.max(2*st,ev*0.08):1;
+      if(nv<(isWt(x)?senseOf(x).min:1)||Math.abs(nv-ev)>room+st/2)return;
+      const w={...q,[x.id]:nv},e=err(w);if(e<E-1e-9&&(!best||e<best.e))best={e,w}}));
+    items.filter(y=>fol[y.id]&&isWt(y)).forEach(y=>[1,-1].forEach(sg=>{const st=senseOf(y).step,base=q0[y.id]*q[fol[y.id]]/q0[fol[y.id]];if(!(base>0))return;const r=(q['o'+y.id]??1)+sg*st/base,v=base*r;
+      if(v<senseOf(y).min||Math.abs(r-1)>0.3+1e-9)return;const w={...q,['o'+y.id]:r},e=err(w);if(e<E-1e-9&&(!best||e<best.e))best={e,w}}));
+    if(!best)break;Object.assign(q,best.w);E=best.e}
+  // 4. calories still off (very high or very low goals)? Share what's left evenly, by the same %, across the weighed foods, then whole units
+  for(let it=0;it<6;it++){const gap=T.cal-tot(q).cal;if(Math.abs(gap)<=OTOL.cal)break;const L=flex.filter(x=>isWt(x)&&(gap>0||q[x.id]>senseOf(x).min)),have=L.reduce((a,x)=>a+per[x.id].cal*q[x.id]+items.filter(y=>fol[y.id]===x.id).reduce((b,y)=>b+per[y.id].cal*fq(q,y.id),0),0);
+    if(have>0)L.forEach(x=>q[x.id]=senseRound(x,q[x.id]*(1+gap/have)));
+    const g2=T.cal-tot(q).cal;if(Math.abs(g2)>OTOL.cal){const cc=g2>0?flex.filter(x=>!isWt(x)).sort((a,b)=>q[a.id]/q0[a.id]-q[b.id]/q0[b.id])[0]:flex.filter(x=>!isWt(x)&&q[x.id]>1).sort((a,b)=>q[b.id]/q0[b.id]-q[a.id]/q0[a.id])[0];
+      if(cc&&Math.abs(g2)>per[cc.id].cal*0.6)q[cc.id]+=g2>0?1:-1}}
+  const out=[];
+  items.forEach(x=>{let nq=fol[x.id]?senseRound(x,fq(q,x.id)):q[x.id];if(nq!==q0[x.id]){if(!o.dry){setQ(x,nq);x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*nq/q0[x.id])} g cooked`)}
+    out.push({id:x.id,n:x.n,u:x.u,from:q0[x.id],to:nq,f:nq/q0[x.id]})}});
+  out.big=Object.values(fac).reduce((a,v)=>Math.max(a,v>=1?v:1/v),1);
+  out.fac=fac;return out}
+// solve a small linear system (Gaussian elimination with pivoting)
+function solveLin(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
+    if(Math.abs(M[c][c])<1e-15)continue;for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}
+  return M.map((r,i)=>Math.abs(r[i])<1e-15?1:r[n]/r[i])}
 function previewTotals(p,ch){const m=new Map(ch.map(c=>[c.id,c.f]));return addUp(allItems(p).map(x=>{const f=m.get(x.id)||1;return{cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f}}))}
 function scaleItems(p,ch){ch.forEach(c=>{const x=allItems(p).find(i=>i.id===c.id);if(!x)return;['cal','p','c','f'].forEach(k=>x[k]=Math.round(x[k]*c.f*10)/10);x.q=c.to;x.n=x.n.replace(/≈(\d+) g cooked/,(m,n)=>`≈${Math.round(n*c.f)} g cooked`)})}
 function applyAdj(d){const W=trend().avg||curW(),before={},after={},items={};
@@ -1838,7 +1877,7 @@ function dayHtml(p){
   let h=(mDate===todayIso?suggestHtml(p):'')+`<div class="dnav"><button class="ico" data-act="prev" aria-label="Previous day">‹</button><h2>${dl}</h2><button class="ico" data-act="next" aria-label="Next day"${mDate>=todayIso?' disabled':''}>›</button></div>`;
   const pc=g.cal?Math.min(1,ate.cal/g.cal):0,C=2*Math.PI*64,overC=rem.cal<-0.5;
   // will today's food (eaten + what's left, after auto-resizing) miss the goal? Then the ring turns amber and says by how much.
-  const endT=projDay(p,r,g).tot,miss=mDate>=todayIso&&allItems(p).length&&['cal','p','c','f'].some(k=>+g[k]>0&&Math.abs(endT[k]-g[k])>OTOL[k]);
+  const endT=projDay(p,r,g).tot,miss=mDate>=todayIso&&allItems(p).length&&['cal','p','c','f'].some(k=>offMac(k,endT[k],g[k]));
   h+=`<div class="meal ringbox"><div class="ring"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${miss?'#f6c77a':'#6fe39a'}"/><stop offset="1" stop-color="${miss?'#f0a845':'#4cc483'}"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="${miss?'#5c4422':'#26262c'}" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
     <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small>${miss?`<small style="display:block;margin-top:6px;color:var(--warn);font-weight:600">⚠ Today's food ends ${esc(endLine(endT,g))}</small>`:''}</div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
   h+=yHtml();
@@ -1852,13 +1891,14 @@ function dayHtml(p){
   const big=allItems(p).filter(x=>live[x.id]!=null&&!r.eaten[x.id]&&!isAcc(x)&&Math.abs(live[x.id]-1)>=0.25).map(x=>`${esc(x.n.split(',')[0])} ${fmt(x.q)} → ${fmt(Math.round(x.q*live[x.id]))} ${esc(unitLabel(x.u,x.q*live[x.id]))}`);
   if(M.balance&&big.length)h+=`<div class="meal" style="padding:10px 14px;margin-bottom:10px;border-color:#f0b45e66"><p class="note" style="margin:0;color:var(--ink)"><b>Heads up: bigger portion change today.</b> To keep you on target: ${big.join(' · ')}.</p></div>`;
   h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 2px"><p class="note" style="margin:0">${M.balance?(nAdj?`⚖️ ${nAdj} unchecked portion${nAdj===1?'':'s'} adjusted so today still hits your macros.`:'⚖️ Portions auto-adjust when you log off-plan food.'):'Auto-adjust portions is off.'}</p><button class="btn sm" data-act="balance" aria-pressed="${M.balance}">${M.balance?'On':'Off'}</button></div>`;
+  const DC=dayCost(p,r,F);h+=costHtml(p,r,F);
   h+=`<div class="row" style="flex-wrap:nowrap;margin:8px 0"><button class="btn pri" style="flex:1" data-act="logfood">🔍 Log food</button><button class="btn" style="flex:1" data-act="scanfood">▦ Scan barcode</button></div>`;
   if(mDate===todayIso)h+=`<button class="btn wide" data-act="treat" style="margin:0 0 8px">🍦 Plan a treat <span style="color:var(--mute);font-weight:400">· see how it fits first</span></button>`;
   const ids=ideas(M.balance?gap:rem);
   if(rem.cal<60)h+=mascotCard(dayPick(LINES.fuel,mDate),'fuel');
   else if(ids.length&&(!M.balance||gap.cal>=60))h+=`<div class="meal"><div class="mh"><h3>💡 Ideas ${M.balance?`to close the ${fmt(Math.round(gap.cal))} cal gap`:"for what's left"}</h3></div>${ids.map(x=>`<div class="fi" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${esc(amt(x))} · ${macLine(x)}</small></div><button class="btn sm" data-act="addidea" data-n="${esc(x.n)}">Add</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These use typical label numbers, so check your packages.</p></div>`;
   h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items.filter(x=>!skipOf(r,x)).map(x=>mSwap(r,x)||{...x,k:1-skipPart(r,x)})),all=done&&m.items.every(x=>r.eaten[x.id]||skipOf(r,x));
-    return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${m.items.length?`${done}/${m.items.length} · ${fmt(t.cal)} cal`:'No foods yet'}</span>${m.items.length&&!done?`<button class="btn sm" data-act="mealskip">${m.items.every(x=>skipOf(r,x))?'Undo skip':'Skip'}</button>`:''}${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>
+    return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${m.items.length?`${done}/${m.items.length} · ${fmt(t.cal)} cal${DC.by[m.id]&&DC.by[m.id].t>0?` · ${DC.by[m.id].miss?'~':''}${money(DC.by[m.id].t)}`:''}`:'No foods yet'}</span>${m.items.length&&!done?`<button class="btn sm" data-act="mealskip">${m.items.every(x=>skipOf(r,x))?'Undo skip':'Skip'}</button>`:''}${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>
     ${m.items.map(x=>{if(skipOf(r,x)&&!r.eaten[x.id])return`<div class="fi skp" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="false" aria-label="Ate ${esc(x.n)} anyway">✓</button><div class="fn"><b style="text-decoration:line-through;opacity:.55">${esc((mSwap(r,x)||x).n)}</b><small class="swl">Didn't eat it · not counted <button class="lnk" data-act="unskip">Undo</button></small></div></div>`;const sw=mSwap(r,x);if(sw){const k=r.eaten[x.id];return`<div class="fi swp${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(sw.n)}">✓</button><div class="fn"><b>${esc(sw.n)}</b><small>${sw.amt?esc(sw.amt)+' · ':''}${macLine(sw)}</small><small class="swl">${sw.rot?`🐟 ${x.rot?x.rot.days.join(' & '):''} rotation · normally ${esc(x.n.split(',')[0])} <button class="lnk" data-act="unswap">Not today</button>`:`↺ Swapped for today · was ${esc(x.n)} <button class="lnk" data-act="unswap">Undo swap</button>`}</small></div>${k?'':`<button class="ico nob" data-act="noeat" aria-label="Didn't eat ${esc(sw.n)}">✕</button>`}<button class="ico swb" data-act="swapit" aria-label="Swap ${esc(x.n)} for today">⇄</button></div>`}
       const k=r.eaten[x.id],f=F(x.id),sx={cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f},am=f===1?esc(amt(x)):f===0?'skip today':esc(amt({...x,q:Math.round(x.q*f*10)/10}));
       return`<div class="fi${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${am}${x.st?` <span class="stw">${x.st}</span>`:''} · ${macLine(sx)}</small>${x.rot?`<small class="swl">🐟 ${esc(x.rot.food.n)} on ${x.rot.days.join(' & ')} <button class="lnk" data-act="rotoff">Stop rotating</button></small>`:''}${skipPart(r,x)>0?`<small class="swl">${fmt(Math.round(x.q*skipPart(r,x)*10)/10)} skipped today <button class="lnk" data-act="unskip">Bring it back</button></small>`:''}${x.sk&&STATE[x.sk]&&isWt(x)?`<span class="stt" role="group" aria-label="Weighed">${stNames(x.sk).map(k=>`<button data-act="state" data-st="${k}" aria-pressed="${x.st===k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</span>`:''}</div>${isCount(x)?`<button class="qtyb" data-act="qty" aria-label="How many ${esc(unitLabel(x.u,2))}: ${fmt(x.q)}"><small>Qty</small> ${fmt(x.q)}</button>`:''}${k?'':`<button class="ico nob" data-act="noeat" aria-label="Didn't eat ${esc(x.n)}">✕</button>`}<button class="ico swb" data-act="swapit" aria-label="Swap ${esc(x.n)} for today">⇄</button></div>`}).join('')}</div>`}).join('');
@@ -1878,6 +1918,15 @@ if(M.balance==null)M.balance=true;
 //  - counted foods (patties, buns, bananas) are never changed: you set those with Qty.
 const ACC=/ketchup|mustard|sauce|syrup|dressing|mayo|seasoning|spice|salt|honey|jam|jelly|butter(?!milk)|cream|cheese|salsa|sugar|oil\b|relish|spread|whipped|creamer|glaze|gravy|pesto|hummus|guac/i;
 const isAcc=x=>ACC.test(x.n)&&!/peanut butter|almond butter|cottage cheese|cream of wheat|greek yogurt/i.test(x.n);
+// Sensible amounts, in grams: [name, usual serving (FDA reference amount, 21 CFR 101.12), smallest amount worth eating, step].
+// Portions are rounded to the step and never go under the smallest amount, so a resize never asks for 2.5 g of BBQ sauce.
+const SENSE=[[/bbq|barbecue|teriyaki|sweet chili|buffalo|\bsauce\b|salsa|gravy|pesto|glaze/i,35,15,5],[/ketchup/i,17,10,5],[/mustard/i,5,5,5],[/mayo|dressing|relish/i,15,10,5],
+  [/honey|syrup|jam|jelly|sugar/i,21,7,7],[/peanut butter|almond butter|nut butter/i,32,16,8],[/butter(?!milk)|\boil\b/i,14,5,5],[/whipped|cream(?! of wheat)|creamer/i,15,10,5],
+  [/yogurt|cottage/i,170,85,5],[/cheese/i,30,14,7],[/hummus|guac/i,30,15,5],[/\boats?\b|oatmeal/i,40,20,5],[/\brice\b/i,45,25,5],[/pasta|spaghetti|noodle|macaroni|penne/i,55,30,5],[/quinoa|lentil|beans/i,45,25,5],
+  [/potato/i,110,60,10],[/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|tuna|ground|tofu/i,113,60,5],[/fruit|berr|banana|apple|mango|grape|peach|pineapple/i,140,40,10]];
+const senseOf=x=>{const r=SENSE.find(([re])=>re.test(x.n||''));const g=r?{racc:r[1],min:r[2],step:r[3]}:{racc:0,min:5,step:+x.q>=40?5:1};const u=String(x.u||'').toLowerCase();
+  if(u==='oz')return{racc:g.racc/28.35,min:Math.max(0.25,Math.round(g.min/28.35*4)/4),step:0.25};if(['tbsp','tsp','cup','cups','lb','kg'].includes(u))return{racc:0,min:u==='kg'||u==='lb'?0.05:0.25,step:u==='kg'||u==='lb'?0.05:0.25};return g};
+function senseRound(x,q){if(!(q>0))return 0;if(!isWt(x))return Math.max(1,Math.round(q));const s=senseOf(x),v=Math.round(q/s.step)*s.step;return Math.round(Math.max(s.min,v)*100)/100}
 // r.skip[id] = share of a food skipped today: 1 = all of it, 0.5 = 1 of 2 patties
 const skipPart=(r,x)=>{const v=r&&r.skip&&r.skip[x.id];return v?Math.min(1,+v||1):0},skipOf=(r,x)=>skipPart(r,x)>=1;
 function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)return out;const items=allItems(p),fac=r.fac||{},un=items.filter(x=>!r.eaten[x.id]&&+x.q>0&&!mSwap(r,x)&&!skipOf(r,x));
@@ -1889,7 +1938,7 @@ function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)retur
   const followers=new Set(Object.values(follow).flat());
   // a sauce/topping whose food was already eaten keeps the size that food was eaten at (sauce for the rice you actually had)
   const orphan={};p.meals.forEach(m=>{const base=m.items.filter(x=>r.eaten[x.id]&&isWt(x)&&!isAcc(x)).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];if(!base)return;const f=(fac[base.id]??1);if(f===1)return;
-    m.items.forEach(x=>{if(isAcc(x)&&isWt(x)&&un.includes(x)&&!followers.has(x))orphan[x.id]=Math.round(x.q*f*2)/2/x.q})});
+    m.items.forEach(x=>{if(isAcc(x)&&isWt(x)&&un.includes(x)&&!followers.has(x))orphan[x.id]=senseRound(x,x.q*f)/x.q})});
   const rate=(x,k)=>((+x[k]||0)+(follow[x.id]||[]).reduce((a,y)=>a+(+y[k]||0),0))/x.q;   // the main food carries its sauce/topping along
   let fixedL=()=>[...eatenL,...un.filter(x=>!isG(x)&&!followers.has(x)).map(x=>({...x,k:(orphan[x.id]??1)*(1-skipPart(r,x))}))];
   const lo=x=>x.q*0.5,hi=x=>x.q*1.5;
@@ -1900,31 +1949,44 @@ function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)retur
     const cands=un.filter(x=>!isWt(x)&&!G.includes(x)&&!followers.has(x)&&!MAIN.test(x.n)&&+x.q>=1&&+x.f>0&&(+x.f*9)>=(+x.cal||0)*0.45).sort((a,b)=>(+b.f/b.q)-(+a.f/a.q));
     for(const x of cands){while(fl()>goal.f+OTOL.f){const cur=(tr[x.id]??1)*x.q;if(cur<1)break;tr[x.id]=Math.max(0,cur-1)/x.q}if(fl()<=goal.f+OTOL.f)break}}
   const fixedL0=fixedL;fixedL=()=>fixedL0().map(x=>tr[x.id]!=null?{...x,k:x.k*tr[x.id]}:x);
+  // already on target as planned (nothing eaten off-plan, or it all evens out)? Then leave the day exactly as planned.
+  {const t0=addUp([...fixedL(),...G.map(x=>({...x,k:1})),...[...followers].map(x=>({...x,k:1}))]);if(['cal','p','c','f'].every(k=>!offMac(k,t0[k],goal[k]))){Object.assign(out,orphan,tr);return out}}
   let T=goal;const solve=()=>{if(!G.length)return;G.forEach(x=>q[x.id]=+x.q);const fixed=addUp(fixedL());
     const tot=k=>fixed[k]+G.reduce((a,x)=>a+rate(x,k)*q[x.id],0),groups=['c','f','p'].map(k=>[k,G.filter(x=>scalable(x,k))]).filter(([k,L])=>L.length);
-    for(let it=0;it<30;it++)groups.forEach(([k,L])=>{const need=T[k]-tot(k);if(Math.abs(need)<0.05)return;const live=L.filter(x=>need>0?q[x.id]<hi(x):q[x.id]>lo(x));if(!live.length)return;
-      const sh=need/live.length;live.forEach(x=>{q[x.id]=Math.min(hi(x),Math.max(lo(x),q[x.id]+sh/rate(x,k)))})});
-    G.forEach(x=>{q[x.id]=Math.round(q[x.id])})};
+    for(let it=0;it<30;it++)groups.forEach(([k,L])=>{const need=T[k]-tot(k);if(Math.abs(need)<0.05||(k==='p'&&need<0&&need>-60))return;const live=L.filter(x=>need>0?q[x.id]<hi(x):q[x.id]>lo(x));if(!live.length)return;
+      const have=live.reduce((a,x)=>a+rate(x,k)*q[x.id],0);if(!(have>0))return;const r=1+need/have;live.forEach(x=>{q[x.id]=Math.min(hi(x),Math.max(lo(x),q[x.id]*r))})});
+    // calories first: whatever is still off is shared evenly (same %) across the foods that can still move
+    const calT=()=>fixed.cal+G.reduce((a,x)=>a+rate(x,'cal')*q[x.id],0);
+    for(let it=0;it<8;it++){const gap=T.cal-calT();if(Math.abs(gap)<5)break;const live=G.filter(x=>gap>0?q[x.id]<hi(x):q[x.id]>lo(x)),have=live.reduce((a,x)=>a+rate(x,'cal')*q[x.id],0);if(!(have>0))break;
+      live.forEach(x=>{q[x.id]=Math.min(hi(x),Math.max(lo(x),q[x.id]*(1+gap/have)))})}
+    // round to sensible sizes (5 g steps), then nudge one step at a time to land back on the goal. A little extra protein is fine.
+    const ev={...q};G.forEach(x=>{q[x.id]=senseRound(x,q[x.id])});
+    const err=()=>['p','c','f'].reduce((a,k)=>{let d=(tot(k)-T[k])/Math.max(T[k],20);if(k==='p'&&d>0)d*=0.3;return a+d*d},0)+((calT()-T.cal)/Math.max(T.cal,100))**2*40;
+    let E=err();for(let it=0;it<40;it++){let best=null;G.forEach(x=>[1,-1].forEach(sg=>{const st=senseOf(x).step,o=q[x.id],nv=o+sg*st;if(nv<Math.max(senseOf(x).min,lo(x)-st)||nv>hi(x)+st||Math.abs(nv-ev[x.id])>st*1.01)return;q[x.id]=nv;const e=err();q[x.id]=o;if(e<E-1e-9&&(!best||e<best.e))best={e,x,nv}}));
+      if(!best)break;q[best.x.id]=best.nv;E=best.e}};
   solve();
   // fat still over after all that (fixed foods like patties)? Take those extra calories out of carbs so calories still land on goal.
   {const fat=addUp([...fixedL(),...G.map(x=>({...x,k:q[x.id]/x.q})),...[...followers].map(x=>{const b=Object.keys(follow).find(id=>follow[id].includes(x));return{...x,k:b?q[b]/G.find(y=>y.id===b).q:1}})]).f,over=fat-goal.f;
     if(over>OTOL.f&&goal.c>0){T={...goal,c:Math.max(0,goal.c-over*9/4)};solve()}}
   Object.assign(out,orphan,tr);
-  G.forEach(x=>{const f=q[x.id]/x.q;if(f!==1)out[x.id]=f;(follow[x.id]||[]).forEach(y=>{const v=Math.round(y.q*f*2)/2;if(v!==+y.q)out[y.id]=v/y.q})});
+  G.forEach(x=>{const f=q[x.id]/x.q;if(f!==1)out[x.id]=f;(follow[x.id]||[]).forEach(y=>{const v=senseRound(y,y.q*f);if(v!==+y.q)out[y.id]=v/y.q})});
   return out}
 function projDay(p,r,goal){const live=dayFactors(p,r,goal),ate=eatenTotals(p,r);
   const left=allItems(p).filter(x=>!r.eaten[x.id]&&!skipOf(r,x)).map(x=>{const sw=mSwap(r,x);return sw?{...sw,k:1}:{...x,k:(live[x.id]??1)*(1-skipPart(r,x))}});
   return{live,tot:addUp([{...ate,k:1},...left,...(r.extras||[]).filter(x=>x.planned&&!x.ate)])}}
 // after logging off-plan food: will today finish over? If so, which planned food could you skip today to land closer?
 const OTOL={cal:40,p:8,c:8,f:3},MN={cal:'calories',p:'protein',c:'carbs',f:'fat'};
-function overCheck(p,r){const g=dayGoal(p,mDate).g,{tot}=projDay(p,r,g),over=['f','c','p','cal'].filter(k=>g[k]>0&&tot[k]-g[k]>OTOL[k]);if(!over.length)return null;
+// is a day's total off its goal? Calories within 40. Carbs and fat within 8 g / 3 g or 4%, whichever is more.
+// Protein can't be short by more than 8 g, but up to 15% over is fine (extra protein does no harm).
+const offMac=(k,v,goal)=>{const g=+goal||0;if(!(g>0))return false;const d=v-g;if(k==='p')return d<-OTOL.p||d>Math.max(OTOL.p,g*0.15);return Math.abs(d)>(k==='cal'?OTOL.cal:Math.max(OTOL[k],g*0.04))};
+function overCheck(p,r){const g=dayGoal(p,mDate).g,{tot}=projDay(p,r,g),over=['f','c','p','cal'].filter(k=>g[k]>0&&tot[k]>g[k]&&offMac(k,tot[k],g[k]));if(!over.length)return null;
   const miss=t=>['p','c','f'].reduce((a,k)=>a+Math.max(0,Math.abs(t[k]-g[k])-OTOL[k])*(k==='f'?9:4),0)+Math.max(0,Math.abs(t.cal-g.cal)-OTOL.cal),m0=miss(tot);
   const opts=allItems(p).filter(x=>!r.eaten[x.id]&&!skipPart(r,x)&&!mSwap(r,x)&&+x.cal>0).flatMap(x=>[1,...(isCount(x)&&+x.q>=2?[1/x.q]:[])].map(fr=>{const r2={...r,skip:{...(r.skip||{}),[x.id]:fr}},P2=projDay(p,r2,g),t=P2.tot,base=projDay(p,r,g).live,mv=allItems(p).filter(y=>y.id!==x.id&&!r.eaten[y.id]&&Math.abs((P2.live[y.id]??1)-(base[y.id]??1))*(+y.q)>=1).map(y=>`${y.n.split(',')[0]} ${fmt(y.q)} → ${fmt(Math.round(y.q*(P2.live[y.id]??1)))} ${unitLabel(y.u,2)}`);
       return{id:x.id,fr,mv,lbl:fr<1?`Skip 1 ${unitLabel(x.u,1)} of ${x.n.split(',')[0]}`:`Skip ${x.n.split(',')[0]}`,amt:fr<1?`have ${fmt(x.q-1)} instead of ${fmt(x.q)}`:amt(x),t,m:miss(t)}}))
     .filter(o=>o.m<m0-20).sort((a,b)=>a.m-b.m).slice(0,3);
   return{g,tot,over,opts}}
-const macRow=(t,g)=>['p','c','f','cal'].map(k=>{const d=t[k]-g[k],ok=Math.abs(d)<=OTOL[k];return`${k==='cal'?'Calories':MN[k][0].toUpperCase()+MN[k].slice(1)} ${ok?'✓':`${d>0?'+':'−'}${fmt(Math.abs(Math.round(d)))}${k==='cal'?'':' g'}`}`}).join(' · ');
-const endLine=(t,g)=>{const L=['cal','p','c','f'].map(k=>{const d=t[k]-g[k];return Math.abs(d)<=OTOL[k]?null:`${fmt(Math.abs(Math.round(d)))}${k==='cal'?' cal':' g '+MN[k]} ${d>0?'over':'under'}`}).filter(Boolean);return L.length?L.join(', '):'on your goals'};
+const macRow=(t,g)=>['p','c','f','cal'].map(k=>{const d=t[k]-g[k],ok=!offMac(k,t[k],g[k]);return`${k==='cal'?'Calories':MN[k][0].toUpperCase()+MN[k].slice(1)} ${ok?'✓':`${d>0?'+':'−'}${fmt(Math.abs(Math.round(d)))}${k==='cal'?'':' g'}`}`}).join(' · ');
+const endLine=(t,g)=>{const L=['cal','p','c','f'].map(k=>{const d=t[k]-g[k];return !offMac(k,t[k],g[k])?null:`${fmt(Math.abs(Math.round(d)))}${k==='cal'?' cal':' g '+MN[k]} ${d>0?'over':'under'}`}).filter(Boolean);return L.length?L.join(', '):'on your goals'};
 function freeze(p,r,ids){const live=dayFactors(p,r,dayGoal(p,mDate).g);r.fac=r.fac||{};ids.forEach(id=>{const f=live[id];if(f!=null&&f>0)r.fac[id]=f;else delete r.fac[id]})}
 
 // ---------- food search + barcode (Open Food Facts) ----------
@@ -2191,7 +2253,7 @@ function fitAmt(f,x){if(!f||!x)return null;const u=SH.unit,one=foodMac(f,1,u),e=
   return{amt:k,m:foodMac(f,k,u)}}
 // after any swap: if today no longer lands on your macros, ask how to cover it: resize what you haven't eaten yet, add a snack, or leave it
 function afterSwap(msg){const p=curPlan(),r=rec(),g=dayGoal(p,mDate).g;if(mDate<todayIso){closeSheet();toast(msg);return}
-  const PH=projDay(p,{...r,hold:true,adj:false},g),A={...r,hold:false,adj:true},PA=projDay(p,A,g),off=t=>['cal','p','c','f'].some(k=>g[k]>0&&Math.abs(t[k]-g[k])>OTOL[k]);
+  const PH=projDay(p,{...r,hold:true,adj:false},g),A={...r,hold:false,adj:true},PA=projDay(p,A,g),off=t=>['cal','p','c','f'].some(k=>offMac(k,t[k],g[k]));
   if(!off(PH.tot)){closeSheet();toast(msg);return}
   const mv0=allItems(p).some(y=>!r.eaten[y.id]&&!skipOf(r,y)&&!mSwap(r,y)&&Math.abs((PA.live[y.id]??1)-1)*(+y.q)>=1);
   if(mv0){r.hold=false;r.adj=true;msave();closeSheet();renderMeals();toast(msg+(off(PA.tot)?' Portions adjusted as close as they can get. The ring shows what\u2019s left over.':' Portions you haven\u2019t eaten were adjusted to keep today on goal.'));return}
@@ -2216,7 +2278,7 @@ function addFood(f,m){const r=rec();
       const rc=cleanPlan(pl,true),G=pl.goal,gap=t=>['p','c','f'].reduce((a,k)=>a+(G[k]>0?Math.abs(t[k]-G[k])*(k==='f'?9:4):0),0)+(G.cal>0?Math.abs(t.cal-G.cal):0);
       let rs='';if(rc&&rc.changes.length&&gap(rc.after)<gap(rc.before)-8){M.cleanUndo={pid:pl.id,meals:JSON.parse(JSON.stringify(pl.meals))};rc.changes.forEach(c=>{const y=allItems(pl).find(z=>z.id===c.id);if(y)setQ(y,c.to)});msave();renderMeals();rs=` ${rc.changes.length} other portion${rc.changes.length===1?'':'s'} resized to keep the plan on goal (Undo in Edit plan).`}
       afterSwap(`${was.split(',')[0]} → ${x.n.split(',')[0]} in ${pl.name}.${rs}`)}return}
-  if(SH.swapFor){const id=SH.swapFor,was=(allItems(curPlan()).find(x=>x.id===id)||{}).n||'';(r.swap=r.swap||{})[id]={n:(stw?stripSt(f.n):f.n)+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,...(stw?{sk:SH.sk,st:SH.st}:{}),cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
+  if(SH.swapFor){const id=SH.swapFor,was=(allItems(curPlan()).find(x=>x.id===id)||{}).n||'';(r.swap=r.swap||{})[id]={n:(stw?stripSt(f.n):f.n)+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,g:m.g>0?Math.round(m.g*10)/10:undefined,pq:+SH.amt||undefined,pu:SH.unit,...(stw?{sk:SH.sk,st:SH.st}:{}),cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
     if(r.fac)delete r.fac[id];M.swapTip=1;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit,lastSt:SH.st||undefined},...M.recent.filter(x=>x.key!==f.key)].slice(0,30);SH.swapFor=null;msave();renderMeals();afterSwap(`Swapped ${was} for ${f.n} today`);return}
   const ex={id:uid(),n:f.n+(f.brand&&f.src!=='base'?` (${f.brand})`:''),amt:label,cal:Math.round(m.cal*10)/10,p:Math.round(m.p*10)/10,c:Math.round(m.c*10)/10,f:Math.round(m.f*10)/10};
   if(SH.treat){const p=curPlan(),r2={...r,extras:[...(r.extras||[]),ex]},g=dayGoal(p,mDate).g,P0=projDay(p,r,g),P1=projDay(p,r2,g),oc=overCheck(p,r2);
@@ -2307,10 +2369,11 @@ const SK=()=>STORES[M.store]||STORES.sams;
 const wmOf=s=>{const k=SK().pk;return s[k]||(s[k]={})};
 const wmNk=n=>String(n).toLowerCase().replace(/\s*\((raw|cooked|dry|uncooked)\)\s*/g,' ').replace(/\s+/g,' ').trim();
 const FAM={wm:{},sc:{}};
-const wmGet=(s,k,n)=>{const own=wmOf(s)[k];if(own)return own;const g=(M[SK().gk]||{})[wmNk(n)]||FAM[SK().pk][wmNk(n)];return g?{id:g.id,qty:g.qty||1,per:g.per,u:g.u,auto:1}:null};
+const wmGet=(s,k,n)=>{const own=wmOf(s)[k];if(own)return own;const g=(M[SK().gk]||{})[wmNk(n)]||FAM[SK().pk][wmNk(n)];return g?{id:g.id,qty:g.qty||1,per:g.per,u:g.u,pr:g.pr,auto:1}:null};
 // How many store items to buy: if we know how much one item holds, scale to what the plan needs
 const wmQty=(l,need,u)=>l&&l.per>0&&need>0&&(l.u||'')===(u||'')?Math.max(1,Math.ceil(need/l.per-1e-9)):(l?l.qty||1:1);
-const wmForm=f=>{const pe=f.querySelector('[data-wm=per]'),qe=f.querySelector('[data-wm=qty]');const per=pe?Math.max(0,parseFloat(pe.value)||0):0;return{qty:qe?Math.max(1,parseInt(qe.value)||1):1,per:per||undefined,u:pe?f.dataset.u||'':undefined}};
+const wmForm=f=>{const pe=f.querySelector('[data-wm=per]'),qe=f.querySelector('[data-wm=qty]'),re=f.querySelector('[data-wm=pr]');const per=pe?Math.max(0,parseFloat(pe.value)||0):0,pr=re?Math.max(0,parseFloat(String(re.value).replace(/[$,\s]/g,''))||0):0;
+  return{qty:qe?Math.max(1,parseInt(qe.value)||1):1,per:per||undefined,u:pe?f.dataset.u||'':undefined,pr:pr||undefined}};
 const wmPick=t=>wmId(t)||wmId((String(t).match(/https?:\/\/\S+/)||[''])[0]);
 async function wmPaste(f,p){let t='';try{t=await navigator.clipboard.readText()}catch(e){}
   const id=wmPick(t),nm=SK().nm;
@@ -2319,7 +2382,7 @@ async function wmPaste(f,p){let t='';try{t=await navigator.clipboard.readText()}
 async function wmFamLoad(){try{for(const st of Object.values(STORES)){const r=await fetch(st.api);if(r.ok)FAM[st.pk]=await r.json()||{}}if(document.querySelector('.wmb'))renderMeals()}catch(e){}}
 setTimeout(wmFamLoad,1500);
 function wmPut(body){if(typeof AC!=='undefined'&&AC&&AC.token)return fetch(SK().api,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify(body)});return Promise.reject()}
-function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1},st=SK();if(l.per>0){v.per=l.per;v.u=l.u||''}(M[st.gk]||(M[st.gk]={}))[k]=v;
+function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1},st=SK();if(l.per>0){v.per=l.per;v.u=l.u||''}if(l.pr>0)v.pr=l.pr;(M[st.gk]||(M[st.gk]={}))[k]=v;
   wmPut({n:k,...v}).then(()=>FAM[st.pk][k]=v).catch(()=>{})}
 const wmId=v=>SK().id(v);
 const wmUrl=(n,l)=>l?SK().url(l.id):SK().find(n);
@@ -2328,13 +2391,40 @@ function wmRow(s,k,n,x){const l=wmGet(s,k,n),plan=!!x,u=plan?x.u||'':'',need=pla
   const amt=plan?`<span class="note" style="flex:none">1 ${esc(nm)} item =</span><input class="txt" data-wm="per" type="number" inputmode="decimal" min="0" step="any" aria-label="How much one ${esc(nm)} item holds" placeholder="${/^(g|ml)$/.test(u)?'e.g. 500':'1'}" value="${dper}" style="width:78px;flex:none"><span class="note" style="flex:1;min-width:0">${esc(ul||'of these')}</span>`:`<span class="note">How many</span><input class="txt" data-wm="qty" type="number" inputmode="numeric" min="1" aria-label="How many to buy" value="${l?l.qty:1}" style="width:68px;flex:none">`;
   return{tag:l?` · <span style="color:var(--ok)">${esc(nm)} ✓ ×${wmQty(l,need,u)}${sent?' · in cart':''}</span>`:'',
     btns:`<a class="ico wmb" data-act="wmopen" href="${esc(wmUrl(n,l))}" target="_blank" rel="noopener" aria-label="${l?'Open':'Find'} ${esc(n)} at ${esc(nm)}">🔍</a><button class="ico wmb${l?' on':''}${openWm===k?' open':''}" data-act="wmlink" data-k="${esc(k)}" aria-label="Link ${esc(n)} to a ${esc(nm)} product">🔗</button>`,
-    form:openWm===k?`<div class="wmf" data-k="${esc(k)}" data-n="${esc(n)}" data-u="${esc(u)}"><button class="btn sm pri wide" data-act="wmpaste" style="margin-bottom:6px">📋 Paste copied ${esc(nm)} link</button><input class="txt" data-wm="url" placeholder="…or paste the link here" aria-label="${esc(nm)} product link" value="${l?esc(SK().url(l.id)):''}"><div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center">${amt}</div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sm pri" data-act="wmsave" style="flex:1">Save</button>${l?'<button class="btn sm" data-act="wmdel">Unlink</button>':''}</div>${plan?`<p class="note" style="margin:6px 0 0">The app buys enough for the days you pick. Leave blank to always buy 1.</p>`:''}</div>`:''}}
+    form:openWm===k?`<div class="wmf" data-k="${esc(k)}" data-n="${esc(n)}" data-u="${esc(u)}"><button class="btn sm pri wide" data-act="wmpaste" style="margin-bottom:6px">📋 Paste copied ${esc(nm)} link</button><input class="txt" data-wm="url" placeholder="…or paste the link here" aria-label="${esc(nm)} product link" value="${l?esc(SK().url(l.id)):''}"><div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center">${amt}</div><div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center"><span class="note" style="flex:none">Price of 1 item $</span><input class="txt" data-wm="pr" type="number" inputmode="decimal" min="0" step="0.01" aria-label="Price of one ${esc(nm)} item, in dollars" placeholder="e.g. 9.98" value="${l&&l.pr>0?l.pr:''}" style="width:90px;flex:none"></div><div class="row" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sm pri" data-act="wmsave" style="flex:1">Save</button>${l?'<button class="btn sm" data-act="wmdel">Unlink</button>':''}</div>${plan?`<p class="note" style="margin:6px 0 0">The app buys enough for the days you pick. Leave blank to always buy 1. With a price and how much 1 item holds (grams, or slices in a loaf), FORM works out the cost per ${/^(g|ml|oz)$/.test(u)?esc(u):esc(unitLabel(u||'serving',1))}, per meal, per day and per month.</p>`:`<p class="note" style="margin:6px 0 0">Add the price to count it in your list total.</p>`}</div>`:''}}
+// ---------- food cost: each linked item's price ÷ how much it holds = cost per gram (or per slice, patty…), then per meal, day and month ----------
+const DPM=30.4,money=v=>v==null?'':'$'+(v>=0.995||v===0?v.toFixed(2):v>=0.1?v.toFixed(2):(+v.toPrecision(2)).toString());
+const shopNm=x=>x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),shopKey=x=>(x.n+'|'+x.u).toLowerCase();
+// $ for one unit (1 g, 1 slice…) of a food, or null if there's no price yet
+function unitPrice(s,k,n,u){const l=wmGet(s,k,n);if(!l||!(+l.pr>0))return null;const cnt=!WTU.includes(String(u||'').toLowerCase());
+  const per=+l.per>0&&(l.u||'')===(u||'')?+l.per:cnt?1:0;return per>0?+l.pr/per:null}
+const itemCost=(s,x,q)=>{const pu=unitPrice(s,shopKey(x),shopNm(x),x.u);return pu==null?null:pu*(q??buyQ(x))};
+// a today-only swap: priced if that food has a price (by grams when known, otherwise by its own amount)
+function swapCost(s,w){if(!w)return null;const g=+w.g>0?unitPrice(s,(w.n+'|g').toLowerCase(),w.n,'g'):null;if(g!=null)return g*w.g;
+  if(w.pq>0&&w.pu){const u=w.pu,pu=unitPrice(s,(w.n+'|'+u).toLowerCase(),w.n,u);if(pu!=null)return pu*w.pq}return null}
+// what the plan costs on a normal day (permanent swaps are already in the plan)
+function planCost(p){let t=0,miss=[];allItems(p).forEach(x=>{if(!(+x.q>0))return;const c=itemCost(p.shop,x);if(c==null)miss.push(x.n);else t+=c});return{t,miss}}
+// today's cost: skips come off, today's swaps use the swapped food, auto-adjusted amounts count as they'll be eaten
+function dayCost(p,r,F){let t=0,miss=[],by={};p.meals.forEach(m=>{let mt=0,mm=0;m.items.forEach(x=>{if(!(+x.q>0))return;const sw=mSwap(r,x);let c;
+    if(sw){if(skipOf(r,x)&&!r.eaten[x.id])return;c=swapCost(p.shop,sw);if(c==null)miss.push(sw.n)}else{const f=F(x.id);if(!(f>0))return;c=itemCost(p.shop,x,buyQ(x)*f);if(c==null)miss.push(x.n)}
+    if(c!=null){t+=c;mt+=c}else mm++});by[m.id]={t:mt,miss:mm}});return{t,miss,by}}
+function costHtml(p,r,F){const d=dayCost(p,r,F),pc=planCost(p),any=allItems(p).some(x=>unitPrice(p.shop,shopKey(x),shopNm(x),x.u)!=null);
+  if(!any)return`<p class="note" style="margin:4px 2px 10px">💵 Add prices to your store links in Shopping (🔗) to see what each meal, day and month costs.</p>`;
+  const nm=n=>esc(String(n).split(',')[0].replace(/\s*\(.*$/,''));
+  return`<div class="meal" style="padding:12px 14px"><div class="mh" style="margin:0 0 6px"><h3>💵 Food cost</h3></div>
+    <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 6px"><div style="background:var(--bg)"><small>${mDate===todayIso?'Today':'This day'}</small><b>${money(d.t)}</b><small>with swaps</small></div>
+      <div style="background:var(--bg)"><small>Plan / day</small><b>${money(pc.t)}</b><small>a normal day</small></div><div style="background:var(--bg)"><small>Per month</small><b>${money(Math.round(pc.t*DPM))}</b><small>at this plan</small></div></div>
+    ${d.miss.length||pc.miss.length?`<p class="note" style="margin:0">No price yet for ${[...new Set([...pc.miss,...d.miss])].slice(0,4).map(nm).join(', ')}${new Set([...pc.miss,...d.miss]).size>4?' and more':''}, so ${d.miss.length?'these totals are low':'the totals leave it out'}. Add it in Shopping: tap 🔗 on the item.</p>`:''}</div>`}
 function shopList(p){const m=new Map(),add=(x,k)=>{const key=(x.n+'|'+x.u).toLowerCase();const e=m.get(key)||{key,n:x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),u:x.u,q:0};e.q+=(+buyQ(x)||0)*k;m.set(key,e)};
   allItems(p).forEach(x=>{if(x.rot){const n=x.rot.days.length;add(x,(7-n)/7);add(x.rot.food,n/7)}else add(x,1)});return[...m.values()]}
 function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
   const qty=x=>{const t=x.q*d;if(x.u==='g'&&t>=454)return`${fmt(Math.round(t))} g (${fmt(t/453.6)} lb)`;return`${fmt(t)} ${unitLabel(x.u,t)}`.trim()};
   let h=`<div class="dnav"><button class="ico" data-act="dminus" aria-label="Fewer days">−</button><h2>${d} day${d===1?'':'s'} of ${esc(p.name)}</h2><button class="ico" data-act="dplus" aria-label="More days">+</button></div><div class="meal">`;
   const sl=shopList(p),linked=[...sl.filter(x=>!s.done[x.key]).map(x=>{const l=wmGet(s,x.key,x.n);return l&&{k:x.key,n:x.n,id:l.id,qty:wmQty(l,x.q*d,x.u)}}),...s.extra.filter(x=>!x.done).map(x=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&{k:'x:'+x.id,n:x.n,id:l.id,qty:l.qty||1}})].filter(Boolean),unl=sl.filter(x=>!s.done[x.key]&&!wmGet(s,x.key,x.n)).length+s.extra.filter(x=>!x.done&&!wmGet(s,'x:'+x.id,x.n)).length;
+  const upOf=x=>unitPrice(s,x.key,x.n,x.u),uw=x=>WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',1);
+  let lt=0,ln=0,lm=0;sl.filter(x=>!s.done[x.key]).forEach(x=>{const pu=upOf(x);if(pu==null)lm++;else{lt+=pu*x.q*d;ln++}});
+  s.extra.filter(x=>!x.done).forEach(x=>{const l=wmGet(s,'x:'+x.id,x.n);if(l&&+l.pr>0){lt+=l.pr*(l.qty||1);ln++}else lm++});
+  const pcost=planCost(p),costLine=ln?`<p class="note" style="margin:0 0 8px;color:var(--ink)">💵 <b>This list ≈ ${money(lt)}</b>${lm?` (${lm} item${lm===1?'':'s'} without a price)`:''} · plan ≈ ${money(pcost.t)}/day · ${money(Math.round(pcost.t*DPM))}/month</p>`:'';
   const how=`To link an item: tap 🔍, pick the product, tap Share → Copy Link, come back and tap 🔗 → Paste. Each food is linked once, for every plan, and shared with family accounts. ${unl===1?'1 item still needs':unl+' items still need'} a link.`;
   let act;
   if(!linked.length)act=`<button class="btn wide" disabled>Link items to fill your cart</button>`;
@@ -2347,10 +2437,10 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     <div class="seg" style="margin:0 0 8px">${Object.entries(STORES).map(([k,v])=>`<button data-act="store" data-s="${k}" aria-pressed="${M.store===k}">${esc(v.nm)}</button>`).join('')}</div>
     <p class="note" style="margin:0 0 8px">${!sl.length&&!s.extra.length?`Add foods to your plan or items below, then link each one to a ${esc(st.nm)} product once.`:unl?how:sams?"Every item is linked. Sam's Club doesn't let apps fill the whole cart at once, so tap below to open each item, set the amount shown and tap Add to cart. Pick Delivery at checkout.":'Every item is linked. Tap below to fill your cart, then pick a pickup time at checkout.'}</p>
     ${sams&&unl&&linked.length?`<p class="note" style="margin:0 0 8px">Sam's Club doesn't let apps fill the cart at once, so the button opens one item at a time. Set the amount shown and tap Add to cart.</p>`:''}
-    ${act}
+    ${costLine}${act}
     <a class="btn wide" href="${st.cart}" target="_blank" rel="noopener">Open ${esc(st.nm)} cart</a></div><div class="meal">`);
-  h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${esc(qty(x))}${w.tag}</small></div>${w.btns}</div>${w.form}`}).join('');
-  h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>Added by you${w.tag}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
+  h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>${esc(qty(x))}${w.tag}${(()=>{const pu=upOf(x);return pu==null?'':` · ${money(pu)}/${esc(uw(x))} · <b>${money(pu*x.q*d)}</b>`})()}</small></div>${w.btns}</div>${w.form}`}).join('');
+  h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b><small>Added by you${w.tag}${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&+l.pr>0?` · <b>${money(l.pr*(l.qty||1))}</b>`:''})()}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
   h+=`<form class="add" id="sForm"><input name="n" placeholder="Add an item" aria-label="Shopping item"><button class="btn pri">Add</button></form></div>
     <button class="btn wide" data-act="shopreset">Uncheck everything</button><p class="note">Amounts are the plan's daily portions times the number of days. Meat, rice and oats are listed as raw or dry weight, even if you weigh them cooked.</p>`;
   return h;
@@ -2364,7 +2454,7 @@ function tasteCheck(p){const out=[],W=x=>isWt(x),g=x=>+x.q||0;
   p.meals.forEach(m=>{const I=m.items,find=re=>I.filter(x=>re.test(x.n)),sumW=L=>L.filter(W).reduce((a,x)=>a+g(x),0),cnt=L=>L.filter(x=>!W(x)).reduce((a,x)=>a+g(x),0);
     const meat=sumW(find(/chicken|beef|steak|pork|turkey|salmon|fish|shrimp|ground/i).filter(x=>!/burger|patt/i.test(x.n))),starch=find(/\brice\b|pasta|noodle|potato|quinoa/i).filter(W),starchDry=sumW(starch);
     const pat=cnt(find(/patt|burger/i).filter(x=>!/\bbuns?\b|bread|roll/i.test(x.n))),oats=sumW(find(/\boats?\b|oatmeal/i)),bagel=cnt(find(/bagel/i)),bread=cnt(find(/bread|toast/i));
-    const add=(x,ideal,why,carbFrom)=>{if(!W(x)||!(ideal>0))return;const r=g(x)/ideal;if(r>0.65&&r<1.35)return;const to=Math.round(ideal);if(Math.abs(to-g(x))<3)return;
+    const add=(x,ideal,why,carbFrom)=>{if(!W(x)||!(ideal>0))return;const r=g(x)/ideal;if(r>0.65&&r<1.35)return;const to=senseRound(x,ideal);if(Math.abs(to-g(x))<3)return;
       const dc=(+x.c||0)/g(x)*(to-g(x));let off=null;const base=carbFrom&&carbFrom.sort((a,b)=>g(b)-g(a))[0];
       if(base&&dc>2&&+base.c>0){const nb=Math.round(g(base)-dc/((+base.c)/g(base)));if(nb>=g(base)*0.75)off={id:base.id,n:base.n,from:g(base),to:nb}}
       out.push({id:x.id,n:x.n,from:g(x),to,why,off,cal:Math.round((+x.cal||0)/g(x)*(to-g(x))+(off?(+I.find(y=>y.id===off.id).cal)/off.from*(off.to-off.from):0))})};
@@ -2380,7 +2470,7 @@ function tasteCheck(p){const out=[],W=x=>isWt(x),g=x=>+x.q||0;
   const delta=(s,to)=>{const x=items.find(y=>y.id===s.id),d={cal:0,p:0,c:0,f:0},r=(to-s.from)/s.from;['cal','p','c','f'].forEach(k=>d[k]+=(+x[k]||0)*r);
     if(s.off){const y=items.find(z=>z.id===s.off.id),ot=Math.round(s.off.from-((s.off.from-s.off.to)*(to-s.from)/(s.to-s.from)));['cal','p','c','f'].forEach(k=>d[k]+=(+y[k]||0)*(ot-s.off.from)/s.off.from)}return d};
   const fits=d=>['cal','c','f','p'].every(k=>T[k]+d[k]<=cap(k));const ok=[],skip=[];
-  out.forEach(s=>{let to=s.to;if(!fits(delta(s,to))){if(to>s.from){let lo=s.from,hi=to;for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(fits(delta(s,mid)))lo=mid;else hi=mid}to=Math.round(lo)}}
+  out.forEach(s=>{let to=s.to;if(!fits(delta(s,to))){if(to>s.from){let lo=s.from,hi=to;for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(fits(delta(s,mid)))lo=mid;else hi=mid}{const x=items.find(y=>y.id===s.id),st=senseOf(x).step;to=Math.max(Math.floor(lo/st)*st,0);if(to<senseOf(x).min)to=s.from}}}
     if(to===s.from||Math.abs(to-s.from)<3){const d=delta(s,s.to),k=['f','c','cal'].find(k=>T[k]+d[k]>cap(k))||'cal';skip.push({n:s.n,why:`more would put ${({f:'fat',c:'carbs',cal:'calories'})[k]} over your ${fmt(G[k])}${k==='cal'?'':' g'} goal`});return}
     const d=delta(s,to);['cal','p','c','f'].forEach(k=>T[k]+=d[k]);
     if(to!==s.to){s.why+=`, as close as your macros allow`;if(s.off)s.off.to=Math.round(s.off.from-((s.off.from-s.off.to)*(to-s.from)/(s.to-s.from)))}
@@ -2417,7 +2507,7 @@ function cleanPlan(p,toGoal){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.
     // no known pairing: keep today's ratio to the biggest food in the meal
     const b=I.filter(y=>isWt(y)&&!acc.has(y.id)).sort((a,c)=>(+c.cal||0)-(+a.cal||0))[0];return b?{f:v=>(+x.q)*v[b.id]/(+b.q),why:'kept in step with the '+b.n.split(',')[0].toLowerCase()}:{f:()=>+x.q,why:''}};
   const R={};vars.forEach(x=>{if(acc.has(x.id))R[x.id]=rule(x)});
-  const lo={},hi={};vars.forEach(x=>{const q=+x.q;if(acc.has(x.id)){const id=R[x.id].f(v0);lo[x.id]=Math.max(1,Math.min(q,id)*0.5);hi[x.id]=Math.max(q,id)*1.3}else{lo[x.id]=q*0.6;hi[x.id]=q*1.5}});
+  const lo={},hi={};vars.forEach(x=>{const q=+x.q;if(acc.has(x.id)){const id=R[x.id].f(v0),mn=senseOf(x).min;lo[x.id]=Math.max(mn,Math.min(q,id)*0.5);hi[x.id]=Math.max(q,id,mn)*1.3}else{lo[x.id]=q*0.6;hi[x.id]=q*1.5}});
   const fixedT=addUp(items.filter(x=>!v0[x.id]));
   const tot=v=>{const t={...fixedT};vars.forEach(x=>['cal','p','c','f'].forEach(k=>t[k]+=per[x.id][k]*v[x.id]));return t};
   // guard rails: no macro may end up further from its goal than it is now (beyond a small rounding allowance), and each meal keeps
@@ -2431,15 +2521,16 @@ function cleanPlan(p,toGoal){const items=allItems(p),G={cal:+p.goal.cal||0,p:+p.
   let best=cost(v);for(let it=0;it<600;it++){let moved=false;
     for(const x of vars){for(const sg of[1,-1]){const nv=Math.min(hi[x.id],Math.max(lo[x.id],v[x.id]+sg*step[x.id]));if(nv===v[x.id])continue;const o=v[x.id];v[x.id]=nv;const c=cost(v);if(c<best-1e-9){best=c;moved=true;break}v[x.id]=o}}
     if(!moved){let any=false;vars.forEach(x=>{if(step[x.id]>0.25){step[x.id]/=2;any=true}});if(!any)break}}
-  vars.forEach(x=>{v[x.id]=v[x.id]>=10?Math.round(v[x.id]):Math.round(v[x.id]*2)/2});
+  const stp=x=>acc.has(x.id)?senseOf(x).step:v[x.id]>=10?1:0.5,okv=(x,nv)=>nv>0&&(!acc.has(x.id)||nv>=senseOf(x).min);
+  vars.forEach(x=>{v[x.id]=acc.has(x.id)?senseRound(x,v[x.id]):v[x.id]>=10?Math.round(v[x.id]):Math.round(v[x.id]*2)/2});
   // final polish after rounding to whole grams: nudge amounts 1 g at a time (½ g for small toppings) until the day's
   // calories, protein, carbs and fat match what you had, as exactly as whole grams allow
   const miss=w=>{const t=tot(w);return 40*((t.p-T0.p)**2+(t.c-T0.c)**2+(t.f-T0.f)**2)+3*((t.cal-T0.cal)/4)**2+0.02*cost(w)};
   {let m=miss(v);for(let it=0;it<400;it++){let bestM=m,bx=null,bv=0;
-    for(const x of vars){const st=v[x.id]>=10?1:0.5;for(const sg of[1,-1]){const nv=v[x.id]+sg*st;if(nv<lo[x.id]-1||nv>hi[x.id]+1||nv<=0)continue;const o=v[x.id];v[x.id]=nv;const mm=miss(v);v[x.id]=o;if(mm<bestM-1e-9){bestM=mm;bx=x;bv=nv}}}
+    for(const x of vars){const st=stp(x);for(const sg of[1,-1]){const nv=v[x.id]+sg*st;if(nv<lo[x.id]-1||nv>hi[x.id]+st||!okv(x,nv))continue;const o=v[x.id];v[x.id]=nv;const mm=miss(v);v[x.id]=o;if(mm<bestM-1e-9){bestM=mm;bx=x;bv=nv}}}
     if(!bx){// try two foods at once (one up, one down): closes gaps a single 1 g step can't
-      let pm=m,pa=null;for(let i=0;i<vars.length;i++)for(let j=0;j<vars.length;j++){if(i===j)continue;const x=vars[i],y=vars[j],sx=v[x.id]>=10?1:0.5,sy=v[y.id]>=10?1:0.5;
-        for(const [gx,gy] of [[1,-1],[1,1],[2,-1],[1,-2]]){const ox=v[x.id],oy=v[y.id],nx=ox+gx*sx,ny=oy+gy*sy;if(nx<=0||ny<=0||nx<lo[x.id]-1||nx>hi[x.id]+1||ny<lo[y.id]-1||ny>hi[y.id]+1)continue;
+      let pm=m,pa=null;for(let i=0;i<vars.length;i++)for(let j=0;j<vars.length;j++){if(i===j)continue;const x=vars[i],y=vars[j],sx=stp(x),sy=stp(y);
+        for(const [gx,gy] of [[1,-1],[1,1],[2,-1],[1,-2]]){const ox=v[x.id],oy=v[y.id],nx=ox+gx*sx,ny=oy+gy*sy;if(!okv(x,nx)||!okv(y,ny)||nx<lo[x.id]-1||nx>hi[x.id]+1||ny<lo[y.id]-1||ny>hi[y.id]+1)continue;
           v[x.id]=nx;v[y.id]=ny;const mm=miss(v);v[x.id]=ox;v[y.id]=oy;if(mm<pm-1e-9){pm=mm;pa=[x.id,nx,y.id,ny]}}}
       if(!pa)break;v[pa[0]]=pa[1];v[pa[2]]=pa[3];m=pm;continue}
     v[bx.id]=bv;m=bestM}}
@@ -2461,15 +2552,15 @@ function planGapHtml(p,t){const G=p.goal;if(!allItems(p).length)return'';const u
   return und+planGapCore(p,t)}
 function planGapCore(p,t){const G=p.goal;
   // what a normal day ends at once the Tracker has auto-adjusted (weighed foods resized, fatty extras like cheese trimmed)
-  const e=projDay(p,{eaten:{},extras:[]},G).tot,off=['cal','p','c','f'].filter(k=>+G[k]>0&&Math.abs(e[k]-G[k])>OTOL[k]);
+  const e=projDay(p,{eaten:{},extras:[]},G).tot,off=['cal','p','c','f'].filter(k=>offMac(k,e[k],G[k]));
   if(!off.length)return`<p class="note" style="margin:4px 2px 10px;color:var(--ok)">✓ With daily auto-adjusting, your days land on your goals.</p>`;
   const fat=allItems(p).filter(x=>+x.f>0).sort((a,b)=>(+b.f||0)-(+a.f||0))[0],fOver=e.f-G.f>OTOL.f;
   return`<p class="note" style="margin:4px 2px 10px;color:var(--warn)">⚠ Even after daily auto-adjusting, a normal day ends ${esc(endLine(e,G))}.${fOver&&fat?` ${esc(fat.n.split(',')[0].replace(/\s*\(.*$/,''))} alone ${+fat.q===1?'has':'have'} ${fmt(Math.round(+fat.f))} g of your ${fmt(G.f)} g fat goal and can't be resized. Lower the Qty or swap for a leaner option to land on target.`:''}</p>`}
 function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carbs',f:'Fat'};
   let h=`<label class="lbl" for="pName">Plan name</label><input class="txt" id="pName" maxlength="20" value="${esc(p.name)}">
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
-    ${tasteHtml(p)}
-    <div class="row" style="justify-content:space-between"><span class="note">Plan adds up to ${macLine(t)}</span><button class="btn sm" data-act="usetotals">Use as goals</button></div>${planGapHtml(p,t)}`;
+    <div id="pTaste">${tasteHtml(p)}</div>
+    <div class="row" style="justify-content:space-between"><span class="note" id="pTot">Plan adds up to ${macLine(t)}</span><button class="btn sm" data-act="usetotals">Use as goals</button></div><div id="pGap">${planGapHtml(p,t)}</div>`;
   h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="delmeal" aria-label="Delete ${esc(m.n)}">×</button></div>
     ${m.items.map((x,ii)=>`<div class="efood" data-ii="${ii}"><div class="eg">
       <label class="w4"><small>Food</small><input data-ik="n" value="${esc(x.n)}" placeholder="e.g. Chicken breast"></label>
@@ -2817,7 +2908,7 @@ function renderMeals(){const p=curPlan();sugDot();
   $('#meals').innerHTML=h+(mEdit?editHtml(p):mSub==='shop'?shopHtml(p):mSub==='nut'?nutHtml(p):dayHtml(p));
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=mbgo]');if(b)openSheet('mbstart')});
-$('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
+$('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey&&!t.closest('[data-gk]')){goalFlush(p);if(!t.closest('[data-act]')){renderMeals();return}}
   const pb=t.closest('[data-plan]');if(pb){M.active=pb.dataset.plan;if(M.days[mDate])M.days[mDate].plan=M.active;delArm=false;msave();renderMeals();return}
   const nm=t.closest('[data-nm]');if(nm){nutMode=nm.dataset.nm;nutOpen=null;renderMeals();return}
   const nk=t.closest('[data-nk]');if(nk){nutOpen=nutOpen===nk.dataset.nk?null:nk.dataset.nk;renderMeals();return}
@@ -2897,19 +2988,34 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();
   msave();renderMeals()});
 $('#meals').addEventListener('input',e=>{const t=e.target,p=curPlan();
   if(t.id==='pName'){if(t.value.trim())p.name=t.value.trim();msave();return}
-  if(t.dataset.gk){if(!M.goalEditFrom||M.goalEditFrom.pid!==p.id)M.goalEditFrom={pid:p.id,g:{...p.goal}};p.goal[t.dataset.gk]=+t.value||0;msave();return}
+  if(t.dataset.gk){if(t.value==='')return;goalStart(p);p.goal[t.dataset.gk]=+t.value||0;clearTimeout(goalTimer);const gk=t.dataset.gk;goalTimer=setTimeout(()=>{goalTimer=null;goalApply(p,gk);goalPatch(p)},250);goalKey=gk;return}
   const mi=t.closest('[data-mi]');if(!mi)return;const m=p.meals[+mi.dataset.mi];delete M.goalUndo;
   if(t.dataset.mk){m.n=t.value;msave();return}
   const ii=t.closest('[data-ii]');if(ii&&t.dataset.ik){const x=m.items[+ii.dataset.ii],k=t.dataset.ik;if(k==='q'){const v=+t.value;if(v>0){setQ(x,v);ii.querySelectorAll('[data-ik=cal],[data-ik=p],[data-ik=c],[data-ik=f]').forEach(el=>el.value=x[el.dataset.ik])}}else x[k]=k==='n'||k==='u'?t.value.trim():(+t.value||0);msave()}});
+// goals: changing any goal resizes the plan as you type. Each change starts again from the plan as it was before you
+// started editing (M.goalUndo), so typing 8, 80, 800, 8000 never shrinks foods down and back up.
+let goalTimer=null,goalKey=null;
+function goalStart(p){if(!M.goalUndo||M.goalUndo.pid!==p.id)M.goalUndo={pid:p.id,meals:JSON.parse(JSON.stringify(p.meals)),goal:{...p.goal}}}
+function goalApply(p,gk){goalStart(p);const u=M.goalUndo,g=p.goal,base=u.goal;
+  if(gk==='cal'){const d=(+g.cal||0)-(4*(+base.p||0)+4*(+base.c||0)+9*(+base.f||0)),cc=4*(+base.c||0),fc=9*(+base.f||0),sh=cc+fc>0?cc/(cc+fc):0.7;
+    g.p=+base.p||0;g.c=Math.max(0,Math.round((+base.c||0)+d*sh/4));g.f=Math.max(0,Math.round((+base.f||0)+d*(1-sh)/9))}
+  else g.cal=Math.round(4*(+g.p||0)+4*(+g.c||0)+9*(+g.f||0));
+  p.meals=JSON.parse(JSON.stringify(u.meals));const ch=refitPlan(p,g);msave();return ch}
+// update the numbers on screen without redrawing (so the keyboard stays up while you type)
+function goalPatch(p){const act=document.activeElement;document.querySelectorAll('#meals [data-gk]').forEach(el=>{if(el!==act)el.value=p.goal[el.dataset.gk]});
+  document.querySelectorAll('#meals [data-mi]').forEach(mel=>{const m=p.meals[+mel.dataset.mi];if(!m)return;mel.querySelectorAll('[data-ii]').forEach(r=>{const x=m.items[+r.dataset.ii];if(!x)return;
+    r.querySelectorAll('[data-ik]').forEach(el=>{const k=el.dataset.ik;if(['q','cal','p','c','f'].includes(k)&&el!==act)el.value=x[k]})})});
+  const t=addUp(allItems(p)),pt=$('#pTot');if(pt)pt.textContent='Plan adds up to '+macLine(t);const pg=$('#pGap');if(pg)pg.innerHTML=planGapHtml(p,t);const pk=$('#pTaste');if(pk)pk.innerHTML=tasteHtml(p)}
+// finish a goal edit (leaving the box, or tapping anything else): apply now and say what changed
+function goalFlush(p,quiet){const pend=goalTimer;clearTimeout(goalTimer);goalTimer=null;if(!goalKey)return false;const gk=goalKey;goalKey=null;
+  if(pend)goalApply(p,gk);const u=M.goalUndo;if(!u||u.pid!==p.id)return true;
+  const was={};u.meals.forEach(m=>m.items.forEach(x=>was[x.id]=x));const ch=allItems(p).filter(x=>was[x.id]&&+was[x.id].q!==+x.q).map(x=>({n:x.n,u:x.u,from:+was[x.id].q,to:+x.q}));
+  const big=ch.reduce((a,c)=>Math.max(a,c.to/c.from,c.from/c.to),1);
+  const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,''),uu=c=>['g','oz','ml'].includes(String(c.u).toLowerCase())?' '+c.u:` ${unitLabel(c.u,c.to)}`;
+  if(!quiet)toast(ch.length?`Resized for ${fmt(p.goal.cal)} cal: ${ch.slice(0,3).map(c=>`${nm(c)} ${fmt(c.from)} → ${fmt(c.to)}${uu(c)}`).join(' · ')}${ch.length>3?` +${ch.length-3} more`:''}.${big>=2.5?' That is a big jump, so adding a meal or snack may be easier to eat.':''} Undo in Edit plan.`:'Goals updated. Your portions already fit.');
+  return true}
 $('#meals').addEventListener('change',e=>{const gk=e.target.dataset&&e.target.dataset.gk;
-  if(gk){const p=curPlan(),g=p.goal,prev=M.goalEditFrom&&M.goalEditFrom.pid===p.id?M.goalEditFrom.g:null;
-    if(gk==='cal'){const base=prev||g,d=(+g.cal||0)-(4*(+base.p||0)+4*(+base.c||0)+9*(+base.f||0)),cc=4*(+g.c||0),fc=9*(+g.f||0),sh=cc+fc>0?cc/(cc+fc):0.7;
-      g.c=Math.max(0,Math.round((+g.c||0)+d*sh/4));g.f=Math.max(0,Math.round((+g.f||0)+d*(1-sh)/9))}
-    else g.cal=Math.round(4*(+g.p||0)+4*(+g.c||0)+9*(+g.f||0));
-    M.goalUndo={pid:p.id,meals:JSON.parse(JSON.stringify(p.meals)),goal:prev?{...prev}:null};delete M.goalEditFrom;
-    const ch=refitPlan(p,g);msave();renderMeals();
-    const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,''),uu=c=>['g','oz','ml'].includes(String(c.u).toLowerCase())?' '+c.u:` ${c.u}`;
-    toast(ch.length?`Resized for your new goals: ${ch.slice(0,3).map(c=>`${nm(c)} ${fmt(c.from)} → ${fmt(c.to)}${uu(c)}`).join(' · ')}${ch.length>3?` +${ch.length-3} more`:''}. Undo in Edit plan.`:'Goals updated. Your portions already fit.');return}
+  if(gk){const p=curPlan();if(!goalKey){goalKey=gk;goalTimer=1}goalFlush(p);renderMeals();return}
   if(e.target.dataset&&e.target.dataset.nmap!=null){const v=e.target.value;if(!v)return;(M.nutMap=M.nutMap||{})[e.target.dataset.nmap.toLowerCase()]=v==='-'?'':v;msave();renderMeals();toast(v==='-'?'Skipped':'Matched to '+NDB[v][2]);return}if(e.target.id==='pName')renderMeals()});
 $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el=f.elements;
   if(f.id==='gForm'){const v=parseFloat(el.w.value),wa=parseFloat(el.waist.value),okW=v>50&&v<500,okA=wa>15&&wa<80;if(!okW&&!okA){toast('Enter your weight in lb');return}
