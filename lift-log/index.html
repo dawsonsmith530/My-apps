@@ -910,6 +910,14 @@ function setStyle(st,fresh){const cur=S.style||'gym';if(st===cur&&!fresh)return;
   else{S.lib={};S.plan=st.startsWith('p:')?buildProgram(st.slice(2)):st==='gym'?blankPlan():buildStylePlan(st);applyRx(lastRx)}
   ensureLibFor(S.plan);lastRx=null;delete S.plans[st];delete S.plansRx[st];delete S.plansLib[st];S.style=st;S.swap=null;S.visit=null;
   if(st==='adv')Object.keys(SKILLS).forEach(g=>{if(Object.values(S.plan).some(d=>d.ex.includes(g)))ensureSkill(g)});if(EXDB)autoMatch();save()}
+// Skills move up one phase on their own once you earn it: your last session of the current phase (before today) had
+// every set at the top of its range (e.g. 3 × 20 sec on a 10–20 sec Tuck L-Sit). One phase at a time, never mid-workout.
+function skillAuto(){if((S.style||'gym')!=='adv')return false;const up=[];S.skillDone=S.skillDone||{};
+  Object.keys(SKILLS).forEach(g=>{if(!Object.values(S.plan).some(d=>(d.ex||[]).includes(g)))return;const k=skillK(g);if(k>=3)return;
+    const [n,lo,hi]=SKILLS[g][k],ex=S.lib[n];if(!ex||!(ex.log||[]).length)return;const L=ex.log.filter(e=>e.date<todayIso).slice(-1)[0];if(!L||S.skillDone[g]===L.date||ex.log.some(e=>e.date===todayIso)||(S.visit&&S.visit.cur===n))return;
+    const top=(ex.rr||[lo,hi])[1],R=(L.r||[]).filter(r=>r!==''&&r!=null);
+    if(R.length>=Math.max(1,ex.sets.length)&&R.every(r=>+r>=top)){S.skillDone[g]=L.date;up.push(moveSkill(g,1))}});
+  if(up.length)setTimeout(()=>mascotPop(`Phase up! ${up.join(', ')} today.`,'victory'),600);return up.length>0}
 function moveSkill(g,d){const v=S.visit,old=skillCur(g);if(v&&v.day===sel){commitEx(old);if(v.cur===old)v.cur=null}
   S.skill=S.skill||{};S.skill[g]=Math.min(3,Math.max(0,skillK(g)+d));const n=ensureSkill(g);if(v&&v.day===sel)v.snap[n]=vals(S.lib[n]);save();return n}
 const styLbl=()=>!Object.values(S.plan).some(d=>d.ex.length)&&!(S.go&&S.go.active)?'<b>Choose a plan</b> ▾':`<b>${S.ownPlan?'★ ':''}${esc(S.planName||'My plan')}</b> ▾`;
@@ -1350,7 +1358,7 @@ function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o){o.innerHT
 
 const tgtHtml=(ex,rr)=>ex.mob?'':ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':ex.unit==='min'?'min':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
-  return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Ready for phase ${k+2}. Tap ⋯ to move up`:'Goal reached 🏆'}</b>`:''}</p>`}
+  return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Phase ${k+2} unlocks next session`:'Goal reached 🏆'}</b>`:''}</p>`}
 const TIPS=[['log','Type the weight and reps you did today. Your progress updates as you type. The first time you finish an exercise, those numbers become its Baseline, the starting point every session is measured against.'],
   ['menu','Tap ⋯ on an exercise to swap or rename it. Tap ↶ to undo a change or remove a past session.'],
   ['pill','Colored tags show how a set is going. Tap one to see what it means.',sh=>sh.some(n=>S.lib[n].sets.some((x,j)=>{const v=setView(S.lib[n],j);return v.pill||v.next||v.down}))],
@@ -1424,6 +1432,7 @@ function goResHtml(q){q=String(q||'').trim();const lq=q.toLowerCase(),words=lq.s
     L.map(n=>`<button class="gores" data-goadd="${esc(n)}">${esc(dn(n))}${mine.has(n.toLowerCase())?'<small>You\'ve done this before</small>':''}</button>`).join('')+
     (!q&&!L.length?`<p class="note" style="margin:8px 6px">Start typing, e.g. “incline press”.</p>`:'')}
 function renderDay(){
+  if(!editing)skillAuto();
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)||goBuilding()?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
   if(!editing)h+=sciBanner()+installHtml();
