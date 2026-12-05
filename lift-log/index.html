@@ -562,9 +562,21 @@ if(S.fresh&&!S.leakFix){const A=S.libArchive||{};if(A['Linear Leg Press']&&A['Ce
 // Repeat exercises: an exercise on more than one day keeps a separate record per day (sets, last time, history), so Tuesday and Friday never share numbers.
 // The first day it's on (Mon→Sun) keeps the plain name; later days use "Name · Day". Existing history is split by the weekday each session was logged on.
 const repBase=n=>n.replace(/ · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/,'');
+// Skill goals (L-Sit, Front Lever, Muscle-Up…) are never split: the plan holds the goal and shows whichever phase you're on
+// (Tuck L-Sit, One-Leg L-Sit…), so a renamed "L-Sit · Thu" lost its phase and jumped straight to the full skill.
+// Repair: put any split skill goal back to its plain name, and fold anything logged on the split copy into the plain record.
+// (runs at startup before SKILLS exists, so the goal names are listed here too)
+const SKILL_GOAL=/^(Muscle-Up|Front Lever|Back Lever|Handstand Push-Up|L-Sit|One-Arm Push-Up|Pistol Squat|Nordic Curl|Dragon Flag)$/;
+const isSkillGoal=b=>{try{return !!SKILLS[b]}catch(e){return SKILL_GOAL.test(b)}};
+function unsplitSkills(){let changed=false;
+  ORDER.forEach(d=>{const p=S.plan[d];if(!p||!p.ex)return;p.ex=p.ex.map(n=>{const b=repBase(n);if(b===n||!isSkillGoal(b))return n;changed=true;
+    const x=S.lib[n];if(x){if(S.lib[b]){const L=S.lib[b].log||(S.lib[b].log=[]),have=new Set(L.map(e=>e.date));(x.log||[]).forEach(e=>{if(!have.has(e.date))L.push(e)});L.sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:0)}else S.lib[b]=x;delete S.lib[n]}
+    return b});p.ex=p.ex.filter((n,i,a)=>a.indexOf(n)===i)});
+  Object.keys(S.lib).forEach(n=>{const b=repBase(n);if(b!==n&&isSkillGoal(b)&&!ORDER.some(d=>((S.plan[d]||{}).ex||[]).includes(n))){delete S.lib[n];changed=true}});
+  return changed}
 function splitRepeats(){
-  const occ={};ORDER.forEach(d=>((S.plan[d]||{}).ex||[]).forEach((n,i)=>{const b=repBase(n);(occ[b]=occ[b]||[]).push({d,i,n})}));
-  let changed=false;
+  let changed=unsplitSkills();
+  const occ={};ORDER.forEach(d=>((S.plan[d]||{}).ex||[]).forEach((n,i)=>{const b=repBase(n);if(isSkillGoal(b))return;(occ[b]=occ[b]||[]).push({d,i,n})}));
   Object.keys(occ).forEach(b=>{
     const days=[...new Set(occ[b].map(o=>o.d))],keyOf=d=>d===days[0]?b:b+' · '+d;
     const want=occ[b].map(o=>keyOf(o.d));
