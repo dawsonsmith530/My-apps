@@ -439,6 +439,13 @@ nav button[hidden]{display:none}
 .exrow b{display:block;font-size:17px;font-weight:700;line-height:1.25}.exrow small{display:block;color:var(--mute);font-size:13.5px;margin-top:1px}.exrow .car2{margin-left:auto;color:var(--mute);font-size:22px;flex:none}
 .exc.done .exn{background:var(--ok);border-color:var(--ok);color:#0a0a0c}.exc.done b{color:var(--mute)}.exc.part .exn{border-color:var(--ok);color:var(--ok)}
 .ex.exo{border-color:#34343d}.focnext{margin-top:14px}.wkdone{text-align:center;padding:16px}.wkdone b{display:block;font-size:19px;margin-bottom:2px}
+/* Build as I go: add new, one search, finish at the bottom right */
+.goaddb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border-style:dashed;border-width:1.5px;color:var(--ink)}
+.gosrch{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px}
+.gosrch form{display:flex;gap:8px;align-items:center;margin:0}.gosrch input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px system-ui,sans-serif;padding:0 12px}
+.gores{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:500 15px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
+.gores:first-child{border-top:0}.gores.new{color:var(--ok);font-weight:700}.gores small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}
+.gofoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}.gofoot .btn.pri{min-width:132px}
 </style>
 </head>
 <body>
@@ -1358,16 +1365,26 @@ const safeTop=()=>{let e=document.getElementById('satop');if(!e){e=document.crea
 function focGo(n,quiet){focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-safeTop()-20;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
 // ---------- Build as I go: a named routine you fill in one day at a time, as you train ----------
 const goOn=()=>!!(S.go&&S.go.active)&&(S.style||'gym')==='gym'&&!editing;
-const goBuilding=(d=sel)=>goOn()&&!S.go.built[d]&&(!!(S.go.open||{})[d]||S.plan[d].ex.length>0);
+const goBuilding=(d=sel)=>goOn()&&!S.go.built[d];
+let goSearch=false;
 const exNames=()=>{const set=new Set(Object.keys(S.lib));if(EXDB&&EXDB.byId)Object.values(EXDB.byId).forEach(x=>set.add(x.n));return[...set].sort()};
-const goAddHtml=()=>`<div class="meal goadd" style="padding:14px 16px;margin-top:10px"><span class="cap" style="margin:0 0 6px">＋ Add new</span><form class="add" id="addEx" style="margin:0"><input id="exName" list="libList" placeholder="Type an exercise, e.g. Incline press" aria-label="Exercise name" autocomplete="off"><button class="btn pri">Add</button></form>
-  <datalist id="libList">${exNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm" id="browseEx" type="button" style="margin-top:8px">📚 Browse the library</button></div>
-  <button class="btn wide pri" id="goFin" type="button" style="margin-top:12px">Finish ${FULL[sel]}'s workout ✓</button><p class="note" style="margin:6px 2px 0">Saves it to ${esc(S.go.name)}. Next ${FULL[sel]} it's ready to log.</p>`;
-const goAskHtml=()=>`<div class="meal" style="padding:16px"><span class="cap" style="margin:0 0 4px">${esc(S.go.name)}</span><p style="margin:0 0 4px"><b>Resume building ${esc(S.go.name)}?</b></p><p class="note" style="margin:0 0 12px">Add ${FULL[sel]}'s workout as you do it.</p>
-  <button class="btn wide pri" id="goOpen" type="button">Start ${FULL[sel]}'s workout</button><button class="btn wide" id="goRest" type="button" style="margin-top:8px">${FULL[sel]} is a rest day</button></div>`;
+const goAddHtml=()=>{const has=S.plan[sel].ex.length>0;
+  const add=goSearch?`<div class="gosrch"><form id="goForm" autocomplete="off"><input id="goQ" type="text" enterkeyhint="done" placeholder="Search exercises, or type your own" aria-label="Search exercises or type a name"><button class="ico" id="goX" type="button" aria-label="Close search">×</button></form><div id="goRes" role="list">${goResHtml('')}</div></div>`
+    :`<button class="btn goaddb" id="goAddBtn" type="button">＋ Add new</button>`;
+  return add+`<div class="gofoot">${has?'<span></span>':`<button class="lnk" id="goRest" type="button">${FULL[sel]} is a rest day</button>`}${has?`<button class="btn pri" id="goFin" type="button">Finish ✓</button>`:''}</div>`};
+// search: the library and your own exercises, best matches first; whatever you typed can always be added as its own exercise
+function goResHtml(q){q=String(q||'').trim();const lq=q.toLowerCase(),words=lq.split(/\s+/).filter(Boolean),day=new Set(S.plan[sel].ex.map(n=>n.toLowerCase()));
+  const mine=new Set(Object.keys(S.lib).map(n=>n.toLowerCase()));
+  let L=exNames().filter(n=>!day.has(n.toLowerCase())&&words.every(w=>n.toLowerCase().includes(w)));
+  L.sort((a,b)=>{const A=a.toLowerCase(),B=b.toLowerCase(),sc=x=>(x===lq?0:x.startsWith(lq)?1:mine.has(x)?2:3);return sc(A)-sc(B)||A.length-B.length||(A<B?-1:1)});
+  if(!q)L=L.filter(n=>mine.has(n.toLowerCase()));
+  L=L.slice(0,q?8:6);const exact=L.some(n=>n.toLowerCase()===lq)||day.has(lq);
+  return(q&&!exact?`<button class="gores new" data-goadd="${esc(q)}">＋ Add “${esc(q)}”<small>As your own exercise</small></button>`:'')+
+    L.map(n=>`<button class="gores" data-goadd="${esc(n)}">${esc(dn(n))}${mine.has(n.toLowerCase())?'<small>You\'ve done this before</small>':''}</button>`).join('')+
+    (!q&&!L.length?`<p class="note" style="margin:8px 6px">Start typing, e.g. “incline press”.</p>`:'')}
 function renderDay(){
   const p=S.plan[sel];
-  let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
+  let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)||goBuilding()?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
   if(!editing)h+=sciBanner()+installHtml();
   {const v=S.visit;if(!editing&&v&&v.fix&&v.day===sel)h+=`<div class="tip fixbar"><p><b>Fixing ${FULL[sel]}, ${nice(v.date)}.</b> Changes update that day's numbers and your progress.</p><button class="btn sm pri" id="fixDone">Done</button></div>`}
   {const T=(S.dswaps||[]).find(x=>x.a===sel||x.b===sel);if(!editing&&T)h+=`<p class="note" style="margin:-2px 2px 10px">⇄ Swapped with ${FULL[T.a===sel?T.b:T.a]} this week. <button class="lnk" id="dswUndo">Put back</button></p>`}
@@ -1384,22 +1401,22 @@ function renderDay(){
       <datalist id="libList">${opts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button><button class="btn wide" id="browseProgs" type="button">⭐ Use a ready-made routine instead</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
-  }else if(!p.ex.length&&goOn()&&!S.go.built[sel]){h+=goBuilding()?goAddHtml():goAskHtml()
+  }else if(!p.ex.length&&goOn()&&!S.go.built[sel]){h+=goAddHtml()
   }else if(!p.ex.length){
     if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
     if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`;
       if(nx&&sel===todayKey&&ORDER.indexOf(nx)>i&&!(S.dswaps||[]).some(x=>x.a===sel||x.b===sel))h+=`<button class="btn sm" id="trainNow" data-nx="${nx}" style="margin:0 2px 6px">Train today: do ${FULL[nx]}'s workout</button>`}
     if(Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="rest"><img class="masc-img rest-img" src="${poseSrc('rest')}" onerror="this.onerror=null;this.src='mascot-rest.png'" alt="Your coach relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
-    const shown=shownList();{const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
+    const shown=shownList(),GB=goBuilding();if(!GB){const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}
     const AR=arrange(),cfg=dayCfg(sel),fmtM=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
-    h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button><button class="chipb" id="ordBtn">↕ Order</button></div>`;
-    if(AR.fill.length)h+=`<p class="note" style="margin:0 2px 12px">Added ${AR.fill.length} move${AR.fill.length>1?'s':''} to fill ${fmtM(cfg.min)}, picked for the muscles that need it this week and kept off what you train tomorrow.${Object.keys(cfg.skip||{}).length||(cfg.freeze&&cfg.freeze.date===todayIso)?` <button class="lnk" id="unskip">Reset removed moves</button>`:''}</p>`;
-    if(AR.cut.length)h+=`<p class="note" style="margin:0 2px 12px">To fit ${fmtM(cfg.min)}, skipping ${AR.cut.map(esc).join(', ')}. <button class="lnk" id="cutAll">Show all</button></p>`;
-    h+=tipHtml(shown);
+    if(!GB)h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button><button class="chipb" id="ordBtn">↕ Order</button></div>`;
+    if(AR.fill.length&&!GB)h+=`<p class="note" style="margin:0 2px 12px">Added ${AR.fill.length} move${AR.fill.length>1?'s':''} to fill ${fmtM(cfg.min)}, picked for the muscles that need it this week and kept off what you train tomorrow.${Object.keys(cfg.skip||{}).length||(cfg.freeze&&cfg.freeze.date===todayIso)?` <button class="lnk" id="unskip">Reset removed moves</button>`:''}</p>`;
+    if(AR.cut.length&&!GB)h+=`<p class="note" style="margin:0 2px 12px">To fit ${fmtM(cfg.min)}, skipping ${AR.cut.map(esc).join(', ')}. <button class="lnk" id="cutAll">Show all</button></p>`;
+    if(!GB)h+=tipHtml(shown);
     const SKP=skipMap(),FO=focOpen(shown,AR);
-    if(FO&&!FO.cur&&shown.length)h+=`<div class="meal wkdone"><b>All ${shown.length} exercises logged 💪</b><small style="color:var(--mute)">Tap any one to look back or fix a number.</small></div>`;
+    if(FO&&!FO.cur&&shown.length&&!GB)h+=`<div class="meal wkdone"><b>All ${shown.length} exercises logged 💪</b><small style="color:var(--mute)">Tap any one to look back or fix a number.</small></div>`;
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n]&&!SKP[AR.tags[n][2]]?AR.tags[n]:null,M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
@@ -1418,8 +1435,8 @@ function renderDay(){
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
       ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
       ${ex.mob||isMob(n)?(()=>{const dn=((S.mobDone||{})[todayIso]||{})[n];const r=ex.rr||[30,45];return`<div class="mobrow"><span class="meta" style="margin:0">Hold ${r[0]}–${r[1]} sec · ${ex.sets.length} round${ex.sets.length>1?'s':''}</span><button class="chipb${dn?' on':''}" data-act="mobdone" aria-pressed="${!!dn}">${dn?'✓ Done':'Mark done'}</button></div>`})():
-      `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${goBuilding()&&!ex.mob?`<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="gosadd" type="button">＋ Add a set</button>${ex.sets.length>1?`<button class="btn sm" data-act="gosrm" type="button">− Remove last set</button>`:''}</div>`:''}${lastOpen?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:goBuilding()?'Done with this one ✓':'Finish workout ✓'}</button>`:''}</div>`}).join('');
-    if(goBuilding())h+=goAddHtml();else if(goOn()&&S.go.built[sel])h+=`<button class="lnk" id="goMore" type="button" style="margin:12px 2px 0">＋ Add more to ${FULL[sel]}</button>`;
+      `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${goBuilding()&&!ex.mob?`<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="gosadd" type="button">＋ Add a set</button>${ex.sets.length>1?`<button class="btn sm" data-act="gosrm" type="button">− Remove last set</button>`:''}</div>`:''}${lastOpen&&!GB?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:goBuilding()?'Done with this one ✓':'Finish workout ✓'}</button>`:''}</div>`}).join('');
+    if(GB)h+=goAddHtml();else if(goOn()&&S.go.built[sel])h+=`<button class="lnk" id="goMore" type="button" style="margin:12px 2px 0">＋ Add more to ${FULL[sel]}</button>`;
     {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(n)}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
   }
   $('#day').innerHTML=h;if(typeof markRows==='function')markRows();if(typeof tickTimer==='function')setTimeout(tickTimer,0);
@@ -1511,9 +1528,12 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlUp'){S.sci.lvlSeen=1;save();openProgs(false);HX.mode='sci';hxRender();return}
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
-  if(t.id==='goOpen'||t.id==='goMore'){(S.go.open=S.go.open||{})[sel]=1;delete S.go.built[sel];save();renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},50);return}
+  if(t.id==='goOpen'||t.id==='goMore'){(S.go.open=S.go.open||{})[sel]=1;delete S.go.built[sel];save();goSearch=false;renderDay();return}
+  if(t.id==='goAddBtn'){goSearch=true;renderDay();const x=$('#goQ');if(x){x.focus();x.scrollIntoView({block:'center',behavior:'smooth'})}return}
+  if(t.id==='goX'){goSearch=false;renderDay();return}
+  {const g=t.closest('[data-goadd]');if(g){addExName(g.dataset.goadd);return}}
   if(t.id==='goRest'){S.go.built[sel]='rest';save();renderDays();renderDay();toast(`${FULL[sel]} is a rest day in ${S.go.name}`);return}
-  if(t.id==='goFin'){if(!S.plan[sel].ex.length){toast('Add an exercise first, or mark it a rest day');return}S.go.built[sel]=true;delete (S.go.open||{})[sel];save();renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});toast(`${FULL[sel]} saved to ${S.go.name}`);return}
+  if(t.id==='goFin'){if(!S.plan[sel].ex.length){toast('Add an exercise first, or mark it a rest day');return}goSearch=false;S.go.built[sel]=true;delete (S.go.open||{})[sel];save();renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});toast(`${FULL[sel]} saved to ${S.go.name}`);return}
   if(t.id==='ordBtn'){HX.view='order';HX.name='';openHX();return}
   if(t.id==='allBtn'){S.showAll=!S.showAll;save();renderDay();toast(S.showAll?'Showing every exercise':'One exercise at a time');return}
   {const f=t.closest('[data-foc]');if(f){if(typeof tmrStart==='function')tmrStart();focGo(f.dataset.foc,true);return}}
@@ -1549,11 +1569,13 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='del')ex.splice(i,1);
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
   save();renderDays();renderDay()});
-$('#day').addEventListener('submit',e=>{e.preventDefault();const inp=$('#exName');const raw=inp.value.trim();if(!raw)return;
+$('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id==='goForm'?$('#goQ'):$('#exName');const raw=inp?inp.value.trim():'';if(!raw)return;addExName(raw)});
+$('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r)r.innerHTML=goResHtml(e.target.value)}});
+function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
   const n=Object.keys(S.lib).find(k=>k.toLowerCase()===raw.toLowerCase())||raw;
   if(S.plan[sel].ex.includes(n)){toast('Already on this day');return}
   if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:EXDB?matchEx(n):undefined};S.plan[sel].ex.push(n);save();renderDays();
-  if(goBuilding()){focSet(n);renderDay();focGo(n,true);toast(`Added ${n}`);return}renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},0)});
+  if(goBuilding()){goSearch=false;focSet(n);renderDay();focGo(n,true);toast(`Added ${dn(n)}`);return}renderDay();setTimeout(()=>{const x=$('#exName');x&&x.focus()},0)}
 
 // ---------- meals ----------
 const MKEY='liftlog-meals-v1';
