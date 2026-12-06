@@ -387,27 +387,12 @@ b.lk{color:var(--ok)}b.nx{color:#ff7a84}
 .tourcard .obimg{width:150px;margin:6px auto 4px}
 .instl{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border-radius:18px;background:#17171b;border:1px solid #2a2a31}.instl p{margin:0;flex:1;font-size:14px;line-height:1.4}
 
-/* gym pass */
-.gywrap{max-width:520px;margin:0 auto;padding:4px 0 20px}.gyh{font-size:22px;margin:4px 2px 8px}
-.gycard{background:#fff;color:#111;border-radius:24px;padding:18px 16px 14px;margin:4px 0 14px;text-align:center;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.gyname{font-weight:800;font-size:16px;letter-spacing:.02em;margin:0 0 10px;color:#111}
-.gycode svg{display:block;width:100%;height:120px}.gycode.qr svg{width:min(64vw,240px);height:auto;margin:0 auto}.gycode.ph img,.gyimg{display:block;max-width:100%;max-height:46vh;margin:0 auto;border-radius:8px}
-.gynum{font:600 17px ui-monospace,Menlo,monospace;letter-spacing:.12em;margin-top:8px;color:#111;word-break:break-all}
-.gyhow{background:#17171b;border:1px solid #2a2a31;border-radius:16px;padding:12px 14px;margin:0 0 14px}.gyhow p{margin:0 0 8px;font-size:14.5px;line-height:1.45;color:var(--mute)}.gyhow p:last-child{margin:0}.gyhow b{color:var(--ink)}
-.gyl{display:block;margin:0 0 12px}.gyl small{display:block;color:var(--mute);font-size:13px;margin:0 2px 6px}.gyl input{width:100%;font-size:18px;min-height:52px}
-#gyVal{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em}.gyalt{display:block;margin:12px auto 0;color:var(--mute);font-size:14px}
-#gyFull{position:fixed;inset:0;z-index:99;background:#fff;color:#000;display:flex;align-items:center;justify-content:center}#gyFull[hidden]{display:none}
-.gyfin{width:100%;padding:24px 4vw;text-align:center}.gyfname{font:800 22px "Plus Jakarta Sans",system-ui,sans-serif;margin:0 0 4vh}
-.gyfcode svg{display:block;width:100%;height:30vh}.gyfcode.sq svg{width:min(86vw,60vh);height:auto;margin:0 auto}.gyfcode.sq img,.gyfcode img{display:block;max-width:100%;max-height:70vh;margin:0 auto}
-.gyfnum{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.14em;margin-top:3vh;word-break:break-all}.gyfhint{margin-top:5vh;color:#777;font-size:14px}
 nav button[hidden]{display:none}
 /* home */
 .hmtop{display:flex;align-items:center;gap:12px;margin:2px 0 14px}.hmtop img{width:64px;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
 .hmg{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0}.hmtop small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
 .hmc{display:block;width:100%;text-align:left;background:var(--card);border:1px solid #222229;border-radius:22px;padding:16px;margin:0 0 12px;color:var(--ink);font:inherit;cursor:pointer}
 .hmc h3{margin:4px 0 2px;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.2}.hmm{margin:0 0 12px;color:var(--mute);font-size:14.5px}
-.hmgym{display:flex;align-items:center;gap:14px;padding:14px 16px}.hmgym .hmi{width:44px;height:44px;border-radius:14px;background:#fff;color:#0a0a0c;display:flex;align-items:center;justify-content:center;flex:none}
-.hmgym .hmi svg{width:24px;height:24px}.hmgym b{display:block;font-size:17px}.hmgym small{color:var(--mute);font-size:13.5px}.hmar{margin-left:auto;color:var(--mute);font-size:24px;line-height:1}
 .hmbar{height:6px;border-radius:3px;background:#26262c;overflow:hidden;margin:0 0 6px}.hmbar i{display:block;height:100%;background:var(--ok);border-radius:3px}
 .hmwk small.hmp{display:block;color:var(--mute);font-size:13px;margin:0 0 12px}
 .hmgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hmgrid .hmc{margin:0 0 12px;padding:14px;display:flex;flex-direction:column;justify-content:flex-start}
@@ -463,7 +448,6 @@ nav button[hidden]{display:none}
     <button role="tab" data-v="meals" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8a2 2 0 0 1-2 2M17 21V3c-2 1-3 4-3 8h3"/></svg>Meals</button>
     <button role="tab" data-v="progress" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
     <button role="tab" data-v="body" aria-selected="false" hidden data-keep="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8.5 10a4.5 4.5 0 0 1 7 0L12 12"/></svg>Weight</button>
-    <button role="tab" data-v="gym" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9v6M10 9v6M13 9v6M16.5 9v6"/></svg>Gym pass</button>
   </nav>
 </div></header>
 <main>
@@ -491,12 +475,11 @@ nav button[hidden]{display:none}
     <form class="add" id="bwForm"><input id="bwIn" type="number" step="0.1" inputmode="decimal" placeholder="Today's weight (lb)" aria-label="Body weight in pounds"><button class="btn pri">Log</button></form>
     <ul class="hist" id="bwList"></ul>
   </section>
-  <section id="v-gym" hidden></section>
   <div id="settings" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="mh"><h3 id="setTitle">Settings</h3><button class="ico" id="setClose" aria-label="Close">×</button></div>
     <span class="cap" style="margin:6px 0">General</span><button class="btn wide" id="setProf">Your profile</button>
     <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
-    <button class="btn wide" id="setCoach" hidden></button><button class="btn wide" id="setGym" hidden>Show the Gym pass tab</button><button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
+    <button class="btn wide" id="setCoach" hidden></button><button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
     <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button><button class="btn wide" id="setExTip" aria-pressed="true" style="margin-top:8px">Exercise tips: On</button><button class="btn wide" id="setTimer" aria-pressed="true" style="margin-top:8px">Workout timer: On</button>
     <button class="btn wide" id="setTips">Show tips again</button>
     <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
@@ -3595,170 +3578,11 @@ $('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]')
     applyGoals();save();const first=!!S.needTour;
     $('#profile').hidden=true;document.body.style.overflow='';renderAll();toast('Profile saved');if(first)setTimeout(()=>openProgs(true),350)}});
 
-// ---------- gym pass barcodes: Code 128, Code 39, EAN-13/UPC-A and QR, drawn as crisp SVG ----------
-const BC=(()=>{
-  const C128=('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 '+
-    '221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 '+
-    '231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 '+
-    '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 '+
-    '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 '+
-    '114131 311141 411131 211412 211214 211232 2331112').split(' ');
-  // returns module widths (bar, space, bar, …) or null if the text can't be encoded
-  function code128(s){if(!s||/[^\x20-\x7e]/.test(s))return null;const v=[];
-    if(/^\d+$/.test(s)&&s.length%2===0&&s.length>=4){v.push(105);for(let i=0;i<s.length;i+=2)v.push(+s.slice(i,i+2))}
-    else if(/^\d+$/.test(s)&&s.length>=5){v.push(105);for(let i=0;i<s.length-1;i+=2)v.push(+s.slice(i,i+2));v.push(100,s.charCodeAt(s.length-1)-32)}   // odd digits: C, then switch to B for the last one
-    else{v.push(104);for(const ch of s)v.push(ch.charCodeAt(0)-32)}
-    let sum=v[0];for(let i=1;i<v.length;i++)sum+=v[i]*i;v.push(sum%103,106);
-    return v.map(k=>C128[k]).join('').split('').map(Number)}
-  const C39K='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*',
-    C39=('nnnwwnwnn wnnwnnnnw nnwwnnnnw wnwwnnnnn nnnwwnnnw wnnwwnnnn nnwwwnnnn nnnwnnwnw wnnwnnwnn nnwwnnwnn wnnnnwnnw nnwnnwnnw wnwnnwnnn nnnnwwnnw '+
-    'wnnnwwnnn nnwnwwnnn nnnnnwwnw wnnnnwwnn nnwnnwwnn nnnnwwwnn wnnnnnnww nnwnnnnww wnwnnnnwn nnnnwnnww wnnnwnnwn nnwnwnnwn nnnnnnwww wnnnnnwwn '+
-    'nnwnnnwwn nnnnwnwwn wwnnnnnnw nwwnnnnnw wwwnnnnnn nwnnwnnnw wwnnwnnnn nwwnwnnnn nwnnnnwnw wwnnnnwnn nwwnnnwnn nwnwnwnnn nwnwnnnwn nwnnnwnwn nnnwnwnwn nwnnwnwnn').split(' ');
-  function code39(s){s=(s||'').toUpperCase();if(!s||[...s].some(c=>C39K.indexOf(c)<0||c==='*'))return null;const out=[];
-    for(const ch of '*'+s+'*'){C39[C39K.indexOf(ch)].split('').forEach(c=>out.push(c==='w'?3:1));out.push(1)}out.pop();return out}
-  const EL=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],
-    EP=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
-  const eanCheck=d=>(10-[...d].reduce((a,c,i)=>a+(+c)*(i%2?3:1),0)%10)%10;
-  // EAN-13 (a 12-digit UPC-A gets a leading 0). Returns a bit string of modules.
-  function ean13(s){s=(s||'').replace(/\s/g,'');if(/^\d{11}$/.test(s))s+=eanCheck('0'+s);if(/^\d{12}$/.test(s))s='0'+s;if(/^\d{12}$/.test(s))s+=eanCheck(s);
-    if(!/^\d{13}$/.test(s)||eanCheck(s.slice(0,12))!==+s[12])return null;
-    const R=d=>EL[d].split('').map(b=>b==='1'?'0':'1').join(''),G=d=>R(d).split('').reverse().join('');
-    let bits='101';for(let i=1;i<7;i++)bits+=EP[+s[0]][i-1]==='L'?EL[+s[i]]:G(+s[i]);bits+='01010';for(let i=7;i<13;i++)bits+=R(+s[i]);return bits+'101'}
-  const widthsToBits=w=>w.map((n,i)=>(i%2?'0':'1').repeat(n)).join('');
-  // ---- QR (byte mode, error correction M, versions 1–10) ----
-  const QV=[null,[10,1,26],[16,1,44],[26,1,70],[18,2,100],[24,2,134],[16,4,172],[18,4,196],[22,4,242],[22,5,292],[26,5,346]],
-    QA=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
-  const EXP=new Array(512),LOG=new Array(256);{let x=1;for(let i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11d}for(let i=255;i<512;i++)EXP[i]=EXP[i-255]}
-  const gmul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
-  function rsGen(n){let g=[1];for(let i=0;i<n;i++){const ng=new Array(g.length+1).fill(0);g.forEach((c,j)=>{ng[j]^=c;ng[j+1]^=gmul(c,EXP[i])});g=ng}return g}
-  function rsRem(data,n){const g=rsGen(n),r=new Array(n).fill(0);data.forEach(b=>{const f=b^r.shift();r.push(0);for(let i=0;i<n;i++)r[i]^=gmul(g[i+1],f)});return r}
-  function qr(text){const bytes=[...new TextEncoder().encode(text)];let ver=0;
-    for(let v=1;v<=10;v++){const [ec,nb,tot]=QV[v],cap=tot-ec*nb;if(4+(v<10?8:16)+bytes.length*8<=cap*8){ver=v;break}}
-    if(!ver)return null;const [ec,nb,tot]=QV[ver],dcap=tot-ec*nb,size=ver*4+17;
-    let bits='0100'+bytes.length.toString(2).padStart(ver<10?8:16,'0')+bytes.map(b=>b.toString(2).padStart(8,'0')).join('');
-    bits+='0000'.slice(0,Math.min(4,dcap*8-bits.length));while(bits.length%8)bits+='0';
-    const data=[];for(let i=0;i<bits.length;i+=8)data.push(parseInt(bits.slice(i,i+8),2));for(let p=0;data.length<dcap;p++)data.push(p%2?0x11:0xec);
-    const shortLen=Math.floor(tot/nb),nShort=nb-tot%nb,blocks=[];let k=0;
-    for(let i=0;i<nb;i++){const len=shortLen-ec+(i<nShort?0:1),d=data.slice(k,k+len);k+=len;blocks.push({d,e:rsRem(d,ec)})}
-    const words=[];for(let i=0;i<=shortLen-ec;i++)blocks.forEach(b=>{if(i<b.d.length)words.push(b.d[i])});for(let i=0;i<ec;i++)blocks.forEach(b=>words.push(b.e[i]));
-    const M=[...Array(size)].map(()=>new Array(size).fill(0)),F=[...Array(size)].map(()=>new Array(size).fill(false));
-    const set=(x,y,v)=>{M[y][x]=v?1:0;F[y][x]=true};
-    const finder=(cx,cy)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=size||y>=size)continue;const d=Math.max(Math.abs(dx),Math.abs(dy));set(x,y,d!==2&&d!==4)}};
-    for(let i=0;i<size;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
-    finder(3,3);finder(size-4,3);finder(3,size-4);
-    const al=QA[ver];al.forEach((a,i)=>al.forEach((b,j)=>{if((i===0&&j===0)||(i===0&&j===al.length-1)||(i===al.length-1&&j===0))return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(a+dx,b+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}));
-    const fmtBits=mask=>{const d=(0<<3)|mask;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>9)*0x537);return((d<<10)|r)^0x5412};
-    const drawFmt=mask=>{const b=fmtBits(mask),g=i=>((b>>i)&1)===1;
-      for(let i=0;i<=5;i++)set(8,i,g(i));set(8,7,g(6));set(8,8,g(7));set(7,8,g(8));for(let i=9;i<15;i++)set(14-i,8,g(i));
-      for(let i=0;i<8;i++)set(size-1-i,8,g(i));for(let i=8;i<15;i++)set(8,size-15+i,g(i));set(8,size-8,true)};
-    drawFmt(0);
-    if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=(r<<1)^((r>>11)*0x1f25);const b=(ver<<12)|r;for(let i=0;i<18;i++){const bit=((b>>i)&1)===1,a=size-11+i%3,c=Math.floor(i/3);set(a,c,bit);set(c,a,bit)}}
-    const all=words.map(w=>w.toString(2).padStart(8,'0')).join('');let bi=0;
-    for(let right=size-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<size;vert++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?size-1-vert:vert;
-      if(!F[y][x]&&bi<all.length){M[y][x]=all[bi]==='1'?1:0;bi++}}}
-    const MASKS=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
-    const apply=m=>{for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(!F[y][x]&&MASKS[m](x,y))M[y][x]^=1};
-    const penalty=()=>{let p=0;const run=line=>{let c=1;for(let i=1;i<=line.length;i++){if(i<line.length&&line[i]===line[i-1])c++;else{if(c>=5)p+=c-2;c=1}}};
-      for(let i=0;i<size;i++){run(M[i]);run(M.map(r=>r[i]))}
-      for(let y=0;y<size-1;y++)for(let x=0;x<size-1;x++){const v=M[y][x];if(v===M[y][x+1]&&v===M[y+1][x]&&v===M[y+1][x+1])p+=3}
-      const pat=[1,0,1,1,1,0,1],chk=a=>{for(let i=0;i+11<=a.length;i++){const s=a.slice(i,i+11).join('');if(s==='10111010000'||s==='00001011101')p+=40}};
-      for(let i=0;i<size;i++){chk(M[i]);chk(M.map(r=>r[i]))}
-      const dark=M.flat().reduce((a,b)=>a+b,0);p+=Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10;return p};
-    let best=0,bp=1e9;for(let m=0;m<8;m++){apply(m);drawFmt(m);const p=penalty();if(p<bp){bp=p;best=m}apply(m)}
-    apply(best);drawFmt(best);return M}
-  const FMT={c128:{name:'Standard (Code 128)',enc:s=>{const w=code128(s);return w&&{bits:widthsToBits(w)}}},
-    c39:{name:'Code 39',enc:s=>{const w=code39(s);return w&&{bits:widthsToBits(w)}}},
-    ean:{name:'UPC / EAN',enc:s=>{const b=ean13(s);return b&&{bits:b}}},
-    qr:{name:'QR code',enc:s=>{const m=qr(s);return m&&{qr:m}}}};
-  // SVG: white background with quiet zones so door scanners read it straight off the screen
-  function svg(fmt,val){const f=FMT[fmt];if(!f)return null;const r=f.enc(val);if(!r)return null;
-    if(r.qr){const n=r.qr.length,q=4,W=n+q*2;let p='';r.qr.forEach((row,y)=>row.forEach((v,x)=>{if(v)p+=`M${x+q} ${y+q}h1v1h-1z`}));
-      return`<svg viewBox="0 0 ${W} ${W}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR code"><rect width="${W}" height="${W}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
-    const b=r.bits,q=12,W=b.length+q*2,H=Math.max(40,Math.round(W*0.32));let p='',i=0;
-    while(i<b.length){if(b[i]==='1'){let j=i;while(j<b.length&&b[j]==='1')j++;p+=`M${i+q} 0h${j-i}v${H}h-${j-i}z`;i=j}else i++}
-    return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Barcode"><rect width="${W}" height="${H}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
-  // first style that can encode this number, for "Standard": digits that look like a UPC/EAN use that, everything else Code 128
-  const guess=v=>/^\d{12,13}$/.test(v)&&FMT.ean.enc(v)?'ean':'c128';
-  return{svg,FMT,guess,ok:(f,v)=>!!(FMT[f]&&FMT[f].enc(v))}})();
-// ---------- Gym pass: the code that gets you in the door, one tap from the bottom bar ----------
-let GY={step:null};   // setup screen state (null = show the pass if there is one)
-const gymHas=()=>!!(S.gym&&(S.gym.val||S.gym.img));
-const GY_DETECT={qr_code:'qr',code_128:'c128',code_39:'c39',ean_13:'ean',upc_a:'ean'};
-function gymPassHtml(big){const g=S.gym;if(g.kind==='photo'&&g.img)return`<img src="${g.img}" alt="Your gym pass" class="gyimg">`;
-  return BC.svg(g.fmt,g.val)||BC.svg('c128',g.val)||''}
-function gymFormHtml(ctx){const st=GY.step||'how',g=S.gym||{},in_ob=ctx==='ob';
-  const opt=(v,t,s)=>`<button class="styopt obopt" data-gy="how" data-v="${v}"><b>${t}</b><small>${s}</small></button>`;
-  if(st==='how')return`${in_ob?'<h2 class="obq">How do you get into your gym?</h2>':'<h3 class="gyh">Set up your gym pass</h3><p class="note" style="margin:-4px 2px 14px">Keep the code that gets you in the door right here, so you don\'t have to dig for a key tag or another app.</p>'}
-    ${opt('tag','Key tag or card with a barcode','Scan it at the front desk or door')}${opt('app','A barcode or QR code in my gym\'s app','You open their app at the door')}${opt('tap','I tap a card or key fob','No barcode on it')}${opt('none','Front desk checks me in','Or I don\'t need a pass')}
-    ${in_ob?'':'<p class="note">Works with any gym. Your pass is saved on this phone and to your account if you have one.</p>'}`;
-  if(st==='tap')return`<h3 class="gyh">Tap cards can't be copied</h3><p class="note" style="margin:0 2px 14px">Tap-to-enter cards and fobs use a chip that phones can't copy, so FORM can't hold this one. Keep using your card. If your gym also prints a barcode or member number on it, you can add that instead.</p>
-    <button class="btn wide" data-gy="go" data-s="enter">My card has a barcode or number too</button>${in_ob?'':'<button class="btn wide" data-gy="back" style="margin-top:8px">Back</button>'}`;
-  if(st==='none')return`<h3 class="gyh">No pass needed</h3><p class="note" style="margin:0 2px 14px">All set. If that changes, the Gym pass tab is at the end of the bottom bar.</p>${in_ob?'':'<button class="btn wide" data-gy="hide">Hide the Gym pass tab</button><button class="btn wide" data-gy="back" style="margin-top:8px">Back</button>'}`;
-  if(st==='app')return`<h3 class="gyh">First, check if your code changes</h3><p class="note" style="margin:0 2px 10px">Open your gym's app and look at the code. Close the app completely, open it again and look again.</p>
-    <div class="gyhow"><p><b>Same code both times?</b> Take a screenshot, crop it to just the code (Photos → Edit → Crop), and add it here.</p><p><b>Different code, or a countdown timer?</b> Your gym makes a fresh code each visit, so a saved copy won't open the door. Keep using their app for this one.</p></div>
-    <button class="btn pri wide" data-gy="photo">Add a screenshot</button><button class="btn wide" data-gy="go" data-s="enter" style="margin-top:8px">Type the member number instead</button><button class="btn wide" data-gy="go" data-s="none" style="margin-top:8px">It changes, skip this</button>`;
-  if(st==='enter')return`<h3 class="gyh">Your member number</h3><p class="note" style="margin:0 2px 12px">Type the number printed under the barcode on your key tag or card, exactly as shown (letters too).</p>
-    <label class="gyl"><small>Number under the barcode</small><input class="txt" id="gyVal" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="120" value="${esc(g.kind==='code'?g.val||'':'')}" placeholder="e.g. 0041829371"></label>
-    <label class="gyl"><small>Gym name (optional)</small><input class="txt" id="gyName" maxlength="40" value="${esc(g.name||'')}" placeholder="e.g. Gold's Gym"></label>
-    <button class="btn pri wide" data-gy="save">Save my pass</button><button class="lnk gyalt" data-gy="photo">No number printed? Use a photo of the barcode</button>${in_ob?'':'<button class="btn wide" data-gy="back" style="margin-top:8px">Back</button>'}`;
-  return''}
-function gymRestHtml(){const g=S.gym,styles=Object.keys(BC.FMT).filter(f=>BC.ok(f,g.val));
-  return`<h3 class="gyh">Didn't scan?</h3>
-    <p class="note" style="margin:0 2px 12px">${(g.fails||0)>=3?'This may not work with your gym\'s scanner. Try one of these, or remove the pass and keep using your card.':'Most of the time one of these fixes it:'}</p>
-    <div class="gyhow"><p><b>1. Turn your brightness all the way up</b> and hold the phone flat, 3–6 inches from the scanner.</p>${g.kind==='code'&&styles.length>1?`<p><b>2. Try a different barcode style.</b> Gyms use different kinds. Now: ${BC.FMT[g.fmt].name}.</p>`:''}</div>
-    ${g.kind==='code'&&styles.length>1?`<button class="btn pri wide" data-gy="nextfmt">Try the next style</button>`:''}
-    ${g.kind==='code'?'<button class="btn wide" data-gy="photo" style="margin-top:8px">Use a photo of my pass instead</button>':'<button class="btn wide" data-gy="go" data-s="enter" style="margin-top:8px">Type the member number instead</button>'}
-    <button class="btn wide" data-gy="go" data-s="how" style="margin-top:8px">Set it up again</button>
-    <button class="btn wide" data-gy="del" style="margin-top:8px;color:#ff7a84">Remove my gym pass</button>
-    <button class="btn wide" data-gy="back" style="margin-top:8px">Back to my pass</button>`}
-function renderGym(){const v=$('#v-gym');if(!v)return;let h='';
-  if(GY.step==='trouble'&&gymHas())h=gymRestHtml();
-  else if(gymHas()&&!GY.step){const g=S.gym;
-    h=`<div class="gycard" data-gy="full" role="button" tabindex="0" aria-label="Show pass full screen"><div class="gyname">${esc(g.name||'Gym pass')}</div><div class="gycode${g.kind==='photo'?' ph':''}${g.fmt==='qr'?' qr':''}">${gymPassHtml()}</div>${g.kind==='code'?`<div class="gynum">${esc(g.val)}</div>`:''}</div>
-      <button class="btn pri wide" data-gy="full" style="min-height:54px;font-size:17px">Show full screen</button>
-      ${g.ask&&!g.ok?`<div class="ctip" style="margin-top:12px"><p><b>Did it scan at the door?</b></p><button class="btn sm pri" data-gy="worked">Yes</button><button class="btn sm" data-gy="failed">No</button></div>`:''}
-      <div class="row" style="justify-content:center;gap:16px;margin-top:10px"><button class="lnk" data-gy="trouble">Didn't scan?</button><button class="lnk" data-gy="go" data-s="how">Edit pass</button></div>
-      <p class="note" style="text-align:center;margin-top:10px">Tip: turn your screen brightness up if the scanner is slow to read it.</p>`}
-  else h=gymFormHtml('tab');
-  v.innerHTML=`<div class="gywrap">${h}</div><input type="file" accept="image/*" id="gyFile" hidden>`}
-// a photo or screenshot of the pass: try to read the code (for a crisp copy); otherwise keep the picture itself
-async function gymPhoto(file){if(!file)return;const url=URL.createObjectURL(file),img=new Image();img.src=url;try{await img.decode()}catch(e){toast("Couldn't open that picture");return}
-  let found=null;if('BarcodeDetector' in window){try{const fm=await BarcodeDetector.getSupportedFormats(),want=Object.keys(GY_DETECT).filter(f=>fm.includes(f));if(want.length){const r=await new BarcodeDetector({formats:want}).detect(img);if(r&&r[0]&&GY_DETECT[r[0].format]&&BC.ok(GY_DETECT[r[0].format],r[0].rawValue))found=r[0]}}catch(e){}}
-  const nm=(OB?document.querySelector('#ob #gyName'):document.querySelector('#v-gym #gyName')),name=(nm&&nm.value.trim())||(S.gym&&S.gym.name)||'';
-  if(found){S.gym={name,kind:'code',fmt:GY_DETECT[found.format],val:found.rawValue,added:todayIso};URL.revokeObjectURL(url);gymSaved('Got it. Your pass is ready.');return}
-  const max=1000,sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
-  S.gym={name,kind:'photo',img:c.toDataURL('image/jpeg',0.85),added:todayIso};gymSaved('Your gym pass is ready')}
-function gymSaved(msg){save();GY.step=null;renderGym();if(OB)obRender();toast(msg)}
-async function gymWake(on){try{if(on&&'wakeLock' in navigator)gymWake.l=await navigator.wakeLock.request('screen');else if(gymWake.l){gymWake.l.release();gymWake.l=null}}catch(e){}}
-function gymFull(){if(!gymHas())return;const g=S.gym;if(!$('#gyFull'))document.body.insertAdjacentHTML('beforeend','<div id="gyFull" role="dialog" aria-modal="true" aria-label="Gym pass" hidden></div>');
-  $('#gyFull').innerHTML=`<div class="gyfin">${g.name?`<div class="gyfname">${esc(g.name)}</div>`:''}<div class="gyfcode${g.fmt==='qr'||g.kind==='photo'?' sq':''}">${gymPassHtml(true)}</div>${g.kind==='code'?`<div class="gyfnum">${esc(g.val)}</div>`:''}<div class="gyfhint">Tap anywhere to close</div></div>`;
-  $('#gyFull').hidden=false;document.body.style.overflow='hidden';gymWake(true)}
-function gymFullClose(){$('#gyFull').hidden=true;document.body.style.overflow='';gymWake(false);const g=S.gym;if(g&&!g.ok){g.ask=true;save();renderGym()}}
-document.addEventListener('click',e=>{if(e.target.closest('#gyFull')){gymFullClose();return}
-  const b=e.target.closest('[data-gy]');if(!b)return;const a=b.dataset.gy;
-  if(a==='how'){const v=b.dataset.v;if(OB){OB.d.gymHow=v;if(v==='tag'||v==='app'){GY.step=v==='tag'?'enter':'app'}else GY.step=v;obRender();return}GY.step=v==='tag'?'enter':v;renderGym();return}
-  if(a==='go'){GY.step=b.dataset.s;OB?obRender():renderGym();return}
-  if(a==='back'){GY.step=null;renderGym();return}
-  if(a==='photo'){const f=$('#gyFile');if(f)f.click();return}
-  if(a==='save'){const root=b.closest('#ob,#v-gym')||document,iv=root.querySelector('#gyVal'),val=iv.value.trim(),name=root.querySelector('#gyName').value.trim();if(!val){toast('Type the number under the barcode');iv.focus();return}
-    const fmt=BC.guess(val);if(!BC.ok(fmt,val)){toast("That has characters a barcode can't hold. Check the number, or use a photo.");return}
-    S.gym={name,kind:'code',fmt,val,added:todayIso};gymSaved('Your gym pass is ready');return}
-  if(a==='full'){gymFull();return}
-  if(a==='trouble'){GY.step='trouble';renderGym();return}
-  if(a==='nextfmt'){const g=S.gym,L=Object.keys(BC.FMT).filter(f=>BC.ok(f,g.val)),i=L.indexOf(g.fmt);g.fmt=L[(i+1)%L.length];g.fails=(g.fails||0)+1;g.ok=false;g.ask=false;save();GY.step=null;renderGym();toast(`Switched to ${BC.FMT[g.fmt].name}. Give it a try.`);return}
-  if(a==='worked'){S.gym.ok=true;delete S.gym.ask;S.gym.fails=0;save();renderGym();mascotPop('Nice. You\'re in!','cheer');return}
-  if(a==='failed'){S.gym.fails=(S.gym.fails||0)+1;delete S.gym.ask;save();GY.step='trouble';renderGym();return}
-  if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to remove it';return}delete S.gym;save();GY.step='how';renderGym();toast('Gym pass removed');return}
-  if(a==='hide'){S.gymOff=true;save();gymTabUi();document.querySelector('nav [data-v=today]').click();toast('Gym pass tab hidden. Bring it back in Settings.');return}});
-document.addEventListener('change',e=>{if(e.target.id==='gyFile'){gymPhoto(e.target.files[0]);e.target.value=''}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#gyFull')&&!$('#gyFull').hidden)gymFullClose()});
-function gymTabUi(){const b=document.querySelector('nav [data-v=gym]');if(b)b.hidden=!!S.gymOff;const s=$('#setGym');if(s){s.hidden=!S.gymOff}}
 // ---------- onboarding: one question per screen, then pick a plan, then a short tour ----------
 const OB_GOALS={muscle:['Build muscle','Add size with progressive lifting'],strength:['Get stronger','Lift heavier on the big lifts'],fat:['Lose fat','Lean out and keep your muscle'],health:['Overall health','Feel better, move better, stay consistent']};
 const OB_EXP={new:['Brand new','I haven\'t lifted before'],lt1:['Under a year','I know the basics'],y13:['1–3 years','I train regularly'],y3:['3+ years','I know my way around']};
 let OB=null;
-function obSteps(){return['hi','name',...(readyCoaches().length>1?['coach']:[]),'goal','exp','body','target','gym','done']}
+function obSteps(){return['hi','name',...(readyCoaches().length>1?['coach']:[]),'goal','exp','body','target','done']}
 function openOnboard(){const p=S.profile||{};OB={i:0,d:{name:p.name||'',coach:p.coach||'m',goal:p.goal||'',exp:p.exp||'',sex:p.sex||'',age:p.age||'',ft:p.ft||'',inch:p.inch||'',weight:p.weight||'',goalW:p.goalW||'',goalDate:p.goalDate||''}};
   if(!$('#ob'))document.body.insertAdjacentHTML('beforeend','<div id="ob" class="ob" role="dialog" aria-modal="true" aria-label="Set up FORM" hidden></div>');
   $('#ob').hidden=false;document.body.style.overflow='hidden';obRender()}
@@ -3786,8 +3610,6 @@ function obRender(){const st=obSteps(),k=st[OB.i],d=OB.d,n=st.length-2,pos=Math.
     body=`<h2 class="obq">Got a goal weight?</h2><p class="note" style="margin:-6px 2px 12px">Optional. FORM draws your path to it under Progress → Body weight and nudges your calories if you drift.${sug?` A realistic first target: ${sug} lb.`:''}</p>
       <div class="eg"><label class="w2"><small>Goal weight (lb)</small><input id="obGW" type="number" inputmode="decimal" value="${esc(d.goalW)}" placeholder="${sug||'optional'}"></label><label class="w2"><small>By</small><input id="obGD" type="date" value="${esc(d.goalDate)}"></label></div>`;
     cta=d.goalW?'Continue':'Skip for now'}
-  else if(k==='gym'){if(gymHas()&&!GY.step){body=`<h2 class="obq">Your gym pass is saved</h2><div class="gycard"><div class="gycode${S.gym.kind==='photo'?' ph':''}${S.gym.fmt==='qr'?' qr':''}">${gymPassHtml()}</div>${S.gym.kind==='code'?`<div class="gynum">${esc(S.gym.val)}</div>`:''}</div><p class="note">It lives on the <b style="color:var(--ink)">Gym pass</b> tab at the end of the bottom bar. One tap at the door and it fills the screen.</p>`;cta='Continue'}
-    else{body=gymFormHtml('ob');cta=['none','tap'].includes(GY.step)?'Continue':'Skip for now'}}
   else if(k==='done'){const t=estTargets({...d,weight:+d.weight,age:+d.age,goalW:+d.goalW||''});
     body=coachLine('proud',`Nice to meet you${nm?', '+nm:''}!`)+`<h2 class="obq">Your starting targets</h2><div class="stats obstats"><div class="stat"><b>${t.cal.toLocaleString()}</b><small>calories / day</small></div><div class="stat"><b>${t.p} g</b><small>protein / day</small></div></div>
       <p class="note">Estimated from your size and goal. As you log meals and weigh-ins, FORM learns your real burn and adjusts. You'll approve any change.</p><p class="note"><b style="color:var(--ink)">Next:</b> pick a workout plan. It takes about 30 seconds.</p>`;cta='Choose my workout plan'}
@@ -3800,7 +3622,6 @@ function obNext(){const st=obSteps(),k=st[OB.i],d=OB.d;
   if(k==='target'){d.goalW=+$('#obGW').value||'';d.goalDate=$('#obGD').value||'';if(d.goalW&&!(d.goalW>=60&&d.goalW<=600)){toast('Goal weight looks off');return}
     if(d.goalW&&!d.goalDate){const g=new Date(today),wk=Math.max(8,Math.ceil(Math.abs(d.goalW-(+d.weight))/(d.goal==='fat'?1:0.5)));g.setDate(g.getDate()+wk*7);d.goalDate=iso(g)}}
   if(k==='done'){obFinish();return}
-  if(k==='gym'){const v=document.querySelector('#ob #gyVal');if(v&&v.value.trim()&&!gymHas()){const val=v.value.trim(),fmt=BC.guess(val);if(BC.ok(fmt,val)){S.gym={name:document.querySelector('#ob #gyName').value.trim(),kind:'code',fmt,val,added:todayIso};save()}}GY.step=null}
   OB.i=Math.min(st.length-1,OB.i+1);obRender();$('#ob').scrollTop=0}
 function obFinish(){const d=OB.d,old=S.profile||{},w=+d.weight;
   S.profile={...old,name:d.name.trim().slice(0,20),coach:d.coach||'m',age:+d.age,weight:w,ft:d.ft,inch:d.inch,sex:d.sex||'m',exp:d.exp||'lt1',goal:d.goal||'muscle',goalW:d.goalW||w,goalDate:d.goalDate||(()=>{const g=new Date(today);g.setFullYear(g.getFullYear()+1);return iso(g)})()};
@@ -3810,7 +3631,7 @@ function obFinish(){const d=OB.d,old=S.profile||{},w=+d.weight;
   if(hasEx(S.plan)){openTour(0)}else setTimeout(()=>openProgs(true),200)}
 document.addEventListener('click',e=>{const b=e.target.closest('#ob [data-ob]');if(!b||!OB)return;const a=b.dataset.ob,d=OB.d;
   if(a==='next')obNext();
-  else if(a==='back'){if(obSteps()[OB.i]==='gym'&&GY.step&&GY.step!=='how'){GY.step='how';obRender();return}if(OB.i>0){OB.i--;obRender()}}
+  else if(a==='back'){if(OB.i>0){OB.i--;obRender()}}
   else if(a==='set'){d[b.dataset.f]=b.dataset.v;obRender()}
   else if(a==='signin'){$('#ob').hidden=true;openAcct('in')}
   else if(a==='restore'){$('#bkFile').click()}});
@@ -3891,7 +3712,7 @@ $('#bwForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat
 // tabs + misc
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const hl=b.dataset.v==='body'?document.querySelector('nav [data-v=progress]'):b;
   document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===hl));
-  ['home','today','meals','progress','body','gym'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='home')renderHome();if(b.dataset.v==='today')wkSeen();if(b.dataset.v==='gym'){if(GY.step==='trouble')GY.step=null;renderGym()}if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals()});
+  ['home','today','meals','progress','body'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='home')renderHome();if(b.dataset.v==='today')wkSeen();if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals()});
 function sampleUI(){$('#sampleBox').hidden=!S.sample}
 const openSet=()=>{$('#clearConfirm').hidden=true;$('#clearSample').hidden=false;sampleUI();$('#settings').hidden=false;document.body.style.overflow='hidden'};
 const closeSet=()=>{$('#settings').hidden=true;document.body.style.overflow=''};
@@ -3915,14 +3736,13 @@ $('#bkLoad').addEventListener('click',()=>$('#bkFile').click());
 $('#bkFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(bkApply);e.target.value=''});
 $('#copy').addEventListener('click',()=>{navigator.clipboard.writeText(JSON.stringify({...S,meals:M})).then(()=>toast('Backup copied'),()=>toast('Copy not allowed here'))});
 {const hr=new Date().getHours();$('#greet').textContent=`good ${hr<12?'morning':hr<17?'afternoon':'evening'}.`}
-// ---------- Home: a calm first screen. One tap to the gym pass, the workout, meals or a weigh-in ----------
+// ---------- Home: a calm first screen. One tap to the workout, meals or a weigh-in ----------
 const WK_KEY='form-wk',wkSeen=()=>{try{localStorage.setItem(WK_KEY,String(Date.now()))}catch(e){}};
 function renderHome(){const el=$('#home');if(!el)return;
   const hr=new Date().getHours(),n=nm(),p=S.plan[todayKey]||{ex:[]};let list=[],mins=0;
   try{if(p.ex.length){list=shownList(todayKey,todayIso);mins=arrange(todayKey,todayIso).mins}}catch(e){list=p.ex.slice()}
   const rest=!list.length;
   let h=`<div class="hmtop"><img src="${poseSrc(rest?'rest':'flex')}" alt=""><h2 class="hmg">Good ${hr<12?'morning':hr<17?'afternoon':'evening'}${n?', '+esc(n):''}</h2></div>`;
-  if(!S.gymOff&&gymHas())h+=`<button class="hmc hmgym" data-hm="pass"><span class="hmi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9v6M10 9v6M13 9v6M16.5 9v6"/></svg></span><span><b>Gym pass</b><small>Tap to show it at the door</small></span><span class="hmar">›</span></button>`;
   // today's workout
   const logDates=new Set();Object.values(S.lib||{}).forEach(x=>(x&&x.log||[]).forEach(l=>{if(l&&l.date&&(l.w||[]).some(v=>v!==''&&v!=null))logDates.add(l.date)}));
   if(!rest){const done=list.filter(x=>((S.lib[x]||{}).log||[]).some(l=>l.date===todayIso&&(l.w||[]).some(v=>v!==''&&v!=null))).length,all=done>=list.length;
@@ -3950,7 +3770,6 @@ function renderHome(){const el=$('#home');if(!el)return;
   el.innerHTML=h}
 const goTab=v=>{const b=document.querySelector(`nav [data-v=${v}]`);if(b)b.click();window.scrollTo(0,0)};
 $('#home').addEventListener('click',e=>{if(e.target.closest('form'))return;const b=e.target.closest('[data-hm]');if(!b)return;const a=b.dataset.hm;
-  if(a==='pass'){gymFull();return}
   if(a==='go'){const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();if(S.go&&S.go.active&&!S.go.built[todayKey]&&!S.plan[todayKey].ex.length){(S.go.open=S.go.open||{})[todayKey]=1;save()}goTab('today');renderDay();return}
   if(a==='meals'){mDate=todayIso;mSub='day';mEdit=false;goTab('meals');return}
   if(a==='weight')goTab('body')});
@@ -3964,7 +3783,7 @@ $('#day').addEventListener('change',e=>{const t=e.target;if(editing||S.showAll||
   const n=exAt(+el.dataset.i);setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#day .ex')&&exAt(+a.closest('.ex').dataset.i)===n)return;
     if(exState(n).st!=='done')return;const shown=shownList(),AR=arrange(),pr=(AR.tags[n]||[])[2];if(pr&&shown.includes(pr)&&exState(pr).st!=='done')return;
     const v=S.visit;if(v&&v.foc&&v.foc!==n&&v.foc!==pr)return;const nx=focNext(n,shown);if(nx)focGo(nx)},700)});
-function renderAll(){if(typeof tmrAway==='function'){tmrAway();setTimeout(tickTimer,0)}renderDays();renderDay();renderMeals();renderProgress();renderBody();renderGym();gymTabUi();sampleUI();renderHome()}
+function renderAll(){if(typeof tmrAway==='function'){tmrAway();setTimeout(tickTimer,0)}renderDays();renderDay();renderMeals();renderProgress();renderBody();sampleUI();renderHome()}
 if(S.dswaps&&S.dswaps.some(x=>todayIso>x.until)){if(S.visit)commitVisit();unswapDays(false)}
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 {const v=S.visit;Object.values(S.lib).forEach(ex=>(ex.log||[]).forEach(x=>{if(x.live&&!(v&&x.live===v.id))delete x.live}))}
@@ -4003,7 +3822,7 @@ $('#tour').addEventListener('click',e=>{if(e.target.id==='tour'){closeTour();ret
 {let x0=null;$('#tour').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#tour').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<50)return;if(dx<0){if(tourI<TOUR.length-1)openTour(tourI+1)}else if(tourI>0)openTour(tourI-1)})}
 // ---------- feature guide (Settings → How to use FORM): every feature, one tap to read, one tap to try ----------
 const GUIDE=[['Home',[
-  ['🏠','Your day at a glance','<p>FORM opens on Home: today\'s workout, food left for the day, your weight and your gym pass. Tap any card to jump straight there.</p>','home']]],
+  ['🏠','Your day at a glance','<p>FORM opens on Home: today\'s workout, food left for the day and your weight. Tap any card to jump straight there.</p>','home']]],
  ['Workouts',[
   ['🏋️','Log a workout','<p>Open the Workout tab. Today\'s exercises are listed with a rep target (🎯) and rest time. Type the weight and reps for each set. Numbers save as you go.</p><p>A set counts once you type in it; its number turns green. Did the same as last time? Hold the set number for a second to log it as is (hold again to undo). One exercise is open at a time. Fill in its last set and the next one opens by itself, or tap <b>Next</b>. Tap any exercise in the list to jump to it, or tap <b>☰ Show all</b> to see everything at once.</p><p>Your first session becomes the <b>Baseline</b>: the starting point every later session is compared to.</p>','today'],
   ['📈','Progress tags','<p><b style="color:var(--ok)">↑ +5 lb</b> you beat last time. <b style="color:#ff7a84">Stuck ×2</b> no gain for 2 sessions. <b style="color:var(--mute)">Best 185 × 8</b> your best on that set (since Dec 1), shown when today is below it. <b style="color:var(--ok)">Next time</b> you hit the top of the range, so add weight.</p><p>Stuck 3+ sessions? A plateau tip appears under the exercise (turn them off in Settings).</p>','today'],
@@ -4024,8 +3843,6 @@ const GUIDE=[['Home',[
   ['📊','Lift charts','<p>Progress shows each exercise\'s heaviest set over time, plus how far you\'ve come since you started.</p>','progress'],
   ['⚖️','Weigh-ins and your goal','<p>Log your weight on Home or under Progress → Body weight. FORM uses the 7-day average, draws your path to your goal, and tells you if you\'re on track, ahead or behind.</p>','body'],
   ['🎯','Coach adjustments','<p>Every two weeks, if your trend drifts from your goal, FORM suggests a small calorie change. Nothing changes until you approve it.</p>','body']]],
- ['Gym pass',[
-  ['🎟','Get in the door','<p>The Gym pass tab (end of the bottom bar) holds the barcode or QR code that gets you into your gym. Tap it at the door and it fills the screen. Type the number under your key tag\'s barcode, or add a screenshot of your gym app\'s code.</p><p>Didn\'t scan? Tap <b>Didn\'t scan?</b> to try another barcode style, switch to a photo, set it up again or remove it. Don\'t need it? Hide the tab, and bring it back in Settings.</p>','gym']]],
  ['Your account',[
   ['☁️','Sign in and sync','<p>Create an account in Settings so your data is saved online. New phone or reinstalled the app? Sign in and everything comes back.</p>'],
   ['💾','Backups','<p>Settings → Save backup file keeps a copy you control. On iPhone choose Save to Files → iCloud Drive.</p>'],
@@ -4049,7 +3866,6 @@ $('#setEdit').addEventListener('click',()=>{closeSet();HX.view='editday';HX.name
 $('#setTips').addEventListener('click',()=>{delete S.tips;save();$('#settings').hidden=true;document.body.style.overflow='';renderAll();toast('Tips are back on every screen')});
 const coachUp=()=>{const b=$('#setCoach'),r=readyCoaches();if(!b)return;b.hidden=r.length<2;b.textContent=`Coach: ${COACHES[coachK()].label}`};coachUp();
 $('#setCoach').addEventListener('click',()=>{const r=readyCoaches();if(!S.profile)return;S.profile.coach=r[(r.indexOf(coachK())+1)%r.length];save();coachUp();renderAll();mascotPop('Let\'s get to work!','cheer')});
-$('#setGym').addEventListener('click',()=>{delete S.gymOff;save();gymTabUi();$('#settings').hidden=true;document.body.style.overflow='';document.querySelector('nav [data-v=gym]').click()});
 $('#setTour').addEventListener('click',()=>{$('#settings').hidden=true;openGuide()});
 if(!S.bestFrom){S.bestFrom=todayIso;save()}
 {let ch=0;const ok=x=>x!==''&&x!=null;Object.values(S.lib).forEach(ex=>{const L=ex&&ex.log;if(!L||L.length<2)return;const by={};L.forEach((x,i)=>{(by[x.date]=by[x.date]||[]).push(i)});
