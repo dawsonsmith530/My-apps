@@ -2579,7 +2579,7 @@ function wmSyncAll(){let ch=0;M.plans.forEach(p=>shopList(p).forEach(x=>{const l
   const it=M.plans.flatMap(allItems).filter(y=>(y.n+'|'+y.u).toLowerCase()===x.key),before=JSON.stringify(it.map(y=>[y.brand,y.cal,y.p,y.c,y.f]));
   wmNameApply(x.key,l.pn);if(l.mac)wmMacApply(x.key,l.mac);if(JSON.stringify(it.map(y=>[y.brand,y.cal,y.p,y.c,y.f]))!==before)ch++}));if(ch)msave();return ch}
 async function wmFamLoad(){try{for(const st of Object.values(STORES)){const r=await fetch(st.api);if(r.ok)FAM[st.pk]=await r.json()||{}}}catch(e){}
-  const ch=wmSyncAll();if(ch||document.querySelector('.wmb'))renderMeals()}
+  const before=JSON.stringify(M.plans);wmSyncAll();msave();if(JSON.stringify(M.plans)!==before||document.querySelector('.wmb'))renderMeals()}
 setTimeout(wmFamLoad,1500);
 function wmPut(body){if(typeof AC!=='undefined'&&AC&&AC.token)return fetch(SK().api,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify(body)});return Promise.reject()}
 function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1},st=SK();if(l.per>0){v.per=l.per;v.u=l.u||''}if(l.pr>0)v.pr=l.pr;if(l.mac)v.mac=l.mac;if(l.pn)v.pn=l.pn;(M[st.gk]||(M[st.gk]={}))[k]=v;
