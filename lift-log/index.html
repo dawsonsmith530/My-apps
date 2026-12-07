@@ -2501,10 +2501,22 @@ const wmQty=(l,need,u,n)=>{const pk=pkgOf(l,n,u);return l&&pk.per>0&&need>0?Math
 const wmForm=f=>{const pe=f.querySelector('[data-wm=per]'),qe=f.querySelector('[data-wm=qty]'),re=f.querySelector('[data-wm=pr]');const per=pe?Math.max(0,parseFloat(pe.value)||0):0,pr=re?Math.max(0,parseFloat(String(re.value).replace(/[$,\s]/g,''))||0):0;
   return{qty:qe?Math.max(1,parseInt(qe.value)||1):1,per:per||undefined,u:pe?f.dataset.u||'':undefined,pr:pr||undefined}};
 const wmPick=t=>wmId(t)||wmId((String(t).match(/https?:\/\/\S+/)||[''])[0]);
+// Read the package size from the product name in a shared link or its URL slug
+// ("Great Value Large White Eggs, 18 Count", ".../ip/Member-s-Mark-Eggs-24-ct/123"), in the plan's unit.
+function sizeFrom(t,u){t=String(t||'');try{t=decodeURIComponent(t)}catch(e){}t=t.replace(/[-_+]/g,' ').replace(/\b(\d) (\d) ?(?=(?:fl )?oz\b|lbs?\b|kg\b|l\b)/gi,'$1.$2 ');u=String(u||'').toLowerCase();const N=re=>{const m=t.match(re);return m?parseFloat(m[1]):0};
+  const pack=N(/(\d+)\s*(?:pack|pk|ct|count)\b(?=[^\d]*\d+(?:\.\d+)?\s*(?:fl\s*oz|oz|lb|lbs|g|kg|ml|l)\b)/i)||1;
+  const wt={g:N(/(\d+(?:\.\d+)?)\s*(?:g|grams?)\b/i),kg:N(/(\d+(?:\.\d+)?)\s*kg\b/i),lb:N(/(\d+(?:\.\d+)?)\s*(?:lb|lbs|pounds?)\b/i),oz:N(/(\d+(?:\.\d+)?)\s*oz\b/i),floz:N(/(\d+(?:\.\d+)?)\s*fl\.?\s*oz\b/i),ml:N(/(\d+(?:\.\d+)?)\s*ml\b/i),l:N(/(\d+(?:\.\d+)?)\s*(?:l|liters?|litres?)\b/i)};
+  const grams=wt.g||wt.kg*1000||wt.lb*453.6||(!wt.floz&&wt.oz*28.35),mls=wt.ml||wt.l*1000||wt.floz*29.57;
+  if(u==='g')return Math.round((grams||mls)*pack)||0;if(u==='kg')return +((grams||mls)*pack/1000).toFixed(2)||0;
+  if(u==='oz')return +(((wt.oz||wt.floz)||grams/28.35)*pack).toFixed(1)||0;if(u==='lb')return +((grams/453.6)*pack).toFixed(2)||0;if(u==='ml')return Math.round((mls||grams)*pack)||0;
+  if(WTU.includes(u))return 0;return N(/(\d+)\s*(?:count|ct|pack|pk|pc|pcs|pieces|eggs|slices|buns|bagels|patties|tortillas|bars|bottles|cans|cups)\b/i)}
+// fill in how much 1 item holds from the link, when you left it blank
+const wmAuto=(o,t,u)=>{if(!o.per){const v=sizeFrom(t,u);if(v>0){o.per=v;o.u=u;o.auto=1}}return o};
 async function wmPaste(f,p){let t='';try{t=await navigator.clipboard.readText()}catch(e){}
   const id=wmPick(t),nm=SK().nm;
   if(!id){toast(t?`The copied text isn't a ${nm} product link`:`Copy the ${nm} link first, then tap Paste`);f.querySelector('[data-wm=url]').focus();return}
-  const o=wmForm(f),l={id,...o};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;msave();renderMeals();toast('Linked to '+nm)}
+  const o=wmAuto(wmForm(f),t,f.dataset.u),au=o.auto;delete o.auto;const l={id,...o};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;msave();renderMeals();
+  toast('Linked to '+nm+(au?` · ${fmt(o.per)} ${f.dataset.u?unitLabel(f.dataset.u,o.per):''} per item, from the product name`:''))}
 async function wmFamLoad(){try{for(const st of Object.values(STORES)){const r=await fetch(st.api);if(r.ok)FAM[st.pk]=await r.json()||{}}if(document.querySelector('.wmb'))renderMeals()}catch(e){}}
 setTimeout(wmFamLoad,1500);
 function wmPut(body){if(typeof AC!=='undefined'&&AC&&AC.token)return fetch(SK().api,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify(body)});return Promise.reject()}
@@ -3109,7 +3121,8 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
     case'screset':p.shop.sent={};break;
     case'wmlink':openWm=openWm===b.dataset.k?null:b.dataset.k;break;
     case'wmsave':{const f=b.closest('.wmf'),v=f.querySelector('[data-wm=url]').value,id=wmPick(v);
-      if(!id){toast(`That isn't a ${SK().nm} product link`);return}const l={id,...wmForm(f)};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;toast('Linked to '+SK().nm);break}
+      if(!id){toast(`That isn't a ${SK().nm} product link`);return}const o=wmAuto(wmForm(f),v,f.dataset.u),au=o.auto;delete o.auto;const l={id,...o};wmOf(p.shop)[f.dataset.k]=l;wmRemember(f.dataset.n||'',l);openWm=null;
+      toast('Linked to '+SK().nm+(au?` · ${fmt(o.per)} ${f.dataset.u?unitLabel(f.dataset.u,o.per):''} per item, from the product name`:''));break}
     case'wmpaste':wmPaste(b.closest('.wmf'),p);return;
     case'wmdel':{const f=b.closest('.wmf'),k=wmNk(f.dataset.n||'');delete wmOf(p.shop)[f.dataset.k];if(M[SK().gk])delete M[SK().gk][k];delete FAM[SK().pk][k];
       wmPut({n:k,id:null}).catch(()=>{});openWm=null;break}
