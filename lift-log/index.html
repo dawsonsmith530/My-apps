@@ -2136,7 +2136,7 @@ const BASE=[per('Chicken breast, raw',120,22.5,0,2.6),per('Chicken breast, cooke
   per('Whey protein powder',400,80,8,6,31,'1 scoop'),per('Granola',471,10,64,20,60,'½ cup'),per('Jelly / jam',250,0.4,65,0.1,20,'1 tbsp')];
 BASE.forEach(b=>{if(b.sv)Object.assign(b.sv,{cal:b.per.cal*b.sv.g/100,p:b.per.p*b.sv.g/100,c:b.per.c*b.sv.g/100,f:b.per.f*b.sv.g/100})});
 const planFoods=()=>{const seen=new Set(),L=[];M.plans.forEach(p=>allItems(p).forEach(x=>{const k=('plan:'+x.n).toLowerCase();if(seen.has(k)||!x.q||!x.n)return;seen.add(k);
-  const g=['g','ml'].includes(String(x.u).toLowerCase());L.push({key:k,n:x.n,brand:'On your plan',per:g?{cal:x.cal/x.q*100,p:x.p/x.q*100,c:x.c/x.q*100,f:x.f/x.q*100}:null,
+  const g=['g','ml'].includes(String(x.u).toLowerCase());L.push({key:k,n:x.sk&&x.st?`${stripSt(x.n)} (${x.st})`:x.n,brand:'On your plan',per:g?{cal:x.cal/x.q*100,p:x.p/x.q*100,c:x.c/x.q*100,f:x.f/x.q*100}:null,
     sv:g?null:{g:null,label:`1 ${x.u||'serving'}`,cal:x.cal/x.q,p:x.p/x.q,c:x.c/x.q,f:x.f/x.q},src:'plan'})}));return L};
 M.recent=M.recent||[];
 // foods you've linked at Walmart / Sam's Club, with their label macros, for search (shown first)
@@ -2148,7 +2148,7 @@ function storeFoods(q){const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},words=q.toLo
     else{const g=item&&+item.gpp>0?+item.gpp:null;f.sv={g,label:`1 ${singU(m.u||'serving')}${g?` (${fmt(g)} g)`:''}`,cal:one('cal'),p:one('p'),c:one('c'),f:one('f')};if(g)f.per={cal:f.sv.cal/g*100,p:f.sv.p/g*100,c:f.sv.c/g*100,f:f.sv.f/g*100}}
     L.push(f)};
   M.plans.forEach(p=>allItems(p).forEach(x=>{const k=(x.n+'|'+x.u).toLowerCase(),ls=Object.values(STORES).map(st=>[st,linkAt(st,p.shop,k,x.n)]).filter(a=>a[1]);if(!ls.length)return;
-    add(x.n,x.u||'',(ls.find(a=>a[1].mac&&(a[1].mac.u||'')===(x.u||''))||[])[1]?.mac,x,ls.map(a=>a[0].nm),(ls.find(a=>a[1].pn)||[])[1]?.pn)}));
+    add(x.sk&&x.st?`${stripSt(x.n)} (${x.st})`:x.n,x.u||'',(ls.find(a=>a[1].mac&&(a[1].mac.u||'')===(x.u||''))||[])[1]?.mac,x,ls.map(a=>a[0].nm),(ls.find(a=>a[1].pn)||[])[1]?.pn)}));
   Object.values(STORES).forEach(st=>{const lib={...FAM[st.pk],...(M[st.gk]||{})};Object.entries(lib).forEach(([nm,v])=>{if(v&&v.mac)add(nm.replace(/\b\w/g,c=>c.toUpperCase()),v.mac.u||'',v.mac,null,[st.nm],v.pn)})});
   return L.slice(0,8)}
 const OFF_FIELDS='code,product_name,brands,nutriments,serving_size,serving_quantity';
