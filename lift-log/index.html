@@ -1704,6 +1704,11 @@ if(!M.blankFix){const sig=p=>JSON.stringify(p.meals.map(m=>[m.n,m.items.map(x=>[
   M.plans.slice(1).forEach(p=>{if(first&&sig(p)===sig(first)){p.meals=['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}));p.shop={days:7,done:{},extra:[]}}});
   M.blankFix=1;try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}setTimeout(()=>window.__sync&&window.__sync(),3000)}
 {const d=new Date(today);d.setDate(d.getDate()-90);const cut=iso(d);Object.keys(M.days).forEach(k=>{if(k<cut)delete M.days[k]})}
+function fixStoreNames(){try{const libs=Object.values(STORES||{}).map(st=>({...(FAM[st.pk]||{}),...(M[st.gk]||{})}));let n=0;
+  M.plans.forEach(p=>allItems(p).forEach(x=>{const i=String(x.n||'').indexOf(' (🛒');if(i<0)return;const prod=x.n.slice(0,i).trim();
+    let nm=null;M.plans.forEach(q=>allItems(q).forEach(y=>{if(!nm&&y!==x&&!String(y.n).includes('(🛒')&&y.brand===prod)nm=y.n}));
+    if(!nm)libs.forEach(L=>Object.entries(L).forEach(([k,v])=>{if(!nm&&v&&v.pn===prod)nm=k.replace(/^\w/,c=>c.toUpperCase())}));
+    x.n=nm||prod;x.brand=prod;n++}));return n}catch(e){return 0}}
 // One food, one set of macros: the same food (same name and raw/cooked state) carries the same macros per gram or per piece in every plan.
 // When you change it in one plan, the others follow. The first time, the "Feel healthy" plan's numbers win (then the active plan's).
 function foodSync(){try{const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},WT=['g','oz','ml','lb','kg','tbsp','tsp','cup','cups'],K=['cal','p','c','f'];
@@ -2141,14 +2146,14 @@ const planFoods=()=>{const seen=new Set(),L=[];M.plans.forEach(p=>allItems(p).fo
 M.recent=M.recent||[];
 // foods you've linked at Walmart / Sam's Club, with their label macros, for search (shown first)
 function storeFoods(q){const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},words=q.toLowerCase().split(/\s+/).filter(Boolean),seen=new Set(),L=[];
-  const add=(name,u,mac,item,sts,pn)=>{const hay=(name+' '+(pn||'')).toLowerCase();if(!words.every(w=>hay.includes(w)))return;const key='store:'+(name+'|'+u).toLowerCase();if(seen.has(key))return;seen.add(key);
+  const add=(name,u,mac,item,sts,pn,ln)=>{const hay=(name+' '+(pn||'')).toLowerCase();if(!words.every(w=>hay.includes(w)))return;const key='store:'+(name+'|'+u).toLowerCase();if(seen.has(key))return;seen.add(key);
     let m=mac&&+mac.s>0?{s:+mac.s,u:mac.u||'',cal:+mac.cal||0,p:+mac.p||0,c:+mac.c||0,f:+mac.f||0}:item&&+item.q>0?{s:+item.q,u:item.u||'',cal:+item.cal||0,p:+item.p||0,c:+item.c||0,f:+item.f||0}:null;if(!m)return;
-    const lu=String(m.u).toLowerCase(),w=W[lu],one=k=>m[k]/m.s,f={key,n:pn||name,brand:'🛒 '+sts.join(' & ')+(pn&&pn!==name?' · '+name:''),src:'store'};
+    const lu=String(m.u).toLowerCase(),w=W[lu],one=k=>m[k]/m.s,f={key,n:pn||name,brand:'🛒 '+sts.join(' & ')+(pn&&pn!==name?' · '+name:''),src:'store',ln:ln||name,lu:u,pn};
     if(w){f.per={cal:one('cal')/w*100,p:one('p')/w*100,c:one('c')/w*100,f:one('f')/w*100}}
     else{const g=item&&+item.gpp>0?+item.gpp:null;f.sv={g,label:`1 ${singU(m.u||'serving')}${g?` (${fmt(g)} g)`:''}`,cal:one('cal'),p:one('p'),c:one('c'),f:one('f')};if(g)f.per={cal:f.sv.cal/g*100,p:f.sv.p/g*100,c:f.sv.c/g*100,f:f.sv.f/g*100}}
     L.push(f)};
   M.plans.forEach(p=>allItems(p).forEach(x=>{const k=(x.n+'|'+x.u).toLowerCase(),ls=Object.values(STORES).map(st=>[st,linkAt(st,p.shop,k,x.n)]).filter(a=>a[1]);if(!ls.length)return;
-    add(x.sk&&x.st?`${stripSt(x.n)} (${x.st})`:x.n,x.u||'',(ls.find(a=>a[1].mac&&(a[1].mac.u||'')===(x.u||''))||[])[1]?.mac,x,ls.map(a=>a[0].nm),(ls.find(a=>a[1].pn)||[])[1]?.pn)}));
+    add(x.sk&&x.st?`${stripSt(x.n)} (${x.st})`:x.n,x.u||'',(ls.find(a=>a[1].mac&&(a[1].mac.u||'')===(x.u||''))||[])[1]?.mac,x,ls.map(a=>a[0].nm),(ls.find(a=>a[1].pn)||[])[1]?.pn,x.n)}));
   Object.values(STORES).forEach(st=>{const lib={...FAM[st.pk],...(M[st.gk]||{})};Object.entries(lib).forEach(([nm,v])=>{if(v&&v.mac)add(nm.replace(/\b\w/g,c=>c.toUpperCase()),v.mac.u||'',v.mac,null,[st.nm],v.pn)})});
   return L.slice(0,8)}
 const OFF_FIELDS='code,product_name,brands,nutriments,serving_size,serving_quantity';
@@ -2424,6 +2429,7 @@ function addFood(f,m){const r=rec();
       if(f.sv&&nu==='serving'&&f.sv.g)x.gpp=+f.sv.g;if(pcU&&f.sv&&f.sv.g)x.gpp=+f.sv.g/pcU.n;
       // weighed raw/dry or cooked: keep the state on the plan so its Raw/Cooked toggle and shopping list work
       if(stw){if(SH.unit==='oz'){x.q=Math.round(+SH.amt*28.35);x.u='g'}x.sk=SH.sk;x.st=SH.st;x.n=stripSt(x.n)}
+      if(f.src==='store'&&f.ln){x.n=f.ln;if(f.pn)x.brand=f.pn;if(f.lu&&x.u!==f.lu&&WCV[x.u]&&WCV[f.lu]){x.q=Math.round(x.q*WCV[x.u]/WCV[f.lu]*10)/10;x.u=f.lu}}
       if(r.swap)delete r.swap[id];if(r.fac)delete r.fac[id];M.cleanUndo=null;M.recent=[{...f,lastAmt:SH.amt,lastUnit:SH.unit,lastSt:SH.st||undefined},...M.recent.filter(y=>y.key!==f.key)].slice(0,30);
       SH.swapFor=null;SH.swapPerm=false;msave();renderMeals();
       // your goals never change from a swap: offer to resize the other portions so the plan lands back on them
@@ -2605,7 +2611,7 @@ function wmSyncAll(){let ch=0;M.plans.forEach(p=>shopList(p).forEach(x=>{const l
   const it=M.plans.flatMap(allItems).filter(y=>(y.n+'|'+y.u).toLowerCase()===x.key),before=JSON.stringify(it.map(y=>[y.brand,y.cal,y.p,y.c,y.f]));
   wmNameApply(x.key,l.pn);if(l.mac)wmMacApply(x.key,l.mac);if(JSON.stringify(it.map(y=>[y.brand,y.cal,y.p,y.c,y.f]))!==before)ch++}));if(ch)msave();return ch}
 async function wmFamLoad(){try{for(const st of Object.values(STORES)){const r=await fetch(st.api);if(r.ok)FAM[st.pk]=await r.json()||{}}}catch(e){}
-  const before=JSON.stringify(M.plans);wmSyncAll();msave();if(JSON.stringify(M.plans)!==before||document.querySelector('.wmb'))renderMeals()}
+  const before=JSON.stringify(M.plans);fixStoreNames();wmSyncAll();msave();if(JSON.stringify(M.plans)!==before||document.querySelector('.wmb'))renderMeals()}
 setTimeout(wmFamLoad,1500);
 function wmPut(body){if(typeof AC!=='undefined'&&AC&&AC.token)return fetch(SK().api,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify(body)});return Promise.reject()}
 function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1},st=SK();if(l.per>0){v.per=l.per;v.u=l.u||''}if(l.pr>0)v.pr=l.pr;if(l.mac)v.mac=l.mac;if(l.pn)v.pn=l.pn;(M[st.gk]||(M[st.gk]={}))[k]=v;
