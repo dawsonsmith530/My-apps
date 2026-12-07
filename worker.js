@@ -75,8 +75,19 @@ async function fdcByUpc(env, upc) {
   if (!f) return null;
   const get = re => { const x = (f.foodNutrients || []).find(n => re.test(n.nutrientName) && !/kj/i.test(n.unitName)); return x ? +x.value : 0; };
   const u = /ml/i.test(f.servingSizeUnit || '') ? 'mL' : 'g';
-  return { fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
+  return { src: 'usda', fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
     serving: f.servingSize ? `${f.householdServingFullText || ''} (${f.servingSize} ${u})`.trim() : null, published: f.publishedDate || null };
+}
+// backup when USDA doesn't have the barcode: Open Food Facts (free, no key), per 100 g / 100 mL
+async function offByUpc(upc) {
+  const code = String(upc || '').replace(/\D/g, '');
+  if (!code) return null;
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,quantity`, { headers: { 'user-agent': 'FORM-app/1.0' }, cf: { cacheTtl: 604800, cacheEverything: true } });
+  if (!r.ok) return null;
+  const j = await r.json(), p = j && j.status === 1 && j.product, n = p && p.nutriments;
+  if (!n || n['energy-kcal_100g'] == null) return null;
+  return { src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
+    cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null };
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
@@ -221,7 +232,7 @@ export default {
           await cache.put(ck, new Response(txt, { headers: { 'cache-control': 'public, max-age=21600' } }));
         }
         const items = (data.items || []).map(wmItem);
-        if (sp.get('nutr') === '1' && !q) for (const it of items) it.mac = it.upc ? await fdcByUpc(env, it.upc).catch(() => null) : null;
+        if (sp.get('nutr') === '1' && !q) for (const it of items) it.mac = it.upc ? (await fdcByUpc(env, it.upc).catch(() => null)) || (await offByUpc(it.upc).catch(() => null)) : null;
         return json({ total: data.totalResults ?? items.length, items });
       }
       // workout partners: two signed-in people share a short code for the day. Each logs their own sets in their own account;
