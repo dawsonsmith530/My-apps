@@ -27,6 +27,68 @@ async function checkToken(env, req) {
   const want = b64(await crypto.subtle.sign('HMAC', await secret(env), enc.encode(`${user}.${exp}`)));
   return want === sig ? user : null;
 }
+// Walmart's official Affiliate API (walmart.io). Keys live in Cloudflare secrets: WALMART_CONSUMER_ID, WALMART_KEY_VERSION, WALMART_PRIVATE_KEY (PKCS#8 PEM).
+// Each request is signed with SHA256withRSA over "consumerId\ntimestamp\nkeyVersion\n" (header names sorted); a signature is good for 180 s.
+const WM_API = 'https://developer.api.walmart.com/api-proxy/service/affil/product/v2/';
+let wmKey = null;
+async function wmHeaders(env) {
+  if (!wmKey) {
+    const pem = String(env.WALMART_PRIVATE_KEY).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+    const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+    wmKey = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  }
+  const id = String(env.WALMART_CONSUMER_ID).trim(), ver = String(env.WALMART_KEY_VERSION || '1').trim(), ts = String(Date.now());
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', wmKey, enc.encode(`${id}\n${ts}\n${ver}\n`));
+  return { 'WM_CONSUMER.ID': id, 'WM_CONSUMER.INTIMESTAMP': ts, 'WM_SEC.KEY_VERSION': ver, 'WM_SEC.AUTH_SIGNATURE': btoa(String.fromCharCode(...new Uint8Array(sig))), accept: 'application/json' };
+}
+// package size from the product name or size field, e.g. "16 oz", "2 lb", "18 Count", "64 fl oz", "1 gal"
+function wmSize(s) {
+  s = String(s || '').toLowerCase();
+  let m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(fl\.?\s*oz|fluid ounces?)\b/); if (m) return { per: Math.round(+m[1] * 29.5735), u: 'mL' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(oz|ounces?)\b/); if (m) return { per: Math.round(+m[1] * 28.3495), u: 'g' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(lbs?|pounds?)\b/); if (m) return { per: Math.round(+m[1] * 453.592), u: 'g' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(kg)\b/); if (m) return { per: Math.round(+m[1] * 1000), u: 'g' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(g|grams?)\b/); if (m) return { per: +m[1], u: 'g' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(gal|gallons?)\b/); if (m) return { per: Math.round(+m[1] * 3785.41), u: 'mL' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(l|liters?|litres?)\b/); if (m) return { per: Math.round(+m[1] * 1000), u: 'mL' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(ml)\b/); if (m) return { per: +m[1], u: 'mL' };
+  m = s.match(/(\d+)\s*(?:-\s*)?(count|ct|pack|pk|slices?|pieces?)\b/); if (m) return { per: +m[1], u: /slice/.test(m[2]) ? 'slices' : 'ct' };
+  return null;
+}
+function wmItem(it) {
+  const sale = +it.salePrice || null, msrp = +it.msrp || null;
+  // rule: record the regular price, never a sale price. The API only gives today's price (salePrice) and the maker's list price (msrp);
+  // when msrp is a little above today's price the item is likely on rollback, so use msrp (keeps the budget on the high side).
+  const pr = sale && msrp && msrp > sale && msrp <= sale * 1.6 ? msrp : sale;
+  const sz = wmSize(it.size) || wmSize(it.name);
+  return { id: String(it.itemId), pn: it.name, brand: it.brandName || null, upc: it.upc || null, pr, sale, msrp, maybeSale: !!(msrp && sale && msrp > sale),
+    clearance: !!it.clearance, size: it.size || null, per: sz && sz.per, u: sz && sz.u, unitPr: sz && pr ? +(pr / sz.per).toFixed(5) : null,
+    seller: it.marketplace ? (it.sellerInfo || 'marketplace') : 'Walmart', available: it.availableOnline !== false && it.stock !== 'Not available', category: it.categoryPath || null };
+}
+// label macros per 100 g (or 100 mL) from USDA FoodData Central, matched by the barcode
+async function fdcByUpc(env, upc) {
+  const code = String(upc || '').replace(/^0+/, '');
+  if (!code) return null;
+  const r = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${env.FDC_KEY || 'DEMO_KEY'}&dataType=Branded&pageSize=5&query=${code}`, { cf: { cacheTtl: 604800, cacheEverything: true } });
+  if (!r.ok) return null;
+  const f = ((await r.json()).foods || []).filter(x => String(x.gtinUpc || '').replace(/^0+/, '') === code).sort((a, b) => String(b.publishedDate).localeCompare(String(a.publishedDate)))[0];
+  if (!f) return null;
+  const get = re => { const x = (f.foodNutrients || []).find(n => re.test(n.nutrientName) && !/kj/i.test(n.unitName)); return x ? +x.value : 0; };
+  const u = /ml/i.test(f.servingSizeUnit || '') ? 'mL' : 'g';
+  return { src: 'usda', fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
+    serving: f.servingSize ? `${f.householdServingFullText || ''} (${f.servingSize} ${u})`.trim() : null, published: f.publishedDate || null };
+}
+// backup when USDA doesn't have the barcode: Open Food Facts (free, no key), per 100 g / 100 mL
+async function offByUpc(upc) {
+  const code = String(upc || '').replace(/\D/g, '');
+  if (!code) return null;
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,quantity`, { headers: { 'user-agent': 'FORM-app/1.0' }, cf: { cacheTtl: 604800, cacheEverything: true } });
+  if (!r.ok) return null;
+  const j = await r.json(), p = j && j.status === 1 && j.product, n = p && p.nutriments;
+  if (!n || n['energy-kcal_100g'] == null) return null;
+  return { src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
+    cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null };
+}
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
 export default {
@@ -139,6 +201,39 @@ export default {
         q.set('api_key', env.FDC_KEY || q.get('api_key') || 'DEMO_KEY');
         const r = await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?' + q.toString(), { cf: { cacheTtl: 86400, cacheEverything: true } });
         return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } });
+      }
+      // Walmart official API lookup for the shared food library (signed-in only, to protect the daily call limit).
+      //   GET /api/wmapi/status            -> whether the keys are set up
+      //   GET /api/wmapi?q=great value eggs -> search (up to 25 results)
+      //   GET /api/wmapi?ids=123,456        -> lookup by item id (up to 20)   ·  ?upc=078742370743 -> lookup by barcode
+      //   add &nutr=1 to a lookup to attach USDA label macros (per 100 g / 100 mL) matched by barcode
+      if (url.pathname === '/api/wmapi/status') return json({ walmart: !!(env.WALMART_CONSUMER_ID && env.WALMART_PRIVATE_KEY), usda: !!env.FDC_KEY });
+      if (url.pathname === '/api/wmapi' && req.method === 'GET') {
+        if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
+        if (!env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return json({ error: 'Walmart API keys are not set up yet' }, 503);
+        const sp = url.searchParams, q = (sp.get('q') || '').trim().slice(0, 120), upc = (sp.get('upc') || '').replace(/\D/g, '').slice(0, 14);
+        const ids = (sp.get('ids') || '').split(',').map(s => s.trim()).filter(s => /^\d{5,14}$/.test(s)).slice(0, 20);
+        let path;
+        if (ids.length) path = 'items?ids=' + ids.join(',');
+        else if (upc) path = 'items?upc=' + upc;
+        else if (q) { const n = Math.max(1, Math.min(25, parseInt(sp.get('n')) || 10)); path = `search?query=${encodeURIComponent(q)}&numItems=${n}&responseGroup=full` + (/^\d+$/.test(sp.get('cat') || '') ? '&categoryId=' + sp.get('cat') : ''); }
+        else return json({ error: 'Give q, ids or upc' }, 400);
+        const zip = (sp.get('zip') || '').replace(/\D/g, '').slice(0, 5); if (zip.length === 5) path += '&zipCode=' + zip;
+        if (env.WALMART_PUBLISHER_ID) path += '&publisherId=' + encodeURIComponent(env.WALMART_PUBLISHER_ID);
+        // same query within 6 hours comes from Cloudflare's cache instead of using another Walmart call
+        const cache = caches.default, ck = new Request('https://wmapi.cache/' + path);
+        let data = null, hit = await cache.match(ck);
+        if (hit) data = await hit.json();
+        else {
+          const r = await fetch(WM_API + path, { headers: await wmHeaders(env) });
+          const txt = await r.text();
+          if (!r.ok) return json({ error: `Walmart API ${r.status}`, detail: txt.slice(0, 300), retryAfter: r.headers.get('retry-after') }, r.status === 429 ? 429 : 502);
+          data = JSON.parse(txt);
+          await cache.put(ck, new Response(txt, { headers: { 'cache-control': 'public, max-age=21600' } }));
+        }
+        const items = (data.items || []).map(wmItem);
+        if (sp.get('nutr') === '1' && !q) for (const it of items) it.mac = it.upc ? (await fdcByUpc(env, it.upc).catch(() => null)) || (await offByUpc(it.upc).catch(() => null)) : null;
+        return json({ total: data.totalResults ?? items.length, items });
       }
       // workout partners: two signed-in people share a short code for the day. Each logs their own sets in their own account;
       // every finished set is also posted here so the partner's phone can show it (and how to change the plates).
