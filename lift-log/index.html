@@ -4626,8 +4626,9 @@ const api=async(path,opt={})=>{const r=await fetch('/api/'+path,{...opt,headers:
   let d={};try{d=await r.json()}catch(e){}if(!r.ok){const er=new Error(d.error||(r.status===404?'Accounts aren’t set up on this site':'Couldn’t reach the server'));er.status=r.status;throw er}return d};
 let syncT=null,syncing=false;
 async function pushNow(){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;syncing=true;
-  try{const d=await api('data',{method:'PUT',body:bkText(),keepalive:true});AC.at=d.updated;AC.dirty=false;acSave();acctUi()}
-  catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}finally{syncing=false}}
+  // keepalive lets a save finish while the app closes, but browsers refuse keepalive bodies over 64 KB, so big backups go as a normal request
+  try{const body=bkText();const d=await api('data',{method:'PUT',body,keepalive:body.length<60000});AC.at=d.updated;AC.dirty=false;AC.err='';acSave();acctUi()}
+  catch(e){if(e.status===401){AC.token=null}else AC.err=e.message||'Couldn’t reach the server';acSave();acctUi()}finally{syncing=false}}
 window.__sync=()=>{if(!AC||!AC.token||!acReady)return;if(!AC.dirty){AC.dirty=true;acSave()}clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AC&&AC.dirty)pushNow()});
 // new day while FORM sat open in the background (iPhone keeps home-screen apps paused): reload so logging goes to the right date.
@@ -4637,7 +4638,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){AC.at=d.updated;acSave();bkApply(JSON.stringify(d.data))}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}acReady=true}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
-  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
+  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
    :AC&&AC.user?`<p class="note" style="margin:0 2px 8px">Signed out of <b>${esc(AC.user)}</b>. Sign in again to keep syncing.</p><button class="btn wide pri" id="acIn">Sign in</button>`
    :`<button class="btn wide" id="acIn">Sign in or create account</button><p class="note">Keeps a copy of your workouts, meals and weigh-ins online. Delete the app or get a new phone, sign in, and it all comes back.</p>`}
 function openAcct(mode){AC_MODE=mode||'in';const el=$('#acct');el.hidden=false;document.body.style.overflow='hidden';acRender()}
@@ -4667,7 +4668,7 @@ $('#acct').addEventListener('click',async e=>{const id=e.target.id;
 $('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='acPass')acGo()});
 document.addEventListener('click',e=>{const id=e.target.id;
   if(id==='acIn'){$('#settings').hidden=true;openAcct(AC&&AC.user?'in':'up')}
-  else if(id==='acSync'){pushNow().then(()=>toast('Synced'))}
+  else if(id==='acSync'){pushNow().then(()=>toast(AC&&AC.token&&!AC.dirty?'Synced':'Sync failed. Try again in a minute'))}
   else if(id==='acOut'){if(AC.dirty)pushNow();AC={user:AC.user};acSave();acctUi();toast('Signed out')}
   else if(id==='pfSignIn'){$('#profile').hidden=true;openAcct('in')}});
 acctUi();pullCheck();
