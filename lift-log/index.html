@@ -2894,7 +2894,82 @@ const FD={
   thigh:{n:'Chicken thigh, boneless, cooked',s:'chicken thighs',m:[179,24.8,0,8.2],t:['meat'],sk:'thigh',st:'cooked',lo:80,hi:300},
   roastchick:{n:'Roast chicken meat, no skin',s:'roast chicken',m:[190,28.9,0,7.4],t:['meat'],lo:80,hi:300},
   sausage:{n:'Pork sausage, cooked',s:'sausage',m:[325,18.5,1.4,27.3],t:['meat','pork'],lo:0,hi:100},
-  cream:{n:'Heavy cream',s:'cream',m:[340,2.8,2.7,36],t:['dairy'],lo:0,hi:80}};
+  cream:{n:'Heavy cream',s:'cream',m:[340,2.8,2.7,36],t:['dairy'],lo:0,hi:80},
+  // every other ingredient in the recipes (USDA per 100 g). Small amounts are counted in tsp/tbsp/cloves so the meal and shopping list read like the recipe.
+  garlic:{n:'Garlic',s:'garlic',m:[149,6.4,33.1,0.5],u:'clove',g:3,t:[]},
+  salt:{n:'Salt',s:'salt',m:[0,0,0,0],u:'tsp',g:6,t:[]},
+  pepper:{n:'Black pepper',s:'black pepper',m:[251,10.4,64,3.3],u:'tsp',g:2.3,t:[]},
+  parsley:{n:'Fresh parsley',s:'parsley',m:[36,3,6.3,0.8],u:'tbsp',g:3.8,t:[]},
+  cilantro:{n:'Fresh cilantro',s:'cilantro',m:[23,2.1,3.7,0.5],u:'tbsp',g:1,t:[]},
+  lemon:{n:'Lemon',s:'lemon',m:[29,1.1,9.3,0.3],u:'lemon',g:84,t:[]},
+  lime:{n:'Lime',s:'lime',m:[30,0.7,10.5,0.2],u:'lime',g:67,t:[]},
+  dijon:{n:'Dijon mustard',s:'Dijon',m:[66,4.4,5.8,4],u:'tsp',g:5,t:[]},
+  onion:{n:'Yellow onion',s:'onion',m:[40,1.1,9.3,0.1],t:[],veg:1},
+  redonion:{n:'Red onion',s:'red onion',m:[40,1.1,9.3,0.1],t:[],veg:1},
+  greenonion:{n:'Green onions',s:'green onions',m:[32,1.8,7.3,0.2],t:[],veg:1},
+  shallot:{n:'Shallots',s:'shallots',m:[72,2.5,16.8,0.1],t:[],veg:1},
+  celery:{n:'Celery',s:'celery',m:[14,0.7,3,0.2],t:[],veg:1},
+  zucchini:{n:'Zucchini',s:'zucchini',m:[17,1.2,3.1,0.3],t:[],veg:1},
+  cabbage:{n:'Red cabbage',s:'red cabbage',m:[31,1.4,7.4,0.2],t:[],veg:1},
+  mushrooms:{n:'White mushrooms',s:'mushrooms',m:[22,3.1,3.3,0.3],t:[],veg:1},
+  corn:{n:'Frozen corn',s:'corn',m:[88,3.3,19.3,1.4],t:[],veg:1},
+  peas:{n:'Frozen peas',s:'peas',m:[77,5.2,13.6,0.4],t:[],veg:1},
+  jalapeno:{n:'Jalapeño',s:'jalapeño',m:[29,0.9,6.5,0.4],u:'pepper',g:14,t:[]},
+  chipotle:{n:'Chipotle peppers in adobo',s:'chipotle',m:[56,1.6,9.6,1.6],t:[]},
+  greenchiles:{n:'Diced green chiles',s:'green chiles',m:[21,0.7,4.6,0.1],t:[]},
+  ginger:{n:'Fresh ginger',s:'ginger',m:[80,1.8,17.8,0.8],u:'tsp',g:2,t:[]},
+  gginger:{n:'Ground ginger',s:'ground ginger',m:[335,9,71.6,4.2],u:'tsp',g:1.8,t:[]},
+  garlicpow:{n:'Garlic powder',s:'garlic powder',m:[331,16.6,72.7,0.7],u:'tsp',g:3.1,t:[]},
+  onionpow:{n:'Onion powder',s:'onion powder',m:[341,10.4,79.1,1],u:'tsp',g:2.4,t:[]},
+  paprika:{n:'Paprika',s:'paprika',m:[282,14.1,54,12.9],u:'tsp',g:2.3,t:[]},
+  smpaprika:{n:'Smoked paprika',s:'smoked paprika',m:[282,14.1,54,12.9],u:'tsp',g:2.3,t:[]},
+  chili:{n:'Chili powder',s:'chili powder',m:[282,13.5,49.7,14.3],u:'tsp',g:2.7,t:[]},
+  kashmiri:{n:'Kashmiri chili powder',s:'Kashmiri chili',m:[282,13.5,49.7,14.3],u:'tsp',g:2.7,t:[]},
+  cayenne:{n:'Cayenne pepper',s:'cayenne',m:[318,12,56.6,17.3],u:'tsp',g:1.8,t:[]},
+  flakes:{n:'Red pepper flakes',s:'red pepper flakes',m:[318,12,56.6,17.3],u:'tsp',g:1.8,t:[]},
+  cumin:{n:'Ground cumin',s:'cumin',m:[375,17.8,44.2,22.3],u:'tsp',g:2.1,t:[]},
+  coriander:{n:'Ground coriander',s:'coriander',m:[298,12.4,55,17.8],u:'tsp',g:1.8,t:[]},
+  cardamom:{n:'Ground cardamom',s:'cardamom',m:[311,10.8,68.5,6.7],u:'tsp',g:2,t:[]},
+  turmeric:{n:'Ground turmeric',s:'turmeric',m:[312,9.7,67.1,3.3],u:'tsp',g:3,t:[]},
+  garam:{n:'Garam masala',s:'garam masala',m:[379,14,45,15],u:'tsp',g:2,t:[]},
+  gcloves:{n:'Ground cloves',s:'ground cloves',m:[274,6,65.5,13],u:'tsp',g:2.1,t:[]},
+  cinnamon:{n:'Ground cinnamon',s:'cinnamon',m:[247,4,80.6,1.2],u:'tsp',g:2.6,t:[]},
+  oregano:{n:'Dried oregano',s:'oregano',m:[265,9,68.9,4.3],u:'tsp',g:1,t:[]},
+  thyme:{n:'Dried thyme',s:'dried thyme',m:[276,9.1,63.9,7.4],u:'tsp',g:1,t:[]},
+  drosemary:{n:'Dried rosemary',s:'dried rosemary',m:[331,4.9,64.1,15.2],u:'tsp',g:1.2,t:[]},
+  italseas:{n:'Italian seasoning',s:'Italian seasoning',m:[270,10,60,5],u:'tsp',g:1,t:[]},
+  fthyme:{n:'Fresh thyme',s:'thyme',m:[101,5.6,24.5,1.7],u:'sprig',g:0.5,t:[]},
+  rosemary:{n:'Fresh rosemary',s:'rosemary',m:[131,3.3,20.7,5.9],u:'sprig',g:1.5,t:[]},
+  sage:{n:'Fresh sage',s:'sage',m:[315,10.6,60.7,12.8],u:'tbsp',g:2,t:[]},
+  bay:{n:'Bay leaves',s:'bay leaves',m:[313,7.6,75,8.4],u:'leaf',g:0.2,t:[]},
+  bakingpow:{n:'Baking powder',s:'baking powder',m:[53,0,27.7,0],u:'tsp',g:4.6,t:[]},
+  vanilla:{n:'Vanilla extract',s:'vanilla',m:[288,0.1,12.7,0.1],u:'tsp',g:4.2,t:[]},
+  cornstarch:{n:'Cornstarch',s:'cornstarch',m:[381,0.3,91.3,0.1],u:'tbsp',g:8,t:[]},
+  sugar:{n:'Sugar',s:'sugar',m:[387,0,100,0],u:'tsp',g:4.2,t:[]},
+  vinegar:{n:'Apple cider vinegar',s:'cider vinegar',m:[22,0,0.9,0],u:'tbsp',g:15,t:[]},
+  wvinegar:{n:'White vinegar',s:'white vinegar',m:[18,0,0,0],u:'tbsp',g:15,t:[]},
+  ketchup:{n:'Ketchup',s:'ketchup',m:[101,1,27.4,0.1],u:'tbsp',g:17,t:[]},
+  worcester:{n:'Worcestershire sauce',s:'Worcestershire',m:[78,0,19.5,0],u:'tsp',g:5.7,t:['fish']},
+  hotsauce:{n:'Hot sauce',s:'hot sauce',m:[11,0.5,1.8,0.4],u:'tsp',g:5,t:[]},
+  sriracha:{n:'Sriracha',s:'sriracha',m:[93,1.9,19.2,0.9],u:'tsp',g:6,t:[]},
+  tpaste:{n:'Tomato paste',s:'tomato paste',m:[82,4.3,18.9,0.5],u:'tbsp',g:16,t:[]},
+  sesoil:{n:'Sesame oil',s:'sesame oil',m:[884,0,0,100],u:'tsp',g:4.5,t:[]},
+  sesame:{n:'Sesame seeds',s:'sesame seeds',m:[573,17.7,23.4,49.7],u:'tsp',g:3,t:[]},
+  flax:{n:'Ground flaxseed',s:'flaxseed',m:[534,18.3,28.9,42.2],t:[]},
+  butter:{n:'Butter',s:'butter',m:[717,0.9,0.1,81.1],u:'tbsp',g:14.2,t:['dairy']},
+  spray:{n:'Cooking spray',s:'cooking spray',m:[792,0,0,88],u:'spray',g:0.25,t:[]},
+  broth:{n:'Beef broth',s:'beef broth',m:[4,0.6,0.1,0.2],t:['meat']},
+  redwine:{n:'Dry red wine',s:'red wine',m:[85,0.1,2.6,0],t:[]},
+  whitewine:{n:'Dry white wine',s:'white wine',m:[82,0.1,2.6,0],t:[]},
+  bouillon:{n:'Beef bouillon cubes',s:'bouillon',m:[170,10,16,7],u:'cube',g:4,t:['meat']},
+  oj:{n:'Orange juice',s:'orange juice',m:[45,0.7,10.4,0.2],t:[]},
+  olives:{n:'Kalamata olives',s:'olives',m:[239,1.6,6.3,23],t:[]},
+  ricotta:{n:'Part-skim ricotta',s:'ricotta',m:[138,11.4,5.1,7.9],t:['dairy']},
+  creamcheese:{n:'Cream cheese',s:'cream cheese',m:[342,5.9,4.1,34.2],t:['dairy']},
+  sourcream:{n:'Sour cream',s:'sour cream',m:[198,2.4,4.6,19.4],t:['dairy']},
+  enchsauce:{n:'Red enchilada sauce',s:'enchilada sauce',m:[35,1,5,1.5],t:[]},
+  bacon:{n:'Bacon',s:'bacon',m:[417,12.6,1.4,40],t:['meat','pork']},
+};
 // if a food is left out, the same kind of food takes its place
 const FD_GRP=[['chicken','pork','beef','beef93c','sirloin','turkey','thigh','roastchick','chuck','brisket','tenderloin','primerib','porkshoulder','lamb','salmon','shrimp','tuna','tofu'],['whites','yogurt','cottage','whey','tofu','eggs'],['rice','quinoa','potato','sweetpot','pasta'],
   ['oats','bread','bagel','granola','banana'],['tortilla','corntort'],['banana','apple','berries'],['oil','avocado','almonds','walnuts','pb','cheese','hummus'],['milk','yogurt']];
@@ -3024,7 +3099,7 @@ const MB_R=[
   parts:[["p", "thigh"], ["c", "rice"], ["x", "tomato", 65], ["x", "yogurt", 40], ["x", "cream", 50]],
   how:"Marinate chicken thigh pieces in yogurt, garlic, ginger and spices, sear in batches, then build a sauce of onion, garlic, ginger, spices and tomato puree. Simmer, add cream and a little brown sugar, return the chicken and cook until thick."},
  {ty:"m",n:"Chicken Enchiladas",src:"Natasha's Kitchen",url:"https://natashaskitchen.com/chicken-enchiladas-recipe/",st:4.94,v:402,t:"1 hr",d:"Easy",mp:1,
-  parts:[["p", "chicken"], ["c", "tortilla"], ["x", "cheese", 35], ["x", "salsa", 30]],
+  parts:[["p", "chicken"], ["c", "tortilla"], ["x", "cheese", 35]],
   how:"Poach and shred chicken. Beat cream cheese with sour cream, green chilies, enchilada sauce and spices, mix two-thirds with the chicken and cheese, roll into tortillas, top with the rest of the sauce and cheese and bake at 400°F, 30 minutes covered and 10 uncovered."},
  {ty:"m",n:"Prime Rib",src:"Natasha's Kitchen",url:"https://natashaskitchen.com/prime-rib-recipe/",st:5.0,v:422,t:"2 hr + 3 hr salting",d:"Medium",mp:1,
   parts:[["p", "primerib"], ["c", "potato"], ["x", "greenbeans", 120]],
@@ -3156,9 +3231,60 @@ const MB_RX={
   ing:["2 lb (1 kg) boneless skinless chicken thighs", "Marinade: 1 large garlic clove (or 2 small), minced", "Marinade: 1 tbsp ground coriander", "Marinade: 1 tbsp ground cumin", "Marinade: 1 tbsp ground cardamom", "Marinade: 1 tsp cayenne (½ tsp for less heat)", "Marinade: 2 tsp smoked paprika", "Marinade: 2 tsp salt, plus black pepper", "Marinade: 2 tbsp lemon juice", "Marinade: 3 tbsp olive oil", "Yogurt sauce (RecipeTin Eats): 1 cup plain full-fat yogurt, ¼ tsp finely grated garlic, 1 tbsp lemon juice, 1 tbsp extra-virgin olive oil, ¼ tsp salt, pinch of pepper", "To serve: 4–5 flatbreads (pita or Lebanese bread), sliced lettuce, tomato slices, 1 red onion thinly sliced", "Optional: shredded cheese, hot sauce"],
   steps:["Put the marinade ingredients in a large zip-top bag, add the chicken, seal and massage to coat. Marinate at least 3 hours, ideally 24.", "Stir the yogurt sauce ingredients together and chill for at least 20 minutes. Thin with a spoonful of water or oil if you want to drizzle it. It keeps 3 days.", "Heat 1 tbsp oil in a large nonstick skillet over medium-high heat (or oil a grill on medium-high).", "Cook the chicken 4 to 5 minutes until charred underneath, then turn and cook 3 to 4 minutes more. To bake instead, roast at 425°F for 20 to 25 minutes until browned.", "Cover loosely with foil and rest 5 minutes, then slice.", "Serve with flatbreads, lettuce, tomato, onion and the yogurt sauce. For meal prep, keep the sliced chicken, sauce and salad in separate containers."]}};
 MB_R.forEach(r=>Object.assign(r,MB_RX[r.n]||{}));
+// The rest of each recipe's ingredients, at the recipe's full-batch amounts (in each food's unit: tsp, clove, lemon… or grams).
+// [cooked grams (or pieces) of the main protein per recipe serving, ingredients]. The builder divides by the servings and scales by
+// how much protein your portion has next to the recipe's, so the meal and shopping list carry everything the recipe uses.
+// Lemon/lime juice is counted as fruit (1 lemon ≈ 3 tbsp juice, 1 lime ≈ 2 tbsp). Water, ice and "Optional:" extras are left out.
+const MB_XI={
+ 'Honey Garlic Chicken':[94,[['salt',.5],['pepper',.25],['garlic',2],['vinegar',1.5]]],
+ 'Korean Ground Beef Bowl':[85,[['garlic',3],['gginger',.25],['flakes',.25],['pepper',.25],['greenonion',30],['sesame',3]]],
+ 'Baked Salmon with Garlic & Dijon':[136,[['parsley',2],['lemon',1.17],['garlic',3],['dijon',1.5],['salt',.5],['pepper',.125]]],
+ 'Beef and Broccoli':[85,[['salt',.25],['pepper',.25],['sesame',2],['ginger',1],['garlic',3],['broth',120],['cornstarch',1.5],['sesoil',6]]],
+ 'Baked Chicken Parmesan':[85,[['spray',8],['parsley',2]]],
+ 'Healthy Turkey Chili':[85,[['oil',13.5],['garlic',3],['onion',220],['celery',80],['chili',9],['cumin',3],['paprika',3],['cayenne',1],['salt',1],['pepper',.5],['flakes',.0625]]],
+ 'Shrimp Tacos':[96,[['garlic',1],['salt',.5],['pepper',.25],['cumin',.25],['cayenne',.25],['oil',13.5],['cabbage',140],['redonion',55],['cilantro',4],['lime',1.75],['garlicpow',.75],['sriracha',.75]]],
+ 'Pork Tenderloin with Honey Garlic Sauce':[136,[['garlic',3],['garlicpow',.5],['paprika',.5],['salt',.5],['pepper',.5],['vinegar',3]]],
+ 'Greek Sheet Pan Chicken':[120,[['lemon',1],['garlic',4],['oregano',2],['thyme',1],['dijon',1],['salt',1],['pepper',.5],['zucchini',200],['redonion',75],['olives',67],['parsley',2]]],
+ 'Chicken Fajitas':[131,[['oil',54],['onion',150],['lime',3],['oj',60],['garlic',2],['cumin',1],['salt',1],['pepper',.5]]],
+ 'Chicken Burrito Bowl':[128,[['oil',27],['lime',2.5],['chipotle',45],['garlicpow',1.5],['salt',1],['cilantro',4],['corn',145],['redonion',35]]],
+ 'Turkey, Spinach & Cheese Meatballs':[142,[['oil',13.5],['eggs',1],['greenonion',45],['garlic',3]]],
+ '20 Minute Honey Garlic Shrimp':[96,[['garlic',2],['ginger',1],['greenonion',15]]],
+ 'Fluffy Cottage Cheese Pancakes':[113,[['bakingpow',1],['cinnamon',.25],['vanilla',1],['milk',15]]],
+ 'Breakfast Burritos':[0,[['smpaprika',.25],['salt',.75],['oil',13.5],['tomato',90],['shallot',30],['garlic',1],['jalapeno',1],['lime',.5],['cumin',.25],['cilantro',4]]],
+ 'Spinach Egg Bites':[23,[['cornstarch',2],['salt',.4],['pepper',.125],['hotsauce',.5],['greenonion',20]]],
+ 'Healthy Tuna Salad':[57,[['lemon',.67],['dijon',3],['salt',.25],['pepper',.25],['parsley',1],['celery',80],['redonion',20]]],
+ 'Peanut Butter Banana Smoothie':[120,[['cinnamon',.25]]],
+ 'Peanut Butter Protein Balls':[0,[['flax',28]]],
+ 'Classic Pot Roast':[166,[['salt',4],['pepper',1.5],['oil',13.5],['onion',225],['garlic',4],['tpaste',3],['redwine',240],['broth',1440],['bay',2],['fthyme',6],['parsley',8]]],
+ 'Carnitas':[118,[['salt',2.5],['pepper',1],['onion',150],['jalapeno',1],['garlic',4],['oj',180],['oregano',3],['cumin',2],['oil',27]]],
+ 'Braised Brisket with Onions':[180,[['salt',4.5],['pepper',1],['oil',40],['onion',880],['tpaste',3],['garlic',3],['parsley',2]]],
+ 'Beef Barbacoa':[74,[['broth',120],['chipotle',40],['garlic',5],['vinegar',2],['lime',1],['oregano',3],['cumin',2],['salt',2],['pepper',1],['gcloves',.5],['bay',2]]],
+ 'Roast Chicken':[148,[['salt',1],['pepper',.75],['oil',9],['lemon',1],['rosemary',5],['butter',7],['garlic',13],['sage',1],['parsley',1],['whitewine',240],['onion',110]]],
+ 'Beef Stew':[74,[['bacon',170],['oil',27],['salt',2.5],['pepper',1.5],['redwine',480],['mushrooms',454],['onion',110],['garlic',4],['tpaste',1],['broth',960],['bay',2],['thyme',.5]]],
+ 'Butter Chicken':[141,[['lemon',.33],['turmeric',1],['garam',2],['chili',.5],['cumin',1],['ginger',3],['garlic',2],['butter',2],['sugar',3],['salt',1.25],['cilantro',2]]],
+ 'Easy Lasagna':[28,[['onion',110],['garlic',2],['redwine',60],['oil',13.5],['salt',.5],['pepper',.25],['thyme',.25],['sugar',.5],['parsley',5],['ricotta',425],['eggs',1]]],
+ "Shepherd's Pie":[94,[['oil',20],['garlic',2],['onion',110],['celery',40],['thyme',.75],['drosemary',.75],['tpaste',4],['broth',480],['redwine',120],['bouillon',1],['worcester',3],['bay',2],['salt',.75],['pepper',.5],['peas',134],['butter',4]]],
+ 'The Best Meatloaf':[85,[['onion',150],['oil',4.5],['eggs',2],['garlic',3],['ketchup',14],['parsley',3],['milk',80],['salt',1],['italseas',1],['pepper',.5],['wvinegar',.5],['garlicpow',.5],['onionpow',.5]]],
+ 'Beef Tenderloin with Red Wine Sauce':[170,[['butter',8],['shallot',120],['redwine',300],['broth',780],['fthyme',6],['salt',1.5],['pepper',.75],['sugar',1],['flour',16],['oil',27]]],
+ 'Spaghetti Bolognese':[75,[['oil',20],['garlic',2],['onion',110],['redwine',120],['bouillon',2],['tpaste',2],['sugar',2],['worcester',2],['bay',2],['fthyme',2],['salt',.75],['pepper',.5],['parsley',2]]],
+ 'Beef Chili':[85,[['onion',110],['garlic',3],['broth',720],['cumin',1.5],['chili',2.5],['sugar',2],['salt',2],['pepper',.5]]],
+ 'Juicy Baked Chicken Breast':[128,[['paprika',1],['garlicpow',1],['salt',2],['pepper',.25]]],
+ 'Make-Ahead Breakfast Casserole':[1,[['oil',4.5],['italseas',1],['onion',100],['garlic',2],['mushrooms',100],['spinach',30],['salt',.25],['pepper',.125],['greenonion',15]]],
+ 'Slow Roast Leg of Lamb':[158,[['salt',1.5],['pepper',.5],['oil',20],['garlic',10],['onion',110],['rosemary',3],['broth',720]]],
+ 'Chicken Tikka Masala':[99,[['garlic',9],['ginger',6],['garam',3.5],['turmeric',2],['cumin',2.5],['coriander',1],['kashmiri',2],['chili',1],['salt',2],['oil',27],['butter',2],['onion',220],['brownsugar',4],['cilantro',4]]],
+ 'Chicken Enchiladas':[64,[['creamcheese',85],['sourcream',77],['greenchiles',128],['enchsauce',567],['salt',1.25],['pepper',.25],['garlicpow',.5],['paprika',.5]]],
+ 'Prime Rib':[149,[['salt',3.5],['pepper',1.5],['rosemary',1],['fthyme',1],['garlic',6],['oil',40]]],
+ 'Chicken Shawarma':[150,[['garlic',1.25],['coriander',3],['cumin',3],['cardamom',3],['cayenne',1],['smpaprika',2],['salt',2.25],['pepper',.25],['lemon',1],['redonion',150]]]};
+MB_R.forEach(r=>{const a=MB_XI[r.n];if(!a)return;r.pg=a[0];a[1].forEach(([k,q])=>r.parts.push(['i',k,q/(r.sv||1)]))});
 ['b','m','s'].forEach(ty=>{const q=MB_R.filter(r=>r.ty===ty&&!r.mp),b=MB_R.filter(r=>r.ty===ty&&r.mp),L=[];
   for(let i=0;i<Math.max(q.length,b.length);i++){if(q[i])L.push(q[i]);if(b[i])L.push(b[i])}
   MB_T[ty]=[...L.map(r=>Object.assign(r.parts.slice(),{r})),...MB_T[ty]]});
+// one-time: meals made from a recipe before every ingredient was listed get the missing ones, sized the way the builder sizes them
+if(!M.recIng1){try{M.plans.forEach(pl=>pl.meals.forEach(m=>{const R=m.rec&&MB_R.find(r=>r.n===m.rec.n);if(!R)return;
+  const has=new Set(m.items.map(x=>String(x.n).toLowerCase())),pk=(R.parts.find(([r])=>r==='p')||[])[1],px=pk&&m.items.find(x=>x.n===FD[pk].n);
+  const sc=R.pg>0&&px?Math.min(2.5,Math.max(0.5,(+px.q||0)/R.pg)):1;
+  R.parts.forEach(([r,k,g])=>{const d=FD[k];if(r!=='i'||has.has(d.n.toLowerCase()))return;const q=d.u?Math.max(0.1,Math.round(g*sc*10)/10):Math.max(1,Math.round(g*sc)),gr=d.u?q*d.g:q;
+    const o=it(d.n,q,d.u||'g',...d.m.map(v=>Math.round(v*gr/10)/10));if(d.u)o.gpp=d.g;m.items.push(o);has.add(d.n.toLowerCase())})}))}catch(e){}M.recIng1=true;msave()}
 const MB_DIET={veg:['Vegetarian',['meat','fish']],pesc:['Pescatarian',['meat']],vegan:['Vegan',['meat','fish','dairy','egg']],df:['Dairy-free',['dairy']],gf:['Gluten-free',['gluten']],nopork:['No pork',['pork']]};
 const MB_GOAL={fat:['Lose fat','Drop body fat while keeping your muscle.'],muscle:['Build muscle','A small surplus with plenty of protein for lean gains.'],recomp:['Lose fat and build muscle','A little under maintenance with high protein while you lift.'],
   health:['Feel healthy and energized','Balanced eating at maintenance.'],perf:['Fuel my training','Extra carbs for hard workouts and sports.']};
@@ -3180,14 +3306,16 @@ const mbBan=()=>{const ban=new Set();Object.keys(MB.diet).forEach(k=>MB.diet[k]&
   return k=>{const d=FD[k];if(MB.pref[k]===2)return true;if(d.t.some(t=>ban.has(t)))return true;if(ban.has('egg')&&k==='eggs')return true;const nm=(d.n+' '+d.s).toLowerCase();return words.some(w=>nm.includes(w)||w.includes(d.s.toLowerCase()))}};
 // swap left-out foods for the closest allowed food of the same kind; null if the meal can't be made
 function mbResolve(tpl){const no=mbBan(),used=new Set();const out=[];for(const [r,k,g] of tpl){let use=k;
-  if(no(k)){if(r==='x'){continue}const grp=FD_GRP.find(G=>G.includes(k))||[];const alts=grp.filter(a=>a!==k&&!no(a)&&!used.has(a)&&(!!FD[a].u===!!FD[k].u||r!=='c')).sort((a,b)=>(MB.pref[b]===1)-(MB.pref[a]===1));use=alts[0];if(!use)return null}
+  if(no(k)){if(r==='x'||r==='i'){continue}const grp=FD_GRP.find(G=>G.includes(k))||[];const alts=grp.filter(a=>a!==k&&!no(a)&&!used.has(a)&&(!!FD[a].u===!!FD[k].u||r!=='c')).sort((a,b)=>(MB.pref[b]===1)-(MB.pref[a]===1));use=alts[0];if(!use)return null}
   used.add(use);out.push([r,use,g])}return out}
 const mbRate=(k,i)=>{const d=FD[k];return d.m[i]*(d.u?d.g:1)/100};   // per gram, or per piece for counted foods
-function mbSize(parts,T){const q={},fixed=new Set(),idx={p:1,c:2,f:3};parts.forEach(([r,k,g],i)=>{const d=FD[k];q[i]=r==='x'?g:d.u?d.lo:(d.lo+d.hi)/2;if(r==='x')fixed.add(i)});
+function mbSize(parts,T){const q={},fixed=new Set(),idx={p:1,c:2,f:3};parts.forEach(([r,k,g],i)=>{const d=FD[k];q[i]=r==='x'||r==='i'?g:d.u?d.lo:(d.lo+d.hi)/2;if(r==='x'||r==='i')fixed.add(i)});
+  // a recipe's other ingredients ('i') follow your protein portion: twice the recipe's protein per serving → twice the garlic, salt…
+  const R=parts.r,pi=parts.findIndex(([r])=>r==='p'),scl=()=>{const s=R&&R.pg>0&&pi>=0?Math.min(2.5,Math.max(0.5,q[pi]/R.pg)):1;parts.forEach(([r,k,g],i)=>{if(r==='i')q[i]=g*s})};
   const tot=j=>parts.reduce((a,[r,k],i)=>a+mbRate(k,j)*q[i],0),clamp=i=>{const d=FD[parts[i][1]];q[i]=Math.min(d.hi,Math.max(d.lo,q[i]))};
-  const solve=()=>{for(let it=0;it<80;it++)['p','c','f'].forEach(r=>{const i=parts.findIndex(([rr],ii)=>rr===r&&!fixed.has(ii));if(i<0)return;const rt=mbRate(parts[i][1],idx[r]);if(!(rt>0))return;q[i]+=(T[r]-tot(idx[r]))/rt*0.8;clamp(i)})};
+  const solve=()=>{for(let it=0;it<80;it++){scl();['p','c','f'].forEach(r=>{const i=parts.findIndex(([rr],ii)=>rr===r&&!fixed.has(ii));if(i<0)return;const rt=mbRate(parts[i][1],idx[r]);if(!(rt>0))return;q[i]+=(T[r]-tot(idx[r]))/rt*0.8;clamp(i)})}scl()};
   solve();parts.forEach(([r,k],i)=>{const d=FD[k];if(d.u&&!fixed.has(i)){q[i]=d.half?Math.round(q[i]*2)/2:Math.round(q[i]);clamp(i);fixed.add(i)}});solve();
-  parts.forEach(([r,k],i)=>{const d=FD[k];if(!d.u)q[i]=q[i]>=60?Math.round(q[i]/5)*5:Math.round(q[i])});
+  parts.forEach(([r,k],i)=>{const d=FD[k];if(!d.u)q[i]=q[i]>=60?Math.round(q[i]/5)*5:r==='i'?Math.max(1,Math.round(q[i])):Math.round(q[i]);else if(r==='i')q[i]=Math.max(0.1,Math.round(q[i]*10)/10)});
   const items=parts.map(([r,k],i)=>({k,q:q[i]})).filter(x=>x.q>0),sum=[0,1,2,3].map(j=>items.reduce((a,x)=>a+mbRate(x.k,j)*x.q,0));
   return{items,cal:sum[0],p:sum[1],c:sum[2],f:sum[3]}}
 function mbSlots(){const n=+MB.meals;return n===3?[['b','🍳 Breakfast',.3],['m','🥗 Lunch',.35],['m','🍽️ Dinner',.35]]:n===4?[['b','🍳 Breakfast',.25],['m','🥗 Lunch',.3],['m','🍽️ Dinner',.3],['s','🍎 Snack',.15]]
