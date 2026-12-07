@@ -1704,7 +1704,19 @@ if(!M.blankFix){const sig=p=>JSON.stringify(p.meals.map(m=>[m.n,m.items.map(x=>[
   M.plans.slice(1).forEach(p=>{if(first&&sig(p)===sig(first)){p.meals=['🍳 Breakfast','🍔 Lunch','🍽️ Dinner','🍎 Snack'].map(x=>({id:uid(),n:x,items:[]}));p.shop={days:7,done:{},extra:[]}}});
   M.blankFix=1;try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}setTimeout(()=>window.__sync&&window.__sync(),3000)}
 {const d=new Date(today);d.setDate(d.getDate()-90);const cut=iso(d);Object.keys(M.days).forEach(k=>{if(k<cut)delete M.days[k]})}
-const msave=()=>{try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
+// One food, one set of macros: the same food (same name and raw/cooked state) carries the same macros per gram or per piece in every plan.
+// When you change it in one plan, the others follow. The first time, the "Feel healthy" plan's numbers win (then the active plan's).
+function foodSync(){try{const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},WT=['g','oz','ml','lb','kg','tbsp','tsp','cup','cups'],K=['cal','p','c','f'];
+  const nk=x=>String(x.n||'').toLowerCase().replace(/\s*\((raw|cooked|dry|uncooked)\)\s*/g,' ').replace(/,\s*(raw|fresh|medium|large|small|whole)\s*$/,'').replace(/\s+/g,' ').trim().replace(/(\w{3,})s\b/g,'$1')+'|'+(x.st||'');
+  const base=x=>{const u=String(x.u||'').toLowerCase(),q=+x.q;if(!(q>0))return null;const b=W[u]?'g':WT.includes(u)?u:'pc',d=W[u]?q*W[u]:q,o={b,d};K.forEach(k=>o[k]=(+x[k]||0)/d);return o};
+  const G=new Map();M.plans.forEach(p=>p.meals.forEach(m=>m.items.forEach(x=>{[x,x.rot&&x.rot.food].filter(Boolean).forEach(y=>{const B=base(y);if(!B)return;const k=nk(y);if(!G.has(k))G.set(k,[]);G.get(k).push({x:y,p,B})})})));
+  const R=M.foodRef||(M.foodRef={}),same=(a,r,d)=>a.b===r.b&&K.every(k=>Math.abs(a[k]-r[k])<=0.051/d+Math.abs(r[k])*0.005+1e-9),pick=L=>L.find(e=>/feel healthy/i.test(e.p.name))||L.find(e=>e.p.id===M.active)||L[0];
+  G.forEach((L,k)=>{const ref=R[k];let src;if(!ref)src=pick(L).B;else{const ch=L.filter(e=>!same(e.B,ref,e.B.d));src=ch.length?(ch.find(e=>e.p.id===M.active)||ch[0]).B:ref}
+    const brand=(L.find(e=>e.B===src&&e.x.brand)||{}).x?.brand;
+    L.forEach(e=>{const x=e.x,B=e.B;let per=null;if(B.b===src.b)per=src;else{const gpp=+x.gpp||0;if(gpp>0&&B.b==='pc'&&src.b==='g'){per={};K.forEach(k=>per[k]=src[k]*gpp)}else if(gpp>0&&B.b==='g'&&src.b==='pc'){per={};K.forEach(k=>per[k]=src[k]/gpp)}}
+      if(per&&!same(B,{...per,b:B.b},B.d)){K.forEach(k=>x[k]=Math.round(per[k]*B.d*10)/10);delete x.pu}if(brand&&!x.brand)x.brand=brand});
+    R[k]={b:src.b};K.forEach(kk=>R[k][kk]=src[kk])})}catch(e){}}
+const msave=()=>{foodSync();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
 if(!M.tidy1){const RN=[[/^dry oats$/i,'Rolled Oats',null,'dry'],[/^tillamook greek yogurt$/i,'Tillamook Greek Yogurt'],[/^frozen fruit$/i,'Frozen Mixed Fruit'],
     [/^grandma sycamore'?s white bread$/i,"Grandma Sycamore's Home-Maid White Bread"],[/^heavy cream$/i,'Heavy Whipping Cream'],[/^85\/15 ground beef/i,'Ground Beef, 85% Lean / 15% Fat','beef','raw'],
     [/^grandma sycamore'?s hamburger buns$/i,"Grandma Sycamore's Home-Maid Hamburger Buns"],[/^ketchup$/i,'Tomato Ketchup'],[/^mustard$/i,'Yellow Mustard'],
