@@ -145,7 +145,12 @@ export default {
           if (!n) return json({ error: 'Bad item' }, 400);
           if (b.id && (sc ? /^(?:[\w%.,'()-]{1,200}\/)?\d{5,14}$/ : /^\d{5,14}$/).test(String(b.id))) { lib[n] = { id: String(b.id), qty: Math.max(1, Math.min(50, parseInt(b.qty) || 1)) }; const per = parseFloat(b.per); if (per > 0 && per <= 100000) { lib[n].per = per; lib[n].u = String(b.u || '').slice(0, 16); }
             const pr = parseFloat(b.pr); if (pr > 0 && pr <= 10000) lib[n].pr = Math.round(pr * 100) / 100;
-            const m = b.mac, mn = x => Math.max(0, Math.min(5000, +x || 0)); if (m && +m.s > 0 && +m.s <= 100000) lib[n].mac = { s: +m.s, u: String(m.u || '').slice(0, 16), cal: mn(m.cal), p: mn(m.p), c: mn(m.c), f: mn(m.f) };if (b.pn) lib[n].pn = String(b.pn).slice(0, 160); }
+            const m = b.mac, mn = x => Math.max(0, Math.min(5000, +x || 0)); if (m && +m.s > 0 && +m.s <= 100000) lib[n].mac = { s: +m.s, u: String(m.u || '').slice(0, 16), cal: mn(m.cal), p: mn(m.p), c: mn(m.c), f: mn(m.f) };if (b.pn) lib[n].pn = String(b.pn).slice(0, 160);
+            // other package sizes of the same food (e.g. a single lemon next to the 20-bag): the shopping list buys the cheapest mix that covers the amount needed
+            if (Array.isArray(b.alt)) { const idOk = sc ? /^(?:[\w%.,'()-]{1,200}\/)?\d{5,14}$/ : /^\d{5,14}$/;
+              const alt = b.alt.slice(0, 6).map(a => a && idOk.test(String(a.id)) && String(a.id) !== lib[n].id && +a.per > 0 && +a.per <= 100000 && +a.pr > 0 && +a.pr <= 10000
+                ? { id: String(a.id), per: +a.per, u: String(a.u || '').slice(0, 16), pr: Math.round(+a.pr * 100) / 100, ...(a.pn ? { pn: String(a.pn).slice(0, 160) } : {}) } : null).filter(Boolean);
+              if (alt.length) lib[n].alt = alt; } }
           else delete lib[n];
           await env.FORM_KV.put(libKey, JSON.stringify(lib));
           return json({ ok: true });
