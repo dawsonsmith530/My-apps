@@ -2280,7 +2280,7 @@ function shRender(){const b=$('#shBody');let h='';
       <div class="row" style="flex-wrap:nowrap"><label class="btn" style="flex:1;display:flex;align-items:center;justify-content:center">📷 Photo<input id="shPhoto" type="file" accept="image/*" capture="environment" hidden></label><button class="btn" style="flex:1" data-sh="typecode">Type number</button></div>
       <form id="shCode" class="add" hidden><input name="code" class="txt" inputmode="numeric" placeholder="Barcode number"><button class="btn pri">Look up</button></form>
       <button class="btn wide" data-sh="label">No barcode? Photo the Nutrition Facts</button><button class="btn wide" data-sh="back">Back to search</button>`}
-  else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),pc=pieceOf(f),units=[...(f.per||SH.sk?['g','oz']:[]),...(f.sv?['serving']:[]),...(pc?['piece']:[])];
+  else if(SH.view==='detail'){const f=SH.food,m=foodMac(f,SH.amt,SH.unit),pc=pieceOf(f),units=[...(f.per||SH.sk?['g','oz']:[]),...(f.per&&!SH.sk?['ml']:[]),...(f.sv?['serving']:[]),...(pc?['piece']:[])];
     h=`<button class="btn sm" data-sh="back">‹ Back</button><h3 style="margin:12px 0 2px;font-size:22px">${esc(SH.sk?stripSt(f.n):f.n)}</h3><p class="note" style="margin:0 0 10px">${esc(f.brand||'')}${f.sv?`${f.brand?' · ':''}1 serving = ${esc(f.sv.label)}`:''}</p>
       <div class="row" style="flex-wrap:nowrap"><input id="shAmt" class="txt" type="number" inputmode="decimal" step="any" value="${esc(SH.amt)}" style="width:92px;flex:none" aria-label="Amount">
       <div class="seg${units.length>3?' u4':''}" style="margin:0;flex:1">${units.map(u=>`<button data-sh="unit" data-u="${u}" aria-pressed="${SH.unit===u}">${u==='serving'?'servings':u==='piece'?plurU(pc.u,2):u}</button>`).join('')}</div></div>
@@ -2509,7 +2509,7 @@ function pkgOf(l,n,u){if(!l)return{per:0};const g=pkgGuess(n,u);
 const wmQty=(l,need,u,n)=>{const pk=pkgOf(l,n,u);return l&&pk.per>0&&need>0?Math.max(1,Math.ceil(need/pk.per-1e-9)):(l?l.qty||1:1)};
 // pick the unit you read off the store page: g, oz, lb, or a count (pieces, eggs, slices); FORM converts to how the plan measures it
 const WCV={g:1,ml:1,oz:28.35,lb:453.6,kg:1000};
-function wmUSel(w,u){const lu=String(u||'').toLowerCase(),wt=WTU.includes(lu),opts=[lu,...(WCV[lu]||!wt?['g','oz','lb']:[]),...(WCV[lu]?['pc']:[])].filter((o,i,a)=>a.indexOf(o)===i);
+function wmUSel(w,u){const lu=String(u||'').toLowerCase(),wt=WTU.includes(lu),opts=[lu,...(WCV[lu]||!wt?['g','ml','oz','lb']:[]),...(WCV[lu]?['pc']:[])].filter((o,i,a)=>a.indexOf(o)===i);
   return`<select class="txt" data-wm="${w}" aria-label="Unit" style="flex:1;min-width:0;max-width:150px">${opts.map(o=>`<option value="${esc(o)}">${esc(o==='pc'?'pieces (count)':o===lu&&!wt?unitLabel(u||'item',2):o)}</option>`).join('')}</select>`}
 function wmConv(v,from,u,gpp){const lu=String(u||'').toLowerCase();if(!(v>0)||!from||from===lu)return v;const wt=!!WCV[lu];
   const grams=WCV[from]?v*WCV[from]:(gpp>0?v*gpp:0);if(!grams)return null;return wt?grams/WCV[lu]:gpp>0?grams/gpp:null}
