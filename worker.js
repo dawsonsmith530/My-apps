@@ -88,6 +88,28 @@ export default {
           return json({ ok: true });
         }
       }
+      // read a store product page screenshot (Walmart / Sam's Club app): name, price, package size and any nutrition shown
+      if (url.pathname === '/api/product' && req.method === 'POST') {
+        if (!env.AI) return json({ error: 'Screenshot reading is not set up' }, 503);
+        const { image } = await req.json();
+        if (typeof image !== 'string' || !image.startsWith('data:image/') || image.length > 6e6) return json({ error: 'Bad image' }, 400);
+        const ask = 'This is a screenshot of a grocery product page (Walmart or Sam\'s Club). Reply with JSON only, no other text: {"name":string|null,"price":number|null,"size":string|null,"serving_text":string|null,"serving_size_g":number|null,"calories":number|null,"protein_g":number|null,"carbs_g":number|null,"fat_g":number|null}. name is the full product title. price is the current price in dollars for one item (not the per-unit or per-ounce price, not a crossed-out price). size is the package size or count as written, e.g. "18 ct" or "20 oz" (copy it from the title if that is where it is). The nutrition fields are per serving, only if a Nutrition Facts panel is visible. Use null for anything not shown.';
+        const messages = [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: image } }] }];
+        let out = null;
+        for (const model of ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct']) {
+          try {
+            const r = await env.AI.run(model, { messages, max_tokens: 400, temperature: 0 });
+            let t = r && (r.response ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
+            if (t && typeof t === 'object') out = t;
+            else if (typeof t === 'string') { const m = t.match(/\{[\s\S]*\}/); if (m) out = JSON.parse(m[0]); }
+            if (out) break;
+          } catch (e) {}
+        }
+        if (!out) return json({ error: "Couldn't read the screenshot" }, 422);
+        const n = (x, hi) => (x == null || x === '' || isNaN(+x)) ? null : Math.max(0, Math.min(hi, +x)), str = (x, l) => x ? String(x).slice(0, l) : null;
+        return json({ name: str(out.name, 160), price: n(out.price, 10000), size: str(out.size, 40), serving: str(out.serving_text, 40), g: n(out.serving_size_g, 5000),
+          cal: n(out.calories, 5000), p: n(out.protein_g, 5000), c: n(out.carbs_g, 5000), f: n(out.fat_g, 5000) });
+      }
       // read a Nutrition Facts label from a photo
       if (url.pathname === '/api/label' && req.method === 'POST') {
         if (!env.AI) return json({ error: 'Label reading is not set up' }, 503);
