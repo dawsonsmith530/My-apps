@@ -647,15 +647,17 @@ const nm=()=>((S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]||'';
 // adds the user's first name to the mascot's line: "Good job, Dawson!"
 const withName=m=>{const n=nm();if(!n||m.includes(n))return m;const p=(m.match(/[.!?]$/)||['!'])[0];return m.replace(/[.!?]$/,'')+`, ${n}${p}`};
 const restLine=()=>withName(dayPick(LINES.rest,'rest'));
-// Only the two original poses are in use for now. When rebuilt art arrives, add each file back here (mascot-ready.png, mascot-cheer.png, …).
-const POSE={flex:'mascot.png',ready:'mascot.png',cheer:'mascot.png',nudge:'mascot.png',encourage:'mascot.png',proud:'mascot.png',fuel:'mascot.png',think:'mascot.png',victory:'mascot.png',rest:'mascot-rest.png'};
-// coaches: each is a full set of the same poses. A coach shows up in onboarding and Settings once its art is in place (ready:true).
-// Female coach art goes in as mascot-f.png, mascot-f-ready.png, mascot-f-cheer.png … (same names with "-f").
-const COACHES={m:{label:'Him',ready:true,file:f=>f},f:{label:'Her',ready:false,file:f=>f.replace(/^mascot/,'mascot-f')}};
+// Each coach has its own picture for every mood. The bear is the main mascot (key "m", so everyone who had the old default gets him).
+// Ronald Thrump is the original person art; he only has a flex and a rest picture, so his other moods use the flex one.
+// Female coach art goes in as mascot-f.png and mascot-f-rest.png; set ready:true once it's in.
+const MOODS=['flex','ready','cheer','nudge','encourage','proud','fuel','think','victory','rest'];
+const COACHES={m:{label:'Bear',ready:true,file:m=>`bear-${m}.png`},
+  r:{label:'Ronald Thrump',ready:true,file:m=>m==='rest'?'mascot-rest.png':'mascot.png'},
+  f:{label:'Her',ready:false,file:m=>m==='rest'?'mascot-f-rest.png':'mascot-f.png'}};
 const readyCoaches=()=>Object.keys(COACHES).filter(k=>COACHES[k].ready);
 const coachK=()=>{const k=(S.profile&&S.profile.coach)||'m';return COACHES[k]&&COACHES[k].ready?k:'m'};
-const poseSrc=(mood,k=coachK())=>COACHES[k].file(POSE[mood]||'mascot.png');
-const poseImg=(mood,k)=>`<img class="masc-img" src="${poseSrc(mood,k)}" onerror="this.onerror=null;this.src='mascot.png'" alt="">`;
+const poseSrc=(mood,k=coachK())=>COACHES[k&&COACHES[k]?k:'m'].file(MOODS.includes(mood)?mood:'flex');
+const poseImg=(mood,k)=>`<img class="masc-img" src="${poseSrc(mood,k)}" onerror="this.onerror=null;this.src='${poseSrc('flex',k)}'" alt="">`;
 const dayPick=(a,k)=>{let s=0;for(const c of todayIso+k)s=(s*31+c.charCodeAt(0))>>>0;return a[s%a.length]};
 const mascotCard=(msg,mood)=>`<div class="masc ${mood}">${poseImg(mood)}<div class="bubble sm">${esc(withName(msg))}</div></div>`;
 let popT=null;function mascotPop(msg,mood){msg=withName(msg);let el=$('#mpop');if(!el){document.body.insertAdjacentHTML('beforeend','<div id="mpop" class="mpop" aria-live="polite"></div>');el=$('#mpop')}
@@ -1457,7 +1459,7 @@ function renderDay(){
     if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
     if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`;
       if(nx&&sel===todayKey&&ORDER.indexOf(nx)>i&&!(S.dswaps||[]).some(x=>x.a===sel||x.b===sel))h+=`<button class="btn sm" id="trainNow" data-nx="${nx}" style="margin:0 2px 6px">Train today: do ${FULL[nx]}'s workout</button>`}
-    if(Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="rest"><img class="masc-img rest-img" src="${poseSrc('rest')}" onerror="this.onerror=null;this.src='mascot-rest.png'" alt="Your coach relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
+    if(Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="rest"><img class="masc-img rest-img" src="${poseSrc('rest')}" onerror="this.onerror=null;this.src='${poseSrc('flex')}'" alt="Your coach relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
   }else{
     const shown=shownList(),GB=goBuilding();if(!GB){const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}
