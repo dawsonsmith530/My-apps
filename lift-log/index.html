@@ -3977,7 +3977,7 @@ function hxRender(){const b=$('#hxBody');let h='';
   b.innerHTML=h}
 document.body.insertAdjacentHTML('beforeend',`<div id="howto" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="hxTitle"><div class="mh"><h3 id="hxTitle">How to</h3><button class="ico" data-hx="close" aria-label="Close">×</button></div><div id="hxBody"></div></div></div>`);
 $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();return}const b=e.target.closest('[data-hx]');if(!b)return;const a=b.dataset.hx;
-  if(a==='gocont'){closeHow();if(!S.go.built[todayKey]){(S.go.open=S.go.open||{})[todayKey]=1;save()}const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();goTab('today');renderDay();return}
+  if(a==='gocont'){closeHow();editing=false;if(!S.go.built[todayKey]){(S.go.open=S.go.open||{})[todayKey]=1;save()}const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();goTab('today');renderDay();return}
   if(a==='gonewq'){HX.view='goname';hxRender();return}
   if(a==='budnew'){api('pair',{method:'POST'}).then(r=>{BUD={code:r.code,date:todayIso,partner:null,since:0,log:[]};budSave();hxRender();renderDay();budPoll()}).catch(er=>toast(er.message));return}
   if(a==='budjoin'){const c=($('#budCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){toast('Codes are 6 letters and numbers');return}
@@ -3986,7 +3986,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='budnote'){try{Notification.requestPermission().then(()=>hxRender())}catch(e){}return}
   if(a==='godone'){S.go.active=false;save();closeHow();renderDay();toast(`${S.go.name} is set. Change it anytime with Edit.`);return}
   if(a==='gocreate'){const nm=($('#goNm').value||'').trim();if(!nm){toast('Give your routine a name');return}captureOld();if((S.style||'gym')!=='gym')setStyle('gym');
-    S.plan=Object.fromEntries(ORDER.map(d=>[d,{label:'',ex:[]}]));S.planName=nm;S.ownPlan=true;S.go={name:nm,active:true,built:{},open:{[todayKey]:1}};save();closeHow();
+    S.plan=Object.fromEntries(ORDER.map(d=>[d,{label:'',ex:[]}]));S.planName=nm;S.ownPlan=true;S.go={name:nm,active:true,built:{},open:{[todayKey]:1}};save();closeHow();editing=false;
     const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();renderDays();goTab('today');renderDay();if(typeof renderProgress==='function')renderProgress();setTimeout(askKeep,400);toast(`${nm}: add today's first exercise`);setTimeout(()=>{const i=$('#exName');i&&i.focus()},500);return}
   if(a==='tmrgo'){const v=tmr();if(v){if(v.tEnd){v.tOff=(v.tOff||0)+(Date.now()-v.tEnd);delete v.tEnd}else v.tEnd=Date.now();save();tickTimer();hxRender()}return}
   if(a==='tmr0'){const v=tmr();if(v){v.t0=Date.now();delete v.tEnd;v.tOff=0;save();tickTimer();hxRender()}return}
