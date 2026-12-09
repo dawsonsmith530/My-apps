@@ -2581,8 +2581,13 @@ const FAM={wm:{},sc:{}};
 // Use today's price only while it's under 3 days old; after that fall back to the regular price (reg) so the budget never runs low.
 const PR_FRESH=3*864e5;
 const livePr=g=>g&&g.prAt&&Date.now()-g.prAt<PR_FRESH&&+g.pr>0?+g.pr:g&&+g.reg>0?+g.reg:g?g.pr:undefined;
-const wmLive=(l,n)=>{if(!l)return l;const f=FAM[SK().pk][wmNk(n)],sh=f&&f.id===l.id?f:Object.values(FAM[SK().pk]).find(v=>v&&v.id===l.id&&v.prAt);return sh&&sh.prAt?Object.assign({},l,{pr:livePr(sh),live:Date.now()-sh.prAt<PR_FRESH?1:0}):l};
-const wmGet=(s,k,n)=>{const own=wmOf(s)[k];if(own)return wmLive(own,n);const g=(M[SK().gk]||{})[wmNk(n)]||FAM[SK().pk][wmNk(n)];return g?wmLive({id:g.id,qty:g.qty||1,per:g.per,u:g.u,pr:g.prAt?livePr(g):g.pr,mac:g.mac,pn:g.pn,auto:1},n):null};
+// the shared library's entry for the same product fills in what your own link is missing (package size, name, label macros) and keeps its price live
+const wmLive=(l,n)=>{if(!l)return l;const f=FAM[SK().pk][wmNk(n)],sh=f&&f.id===l.id?f:Object.values(FAM[SK().pk]).find(v=>v&&v.id===l.id&&v.prAt);if(!sh)return l;
+  const o=Object.assign({},l);if(!(+o.per>0)&&+sh.per>0){o.per=sh.per;o.u=sh.u}if(!o.pn&&sh.pn)o.pn=sh.pn;if(!o.mac&&sh.mac)o.mac=sh.mac;if(!(+o.pr>0)&&+sh.pr>0)o.pr=+sh.pr;
+  return sh.prAt?Object.assign(o,{pr:livePr(sh),live:Date.now()-sh.prAt<PR_FRESH?1:0}):o};
+// an old-style link (just a product id: no size, price, name or macros, saved before links carried them) gives way to the shared library's entry for that food
+const wmBare=l=>!!l&&!(+l.per>0)&&!(+l.pr>0)&&!l.pn&&!l.mac;
+const wmGet=(s,k,n)=>{const mine=(M[SK().gk]||{})[wmNk(n)],g=mine&&!wmBare(mine)?mine:FAM[SK().pk][wmNk(n)]||mine;let own=wmOf(s)[k];if(wmBare(own)&&g&&!wmBare(g))own=null;if(own)return wmLive(own,n);return g?wmLive({id:g.id,qty:g.qty||1,per:g.per,u:g.u,pr:g.prAt?livePr(g):g.pr,mac:g.mac,pn:g.pn,auto:1},n):null};
 // Typical package sizes for counted foods, used until you enter how much 1 store item holds (shown as "est.").
 // Order matters: buns before burger patties.
 const PKG=[[/\beggs?\b/i,{wm:12,sc:24}],[/\bbuns?\b/i,{wm:8,sc:16}],[/bread|toast/i,{wm:20,sc:40}],[/bagel/i,{wm:6,sc:12}],[/patt|burgers?\b/i,{wm:12,sc:18}],[/tortilla/i,{wm:10,sc:20}]];
