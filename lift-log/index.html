@@ -1378,10 +1378,14 @@ function chgSets(n,d){const ex=S.lib[n];if(!ex)return;
 const setsRow=(ex,n)=>(ex.mob||isMob(n))&&!editing?'':`<div class="setsrow"><button class="btn sm setadd" data-act="gosadd" type="button" aria-label="Add a set to ${esc(dn(n))}">＋ Add a set</button>${ex.sets.length>1?`<button class="btn sm" data-act="gosrm" type="button" aria-label="Remove the last set of ${esc(dn(n))}">− Remove last set</button>`:''}</div>`;
 const origHtml=(ex,s)=>s.ow===''?'<i>—</i>':bwOK(ex)&&+s.ow<0?`<b>${esc(fmt(-s.ow))}</b><i>assist${s.or!==''?` × ${esc(s.or)}`:''}</i>`:`<b>${esc(bwOK(ex)?wTxt(ex,s.ow):+s.ow===0?'BW':s.ow)}</b>${s.or!==''?`<i>× ${esc(s.or)}</i>`:'<i>lb</i>'}`;
 // best reps you've done on this set at this weight (before today, same window as the Best pill). Shown small in the reps box only when today's reps are under it.
-function bestAt(ex,s){const j=ex?ex.sets.indexOf(s):-1;if(j<0||s.cr===''||s.cr==null)return null;let w=s.cw;if(w===''||w==null)return null;w=+w;const d=S.visit&&S.visit.day===sel?S.visit.date:todayIso;let b=null;
-  (ex.log||[]).forEach(x=>{if(x.date>=d||(S.bestFrom&&x.date<S.bestFrom))return;const xw=(x.w||[])[j],r=(x.r||[])[j];if(xw===''||xw==null||r===''||r==null||+xw!==w)return;if(b==null||+r>b)b=+r});
-  return b!=null&&+s.cr<b?b:null}
-const bstHtml=(ex,s)=>{const b=bestAt(ex,s);return b==null?'':`<em class="bst" aria-label="Your best at this weight is ${b}">best ${b}</em>`};
+// never done this weight on this set? estimate reps from your best on it (Epley, same math as the Best pill). Reps only, not timed moves.
+function bestAt(ex,s){const j=ex?ex.sets.indexOf(s):-1;if(j<0||s.cr===''||s.cr==null)return null;let w=s.cw;if(w===''||w==null)return null;w=+w;const d=S.visit&&S.visit.day===sel?S.visit.date:todayIso;let b=null,E=0;
+  (ex.log||[]).forEach(x=>{if(x.date>=d||(S.bestFrom&&x.date<S.bestFrom))return;const xw=(x.w||[])[j],r=(x.r||[])[j];if(xw===''||xw==null||r===''||r==null)return;
+    if(+xw===w){if(b==null||+r>b)b=+r}else E=Math.max(E,e1rmX(ex,{w:+xw,r:+r}))});
+  if(b!=null)return+s.cr<b?{n:b}:null;
+  if(!E||(ex.unit&&ex.unit!=='reps')||ex.wu)return null;const load=ex.bw?bodyLb()+w:w;if(!(load>0))return null;
+  const e=Math.min(30,Math.floor(30*(E/load-1)));return e>=1&&+s.cr<e?{n:e,est:true}:null}
+const bstHtml=(ex,s)=>{const b=bestAt(ex,s);return b==null?'':b.est?`<em class="bst" aria-label="You could likely do about ${b.n} at this weight">~${b.n} est.</em>`:`<em class="bst" aria-label="Your best at this weight is ${b.n}">best ${b.n}</em>`};
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig${s.ow===''?' none':''}">${origHtml(ex,s)}</span>
