@@ -118,6 +118,26 @@ async function refreshWmPrices(env) {
       for (const it of ((await r.json()).items || [])) { const w = wmItem(it); if (w.pr > 0) got[w.id] = w; }
     } catch (e) { failed++; }
   }
+  // Fresh meat, produce, herbs and some frozen items aren't returned by item-id lookups, but Walmart's search does list them.
+  // For those, search by the saved product name and take the result with the same item id. Up to 30 a day, ones never refreshed first.
+  const miss = Object.values(lib0).filter(v => v && /^\d{5,14}$/.test(v.id) && !got[v.id] && v.pn)
+    .sort((a, b) => (a.prAt || 0) - (b.prAt || 0)).filter((v, i, a) => a.findIndex(x => x.id === v.id) === i).slice(0, 30);
+  let searched = 0;
+  for (const v of miss) {
+    // drop our own notes from the name: "(≈340 g cooked)", "(~2.25 lb, $7.97/lb …)"
+    const q = String(v.pn).replace(/\([^)]*[≈~$][^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!q) continue;
+    await new Promise(r => setTimeout(r, 1000)); calls++;
+    try {
+      const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&numItems=25`, { headers: await wmHeaders(env) });
+      if (!r.ok) { failed++; continue; }
+      const it = ((await r.json()).items || []).find(x => String(x.itemId) === String(v.id));
+      if (!it) continue;
+      const w = wmItem(it);
+      // sold-by-weight items can list a per-lb price; only trust a price in line with the saved package price
+      if (w.pr > 0 && (!(+v.pr > 0) || (w.pr >= v.pr * 0.5 && w.pr <= v.pr * 2))) { got[w.id] = w; searched++; }
+    } catch (e) { failed++; }
+  }
   // re-read just before writing so edits made during the refresh aren't lost
   const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}, now = Date.now(); let updated = 0;
   for (const v of Object.values(lib)) {
@@ -128,7 +148,7 @@ async function refreshWmPrices(env) {
     updated++;
   }
   if (updated) await env.FORM_KV.put('wmlib', JSON.stringify(lib));
-  return { foods: Object.keys(lib).length, products: ids.length, updated, calls, failed, at: now };
+  return { foods: Object.keys(lib).length, products: ids.length, updated, bySearch: searched, calls, failed, at: now };
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
