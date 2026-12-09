@@ -4114,7 +4114,7 @@ function startWeight(n){const pr=S.profile;if(!pr||!pr.weight)return'';const s=n
 const profDone=()=>!!(S.profile&&S.profile.age&&S.profile.weight);
 function profHtml(){const p=S.profile||{},seg=(k,opts,cur)=>`<div class="seg${k==='goal'?' g2':''}" style="margin:4px 0 10px">${Object.entries(opts).map(([v,l])=>`<button type="button" data-pf="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
   const lastW=(()=>{const b=[...S.bw].sort((a,c)=>a.date<c.date?-1:1);return!S.sample&&b.length?b[b.length-1].w:''})();
-  return`${S.fresh&&!S.profile?`<button class="btn wide pri" type="button" id="pfSignIn">Have an account? Sign in</button><button class="btn wide" type="button" id="pfRestore">Restore from a backup file</button>`:''}<p class="note" style="margin:0 0 10px">This sets your starting rep ranges and suggested weights. Once you log sets, the app learns from your own numbers instead.</p>
+  return`${S.fresh&&!S.profile&&!(()=>{try{return JSON.parse(localStorage.getItem('form-acct')).token}catch(e){}})()?`<button class="btn wide pri" type="button" id="pfSignIn">Have an account? Sign in</button><button class="btn wide" type="button" id="pfRestore">Restore from a backup file</button>`:''}<p class="note" style="margin:0 0 10px">This sets your starting rep ranges and suggested weights. Once you log sets, the app learns from your own numbers instead.</p>
     <label class="lbl" for="pfName" style="margin-top:0">First name</label><input class="txt" id="pfName" maxlength="20" autocomplete="given-name" placeholder="So the coach knows what to call you" value="${esc(p.name||'')}" style="margin-bottom:10px">
     <div class="eg"><label class="w2"><small>Age</small><input id="pfAge" type="number" inputmode="numeric" value="${esc(p.age||'')}"></label>
     <label class="w2"><small>Weight (lb)</small><input id="pfW" type="number" inputmode="decimal" value="${esc(p.weight||lastW)}"></label>
@@ -4512,7 +4512,7 @@ if(S.dswaps&&S.dswaps.some(x=>todayIso>x.until)){if(S.visit)commitVisit();unswap
 if(S.visit&&(S.visit.date!==todayIso||S.visit.day!==sel))commitVisit();if(!S.visit)startVisit();
 {const v=S.visit;Object.values(S.lib).forEach(ex=>(ex.log||[]).forEach(x=>{if(x.live&&!(v&&x.live===v.id))delete x.live}))}
 // ---------- factory reset ----------
-function factoryReset(keep){localStorage.removeItem('form-acct');const imports=S.imports||[];
+function factoryReset(keep){try{const a=JSON.parse(localStorage.getItem('form-acct'));if(a&&a.token){a.dirty=true;localStorage.setItem('form-acct',JSON.stringify(a))}}catch(e){}const imports=S.imports||[];
   {const G=(S.style&&S.style!=='gym'&&S.plans&&S.plans.gym)?S.plans.gym:S.plan,names=new Set();Object.values(G).forEach(d=>d.ex.forEach(n=>{names.add(n);((S.lib[n]||{}).alts||[]).forEach(a=>names.add(a))}));
    if(names.size){const lib={};names.forEach(n=>{const e=S.lib[n];if(e)lib[n]={n:e.sets.length,rr:e.rr,alts:(e.alts||[]).filter(a=>names.has(a)),sec:e.sec}});
      S.tpl={days:Object.fromEntries(Object.entries(G).filter(([d,x])=>x.ex.length).map(([d,x])=>[d,{label:x.label,ex:x.ex.slice()}])),lib}}}
@@ -4630,52 +4630,64 @@ let syncT=null,syncing=false;
 async function pushNow(){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;syncing=true;
   // keepalive lets a save finish while the app closes, but browsers refuse keepalive bodies over 64 KB, so big backups go as a normal request
   try{const body=bkText();const d=await api('data',{method:'PUT',body,keepalive:body.length<60000});AC.at=d.updated;AC.dirty=false;AC.err='';acSave();acctUi()}
-  catch(e){if(e.status===401){AC.token=null}else AC.err=e.message||'Couldn’t reach the server';acSave();acctUi()}finally{syncing=false}}
+  catch(e){if(e.status===401){AC.token=null;acGate()}else AC.err=e.message||'Couldn’t reach the server';acSave();acctUi()}finally{syncing=false}}
 window.__sync=()=>{if(!AC||!AC.token||!acReady)return;if(!AC.dirty){AC.dirty=true;acSave()}clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AC&&AC.dirty)pushNow()});
 // new day while FORM sat open in the background (iPhone keeps home-screen apps paused): reload so logging goes to the right date.
 // An open workout is saved under the day it started (commitVisit on load).
 const dayCheck=()=>{if(iso(new Date())!==todayIso){try{save();msave()}catch(e){}location.reload()}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});window.addEventListener('focus',dayCheck);window.addEventListener('pageshow',dayCheck);setInterval(dayCheck,60000);
-async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){AC.at=d.updated;acSave();bkApply(JSON.stringify(d.data))}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi()}}acReady=true}
+async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){AC.at=d.updated;acSave();bkApply(JSON.stringify(d.data))}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi();acGate()}}acReady=true}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
   b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
    :AC&&AC.user?`<p class="note" style="margin:0 2px 8px">Signed out of <b>${esc(AC.user)}</b>. Sign in again to keep syncing.</p><button class="btn wide pri" id="acIn">Sign in</button>`
    :`<button class="btn wide" id="acIn">Sign in or create account</button><p class="note">Keeps a copy of your workouts, meals and weigh-ins online. Delete the app or get a new phone, sign in, and it all comes back.</p>`}
 function openAcct(mode){AC_MODE=mode||'in';const el=$('#acct');el.hidden=false;document.body.style.overflow='hidden';acRender()}
-let AC_MODE='in',AC_PEND=null;
-function acRender(err){const b=$('#acBody');$('#acTitle').textContent=AC_MODE==='choose'?'Which data?':AC_MODE==='up'?'Create account':'Sign in';
+let AC_MODE='in',AC_PEND=null,AC_REQ=false,AC_AFTER=null;
+// an account is required: nobody uses FORM without one, so nothing lives only on the phone where it can be lost.
+const acNeed=()=>!AC||!AC.token;
+const hasLocal=()=>!(S.fresh&&!S.profile);
+function acGate(then){if(then)AC_AFTER=then;if(!acNeed())return;AC_REQ=true;const ob=$('#ob');if(ob)ob.hidden=true;openAcct(AC&&AC.user?'in':'up')}
+function acRender(err){const b=$('#acBody');$('#acTitle').textContent=AC_MODE==='choose'?'Which data?':AC_MODE==='up'?'Create account':'Sign in';$('#acClose').hidden=AC_REQ;
+  const why=AC_REQ&&AC_MODE!=='choose'?`<p class="note" style="margin:0 2px 12px">${AC&&AC.user&&AC_MODE==='in'?`Sign in to keep using FORM. Changes on this phone are kept and sync once you’re back in.`:`FORM needs an account so your workouts, meals and weigh-ins are always backed up. Delete the app or get a new phone, sign in, and it all comes back.`}${AC_MODE==='up'&&hasLocal()&&!(AC&&AC.user)?` <b>Everything already on this phone moves into your new account.</b>`:''}</p>`:'';
   if(AC_MODE==='choose'){const P=AC_PEND;b.innerHTML=`<p class="note" style="margin:0 2px 12px">Your account already has saved data (last saved ${ago(P.updated)}). Which do you want on this phone?</p>
     <button class="btn wide pri" id="acUseCloud">Use my saved account data</button><button class="btn wide" id="acUseLocal">Keep this phone's data and replace the saved copy</button>`;return}
-  b.innerHTML=`<label class="lbl" for="acUser">Username</label><input class="txt" id="acUser" autocapitalize="none" autocorrect="off" autocomplete="username" maxlength="24" value="${esc(AC&&AC.user||'')}">
+  b.innerHTML=why+`<label class="lbl" for="acUser">Username</label><input class="txt" id="acUser" autocapitalize="none" autocorrect="off" autocomplete="username" maxlength="24" value="${esc(AC&&AC.user||'')}">
     <label class="lbl" for="acPass">Password</label><input class="txt" id="acPass" type="password" autocomplete="${AC_MODE==='up'?'new-password':'current-password'}" maxlength="200">
     ${err?`<p class="note" style="color:#ff7a84;margin:8px 2px 0">${esc(err)}</p>`:''}
     <button class="btn wide pri" id="acGo" style="margin-top:12px">${AC_MODE==='up'?'Create account':'Sign in'}</button>
     <button class="btn wide" id="acFlip">${AC_MODE==='up'?'I already have an account':'New here? Create an account'}</button>
     <p class="note">${AC_MODE==='up'?'Pick a username (3–24 letters or numbers) and a password of 6+ characters. Each person in the family makes their own account; nobody can see anyone else’s data.':'Use the username and password you created in FORM.'}</p>`}
-const closeAcct=()=>{$('#acct').hidden=true;document.body.style.overflow='';obResume()};
+const closeAcct=()=>{if(acNeed()){AC_REQ=true;acRender();return}AC_REQ=false;$('#acct').hidden=true;document.body.style.overflow='';obResume();const f=AC_AFTER;AC_AFTER=null;if(f)f()};
 async function acGo(){const user=$('#acUser').value.trim().toLowerCase(),pass=$('#acPass').value,btn=$('#acGo');btn.disabled=true;btn.textContent='One sec…';
-  try{const r=await api(AC_MODE==='up'?'signup':'login',{method:'POST',body:JSON.stringify({user,pass})});AC={user:r.user,token:r.token,at:0,dirty:false};acSave();
+  try{const prev=AC||{},r=await api(AC_MODE==='up'?'signup':'login',{method:'POST',body:JSON.stringify({user,pass})});const same=prev.user===r.user;
+    AC={user:r.user,token:r.token,at:same?prev.at||0:0,dirty:same&&!!prev.dirty};acSave();
     const d=await api('data');
-    if(d.data){const blank=!!S.fresh&&!S.profile;if(blank){AC.at=d.updated;acSave();closeAcct();bkApply(JSON.stringify(d.data));return}AC_PEND=d;AC_MODE='choose';acRender();return}
+    // someone else used this phone before: start them clean (or with their own saved data), never with the last person's
+    if(prev.user&&!same){if(d.data){AC.at=d.updated;acSave();AC_REQ=false;$('#acct').hidden=true;bkApply(JSON.stringify(d.data));return}
+      ['liftlog-meals-v1','form-buddy'].forEach(k=>localStorage.removeItem(k));localStorage.removeItem(KEY);toast(AC_MODE==='up'?'Account created':'Signed in');setTimeout(()=>location.reload(),500);return}
+    // same person, and the saved copy hasn't changed since this phone last synced: just send this phone's changes
+    if(same&&d.data&&d.updated<=(prev.at||0)){await pushNow();closeAcct();acctUi();renderDay();toast('Signed in. You’re backed up');return}
+    if(d.data){const blank=!!S.fresh&&!S.profile;if(blank){AC.at=d.updated;acSave();AC_REQ=false;$('#acct').hidden=true;bkApply(JSON.stringify(d.data));return}AC_PEND=d;AC_MODE='choose';acRender();return}
     await pushNow();closeAcct();acctUi();renderDay();toast(AC_MODE==='up'?'Account created. You’re backed up':'Signed in. You’re backed up')}
   catch(e){acRender(e.message)}}
 $('#acct').addEventListener('click',async e=>{const id=e.target.id;
-  if(id==='acct'||id==='acClose')closeAcct();
+  if((id==='acct'||id==='acClose')&&!AC_REQ)closeAcct();
   else if(id==='acGo')acGo();
   else if(id==='acFlip'){AC_MODE=AC_MODE==='up'?'in':'up';acRender()}
-  else if(id==='acUseCloud'){AC.at=AC_PEND.updated;acSave();closeAcct();bkApply(JSON.stringify(AC_PEND.data))}
+  else if(id==='acUseCloud'){AC.at=AC_PEND.updated;acSave();AC_REQ=false;$('#acct').hidden=true;bkApply(JSON.stringify(AC_PEND.data))}
   else if(id==='acUseLocal'){await pushNow();closeAcct();acctUi();toast('Saved this phone’s data to your account')}});
 $('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='acPass')acGo()});
 document.addEventListener('click',e=>{const id=e.target.id;
   if(id==='acIn'){$('#settings').hidden=true;openAcct(AC&&AC.user?'in':'up')}
   else if(id==='acSync'){pushNow().then(()=>toast(AC&&AC.token&&!AC.dirty?'Synced':'Sync failed. Try again in a minute'))}
-  else if(id==='acOut'){if(AC.dirty)pushNow();AC={user:AC.user};acSave();acctUi();toast('Signed out')}
+  else if(id==='acOut'){const go=()=>{AC={user:AC.user,at:AC.at,dirty:AC.dirty};acSave();acctUi();$('#settings').hidden=true;acGate();toast('Signed out')};if(AC.dirty)pushNow().then(go);else go()}
   else if(id==='pfSignIn'){$('#profile').hidden=true;openAcct('in')}});
 acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
-$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour)setTimeout(()=>openTour(0),400);
+$('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
+acGate();
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>
