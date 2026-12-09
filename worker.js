@@ -77,8 +77,17 @@ async function fdcByUpc(env, upc) {
   if (!f) return null;
   const get = re => { const x = (f.foodNutrients || []).find(n => re.test(n.nutrientName) && !/kj/i.test(n.unitName)); return x ? +x.value : 0; };
   const u = /ml/i.test(f.servingSizeUnit || '') ? 'mL' : 'g';
-  return { src: 'usda', fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
-    serving: f.servingSize ? `${f.householdServingFullText || ''} (${f.servingSize} ${u})`.trim() : null, published: f.publishedDate || null };
+  return macOk({ src: 'usda', fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
+    serving: f.servingSize ? `${f.householdServingFullText || ''} (${f.servingSize} ${u})`.trim() : null, published: f.publishedDate || null });
+}
+// Label sanity check: calories should roughly match 4 x protein + 4 x carbs + 9 x fat.
+// A missing calorie value is filled from the macros; a big mismatch (e.g. dry-rice calories with cooked-rice carbs) is rejected.
+function macOk(m) {
+  if (!m) return null;
+  const calc = 4 * m.p + 4 * m.c + 9 * m.f;
+  if (!(m.cal > 0)) { if (calc > 0) m.cal = Math.round(calc * 10) / 10; return m; }
+  if (calc > 0 && Math.abs(calc - m.cal) > Math.max(30, 0.25 * m.cal)) return null;
+  return m;
 }
 // backup when USDA doesn't have the barcode: Open Food Facts (free, no key), per 100 g / 100 mL
 async function offByUpc(upc) {
@@ -90,8 +99,8 @@ async function offByUpc(upc) {
   // only trust a complete label: calories, protein, carbs and fat all present (partial entries showed 0 g protein for eggs)
   if (!n || ['energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g'].some(k => n[k] == null || n[k] === '')) return null;
   if (+n['energy-kcal_100g'] > 50 && +n.proteins_100g + +n.carbohydrates_100g + +n.fat_100g === 0) return null;
-  return { src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
-    cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null };
+  return macOk({ src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
+    cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null });
 }
 // Refresh live Walmart prices for every food in the shared library (wmlib): 20 items per API call, so ~150 foods = 8 calls.
 // Each entry gets pr (today's price), reg (regular-price guess) and prAt (when it was checked). The app only trusts pr while it's fresh.
