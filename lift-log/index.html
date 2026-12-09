@@ -1416,9 +1416,9 @@ const focDate=()=>S.visit&&S.visit.day===sel?S.visit.date:todayIso;
 function exState(n){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=focDate();
   if(ex.mob||isMob(n))return{st:((S.mobDone||{})[d]||{})[n]?'done':'todo'};
   const ok=v=>v!==''&&v!=null,k=ex.sets.length,LL=(ex.log||[]).filter(x=>x.date===d),L=LL.length?{w:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.w||[])[j]));return e?e.w[j]:''}),r:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.r||[])[j]));return e?e.r[j]:''})}:null;
-  if(!L)return{st:'todo'};const nd=ex.sets.filter((_,j)=>ok((L.w||[])[j])&&ok((L.r||[])[j])).length;
+  if(!L)return{st:'todo',ds:ex.sets.map(()=>false)};const ds=ex.sets.map((_,j)=>ok((L.w||[])[j])&&ok((L.r||[])[j])),nd=ds.filter(Boolean).length;
   let top=null;ex.sets.forEach((_,j)=>{const w=(L.w||[])[j],r=(L.r||[])[j];if(ok(w)&&ok(r)&&(!top||+w>+top.w))top={w,r}});
-  return{st:nd>=k?'done':nd||(L.w||[]).some(ok)?'part':'todo',nd,k,top}}
+  return{st:nd>=k?'done':nd||(L.w||[]).some(ok)?'part':'todo',nd,k,top,ds}}
 function focOpen(shown,AR){if(S.showAll||editing)return null;const v=S.visit&&S.visit.day===sel?S.visit:null;let cur=v&&v.foc;
   if(!cur||!shown.includes(cur))cur=shown.find(n=>exState(n).st!=='done')||null;
   const set=new Set();if(cur){set.add(cur);const tg=AR.tags[cur];if(tg&&shown.includes(tg[2]))set.add(tg[2])}return{cur,set}}
@@ -4047,7 +4047,7 @@ $('#wkTimer').addEventListener('click',()=>{HX.view='timer';HX.name='';openHX()}
 function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit,T=(v.sets||{})[n]||{},ok=x=>x!==''&&x!=null;
   if(T[j]){delete T[j];if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
   if(!ok(st.cw)||!ok(st.cr)){toast('Enter the weight and reps first');return}
-  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);budSend(n,j,true);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${fmt(+st.cw)} × ${st.cr}`)}
+  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);budSend(n,j,true);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${fmt(+st.cw)} × ${st.cr}`);if(typeof ssJump==='function')ssJump(n,j)}
 {let t=null,sx=0,sy=0,swallow=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .n.holding').forEach(x=>x.classList.remove('holding'))};
   day.addEventListener('pointerdown',e=>{const o=e.target.closest('.set .n');if(!o||editing)return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;sx=e.clientX;sy=e.clientY;o.classList.add('holding');
     t=setTimeout(()=>{t=null;o.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);swallow=true;setTimeout(()=>swallow=false,700);toggleSetLog(exAt(+el.dataset.i),+row.dataset.s)},800)});
@@ -4526,8 +4526,23 @@ const inEx=n=>{const a=document.activeElement;return!!(a&&a.closest&&a.closest('
 function tryAdvance(n){if(editing||S.showAll)return;if(inEx(n)){advPend=n;return}advPend=null;
   if(exState(n).st!=='done')return;const shown=shownList(),AR=arrange(),pr=(AR.tags[n]||[])[2];if(pr&&shown.includes(pr)&&exState(pr).st!=='done')return;
   const v=S.visit;if(v&&v.foc&&v.foc!==n&&v.foc!==pr)return;const nx=focNext(n,shown);if(nx)focGo(nx)}
-$('#day').addEventListener('change',e=>{const t=e.target;if(editing||S.showAll||!t.matches||!t.matches('input[data-k=cr],input[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;
-  const n=exAt(+el.dataset.i);setTimeout(()=>tryAdvance(n),700)});
+// supersets: finishing a set jumps to the same set of the paired exercise, then back (A1, B1, A2, B2, … to the end).
+// Uneven set counts just skip the missing ones. Each set jumps only the first time it's filled, so fixing a number later stays put.
+function ssNext(n,j){if(editing)return null;const tg=arrange().tags[n],shown=shownList();if(!tg||!shown.includes(tg[2])||skipMap()[tg[2]])return null;
+  const a=tg[1]===1?n:tg[2],b=tg[1]===1?tg[2]:n,A=S.lib[a],B=S.lib[b];if(!A||!B||A.mob||B.mob||isMob(a)||isMob(b))return null;
+  const da=exState(a).ds||[],db=exState(b).ds||[],seq=[];for(let i=0;i<Math.max(A.sets.length,B.sets.length);i++){if(i<A.sets.length)seq.push([a,i,da[i]]);if(i<B.sets.length)seq.push([b,i,db[i]])}
+  const p=seq.findIndex(x=>x[0]===n&&x[1]===j),nx=seq.slice(p+1).find(x=>!x[2])||seq.slice(0,Math.max(p,0)).find(x=>!x[2]);return nx?{n:nx[0],j:nx[1]}:null}
+function ssJump(n,j){const v=S.visit;if(!v||v.day!==sel)return false;const key=n+'#'+j;v.ssj=v.ssj||{};if(v.ssj[key])return false;
+  const st=(S.lib[n]||{sets:[]}).sets[j],ok=x=>x!==''&&x!=null;if(!st||!ok(st.cw)||!ok(st.cr))return false;
+  const to=ssNext(n,j);if(!to)return false;v.ssj[key]=1;save();
+  const i=shownList().indexOf(to.n),row=document.querySelector(`#day .ex[data-i="${i}"] .set[data-s="${to.j}"]`);if(!row)return false;
+  if(document.activeElement&&row.contains(document.activeElement))return true;
+  const w=row.querySelector('input[data-k=cw]'),r=row.querySelector('input[data-k=cr]'),f=w&&w.value===''?w:r;
+  if(f){try{f.focus({preventScroll:true})}catch(x){f.focus()}}
+  row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash');row.scrollIntoView({block:'center',behavior:'smooth'});
+  toast(`⇄ ${dn(to.n)} · set ${to.j+1}`);return true}
+$('#day').addEventListener('change',e=>{const t=e.target;if(editing||!t.matches||!t.matches('input[data-k=cr],input[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;
+  const n=exAt(+el.dataset.i);ssJump(n,+t.closest('[data-s]').dataset.s);if(S.showAll)return;setTimeout(()=>tryAdvance(n),700)});
 $('#day').addEventListener('focusout',e=>{const t=e.target;if(advPend==null||!t.matches||!t.matches('input[data-k=cr],input[data-k=cw]'))return;const el=t.closest('.ex');if(!el||exAt(+el.dataset.i)!==advPend)return;
   const n=advPend;setTimeout(()=>{if(advPend!==n)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#day .ex')&&!inEx(n)){advPend=null;return}tryAdvance(n)},700)});
 function renderAll(){if(typeof tmrAway==='function'){tmrAway();setTimeout(tickTimer,0)}renderDays();renderDay();renderMeals();renderProgress();renderBody();renderGym();gymTabUi();sampleUI();renderHome()}
