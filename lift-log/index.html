@@ -770,8 +770,8 @@ function sciHtml(){const pr=S.profile||{},g0=(S.sci&&S.sci.goal)||(SCI_GOALS[pr.
   ${weekHtml(days,row)}
   <button class="btn wide pri" data-hx="suse"${okN?'':' disabled'}>Use this plan</button>`}
 function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>'';
-  const sv=(S.saved||[]),cap1=t=>t[0].toUpperCase()+t.slice(1),mine=hasEx(S.plan)||sv.length?`<span class="cap" style="margin:2px 0 6px">Your plans</span>`+
-    (hasEx(S.plan)?`<div class="row" style="gap:6px;flex-wrap:nowrap"><div class="styopt" aria-pressed="true" style="flex:1"><b>★ ${esc(S.planName||'My plan')}</b> <span style="color:var(--ok);font-size:12px;font-weight:700">PRIMARY</span>${S.ownPlan?' <span class="yours">YOURS</span>':''}<small>${esc(cap1(originName(S.style)))}</small></div><button class="ico" data-hx="ren" aria-label="Rename your primary plan">✎</button></div>`:'')+
+  const sv=(S.saved||[]),cap1=t=>t[0].toUpperCase()+t.slice(1),mine=hasEx(S.plan)||S.planName||sv.length?`<span class="cap" style="margin:2px 0 6px">Your plans</span>`+
+    (hasEx(S.plan)||S.planName?`<div class="row" style="gap:6px;flex-wrap:nowrap"><div class="styopt" aria-pressed="true" style="flex:1"><b>★ ${esc(S.planName||'My plan')}</b> <span style="color:var(--ok);font-size:12px;font-weight:700">PRIMARY</span>${S.ownPlan?' <span class="yours">YOURS</span>':''}<small>${esc(cap1(originName(S.style)))}</small></div><button class="ico" data-hx="ren" aria-label="Rename your primary plan">✎</button></div>`:'')+
     sv.map(x=>`<button class="styopt" data-hx="popt" data-id="${x.id}"><b>${x.own?'★ ':''}${esc(savedName(x))}</b>${x.own?' <span class="yours">YOURS</span>':''}<small>${esc(cap1(originName(x.from)))} · saved ${nice(x.date)} · tap for options</small></button>`).join('')+`<span class="cap" style="margin:14px 0 6px">Start something new</span>`:'';
   return mine+`<p class="note" style="margin:0 2px 12px">How do you want to train? You can switch anytime.</p>
   <button class="styopt" data-hx="mode" data-v="sci"><b>Let AI build it</b>${on(cur==='p:sci')}<small>A science-based plan built around your goals.</small></button>
@@ -968,19 +968,19 @@ const originName=st=>!st||st==='gym'?'built by you':`based on ${styName(st)}`;
 const hasEx=pl=>!!pl&&Object.values(pl).some(d=>d&&d.ex&&d.ex.length);
 // ---- switching plans: ask whether to keep the old one as a saved plan ----
 let pendKeep=null;
-function captureOld(){if(HX.first||!hasEx(S.plan))return;pendKeep={from:S.style||'gym',plan:JSON.parse(JSON.stringify(S.plan)),sig:JSON.stringify(S.plan),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan}}
+function captureOld(){if(HX.first||!hasEx(S.plan))return;pendKeep={from:S.style||'gym',plan:JSON.parse(JSON.stringify(S.plan)),sig:JSON.stringify(S.plan),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan,go:S.go?JSON.parse(JSON.stringify(S.go)):null}}
 function askKeep(){const k=pendKeep;if(!k)return;if(JSON.stringify(S.plan)===k.sig){pendKeep=null;return}
   if(S.plans&&k.from!==S.style){delete S.plans[k.from];if(S.plansLib)delete S.plansLib[k.from]}   // the old plan lives in Your plans from here on
   HX.view='keep';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()}
 // new plan becomes primary; the old primary is kept as a secondary plan (never silently deleted)
-function keepPrimary(){const k=pendKeep;pendKeep=null;if(!k)return;(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx,lib:k.lib,own:!!k.own});S.planName='';S.ownPlan=false;save()}
+function keepPrimary(){const k=pendKeep;pendKeep=null;if(!k)return;(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx,lib:k.lib,own:!!k.own,go:k.go||null});S.planName='';S.ownPlan=false;save()}
 // keep the old plan as primary; the new one is saved as a secondary plan
 function keepSecondary(){const k=pendKeep;pendKeep=null;if(!k)return;if(S.visit){commitEx(S.visit.cur);commitVisit()}
   (S.saved=S.saved||[]).unshift({id:uid(),from:S.style,date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:'',rx:rxOf(S.plan),lib:S.lib,own:false});
   S.plans=S.plans||{};delete S.plans[S.style];S.plan=k.plan;S.lib=k.lib||{};ensureLibFor(S.plan);S.style=k.from;S.planName=k.name||'';S.ownPlan=!!k.own;S.swap=null;S.visit=null;applyRx(k.rx);save()}
 function restoreSaved(id){const L=S.saved||[],i=L.findIndex(x=>x.id===id);if(i<0)return;const sv=L[i];if(S.visit){commitEx(S.visit.cur);commitVisit()}
-  if(hasEx(S.plan))L[i]={id:uid(),from:S.style||'gym',date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan};else L.splice(i,1);
-  S.plans=S.plans||{};delete S.plans[sv.from];S.plan=JSON.parse(JSON.stringify(sv.plan));S.lib=sv.lib||{};S.style=sv.from;S.planName=sv.name||'';S.ownPlan=!!sv.own;S.swap=null;S.visit=null;
+  if(hasEx(S.plan)||(S.ownPlan&&S.planName))L[i]={id:uid(),from:S.style||'gym',date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan,go:S.go?JSON.parse(JSON.stringify(S.go)):null};else L.splice(i,1);
+  S.plans=S.plans||{};delete S.plans[sv.from];S.plan=JSON.parse(JSON.stringify(sv.plan));S.lib=sv.lib||{};S.style=sv.from;S.planName=sv.name||'';S.ownPlan=!!sv.own;S.go=sv.go?JSON.parse(JSON.stringify(sv.go)):(S.go&&S.go.name===sv.name&&sv.name?S.go:null);S.swap=null;S.visit=null;
   ORDER.forEach(d=>{(S.plan[d]||{ex:[]}).ex.forEach(n=>{if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:undefined,real:true}})});applyRx(sv.rx);save()}
 const baseShown=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(skillCur(n),day,date));
 // ---- session length + supersets ----
@@ -3987,7 +3987,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='godone'){S.go.active=false;save();closeHow();renderDay();toast(`${S.go.name} is set. Change it anytime with Edit.`);return}
   if(a==='gocreate'){const nm=($('#goNm').value||'').trim();if(!nm){toast('Give your routine a name');return}captureOld();if((S.style||'gym')!=='gym')setStyle('gym');
     S.plan=Object.fromEntries(ORDER.map(d=>[d,{label:'',ex:[]}]));S.planName=nm;S.ownPlan=true;S.go={name:nm,active:true,built:{},open:{[todayKey]:1}};save();closeHow();editing=false;
-    const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();renderDays();goTab('today');renderDay();if(typeof renderProgress==='function')renderProgress();{const k=pendKeep;pendKeep=null;if(k){if(S.plans&&k.from!==S.style){delete S.plans[k.from];if(S.plansLib)delete S.plansLib[k.from]}(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx,lib:k.lib,own:!!k.own});save()}}toast(`${nm}: add today's first exercise`);setTimeout(()=>{const i=$('#exName');i&&i.focus()},500);return}
+    const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();renderDays();goTab('today');renderDay();if(typeof renderProgress==='function')renderProgress();{const k=pendKeep;pendKeep=null;if(k){if(S.plans&&k.from!==S.style){delete S.plans[k.from];if(S.plansLib)delete S.plansLib[k.from]}(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx,lib:k.lib,own:!!k.own,go:k.go||null});save()}}toast(`${nm}: add today's first exercise`);setTimeout(()=>{const i=$('#exName');i&&i.focus()},500);return}
   if(a==='tmrgo'){const v=tmr();if(v){if(v.tEnd){v.tOff=(v.tOff||0)+(Date.now()-v.tEnd);delete v.tEnd}else v.tEnd=Date.now();save();tickTimer();hxRender()}return}
   if(a==='tmr0'){const v=tmr();if(v){v.t0=Date.now();delete v.tEnd;v.tOff=0;save();tickTimer();hxRender()}return}
   if(a==='tmroff'){S.noTimer=1;save();tickTimer();timerUp();closeHow();toast('Timer hidden. Turn it back on in Settings.');return}
