@@ -1502,7 +1502,7 @@ function renderDay(){Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
     const opts=Object.keys(S.lib).filter(n=>!p.ex.includes(n));
     h+=`<form class="add" id="addEx"><input id="exName" list="libList" placeholder="Add a workout, e.g. Incline press" aria-label="Workout name" autocomplete="off"><button class="btn pri">Add</button></form>
       <datalist id="libList">${opts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-      <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button><button class="btn wide" id="browseProgs" type="button">⭐ Use a ready-made routine instead</button>
+      <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length&&goOn()&&!S.go.built[sel]){h+=goAddHtml()
   }else if(!p.ex.length){
