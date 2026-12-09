@@ -1633,7 +1633,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.id==='goOpen'||t.id==='goMore'){(S.go.open=S.go.open||{})[sel]=1;delete S.go.built[sel];save();goSearch=false;renderDay();return}
-  if(t.id==='goAddBtn'){goSearch=true;renderDay();const x=$('#goQ');if(x){x.focus();x.scrollIntoView({block:'center',behavior:'smooth'})}return}
+  if(t.id==='goAddBtn'){goSearch=true;renderDay();loadEx().then(()=>{const q=$('#goQ'),r=$('#goRes');if(q&&r)r.innerHTML=goResHtml(q.value)}).catch(()=>{});const x=$('#goQ');if(x){x.focus();x.scrollIntoView({block:'center',behavior:'smooth'})}return}
   if(t.id==='goX'){goSearch=false;renderDay();return}
   {const g=t.closest('[data-goadd]');if(g){addExName(g.dataset.goadd);return}}
   if(t.id==='goRest'){S.go.built[sel]='rest';save();renderDays();renderDay();toast(`${FULL[sel]} is a rest day in ${S.go.name}`);return}
