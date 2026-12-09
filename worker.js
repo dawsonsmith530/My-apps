@@ -55,6 +55,13 @@ function wmSize(s) {
   m = s.match(/(\d+)\s*(?:-\s*)?(count|ct|pack|pk|slices?|pieces?)\b/); if (m) return { per: +m[1], u: /slice/.test(m[2]) ? 'slices' : 'ct' };
   return null;
 }
+// sold-by-weight meat lists a weight range ("Chuck Roast, Fresh, 1.6 - 2.85 lb") and an estimated price for the middle of it
+// (checked: $17.93 for 1.6-2.85 lb matched Walmart's $7.97/lb). Returns the middle weight in lb, or null.
+function wmRange(s) {
+  const m = String(s || '').toLowerCase().match(/(\d+(?:\.\d+)?)\s*(?:lbs?\.?\s*)?-\s*(\d+(?:\.\d+)?)\s*(?:lbs?|pounds?)\b/);
+  if (!m) return null; const lo = +m[1], hi = +m[2];
+  return hi > lo && lo > 0 ? (lo + hi) / 2 : null;
+}
 function wmItem(it) {
   const sale = +it.salePrice || null, msrp = +it.msrp || null;
   // rule: record the regular price, never a sale price. The API only gives today's price (salePrice) and the maker's list price (msrp);
@@ -62,9 +69,11 @@ function wmItem(it) {
   // pr = today's live price (sales and rollbacks included, since it's current). reg = best guess at the regular price
   // (the maker's list price when it's a little above today's price), used once a saved price is no longer fresh.
   const pr = sale, reg = sale && msrp && msrp > sale && msrp <= sale * 1.6 ? msrp : sale;
-  const sz = wmSize(it.size) || wmSize(it.name);
+  const mid = wmRange(it.name) || wmRange(it.size);
+  const sz = mid ? { per: Math.round(mid * 453.592), u: 'g' } : wmSize(it.size) || wmSize(it.name);
   return { id: String(it.itemId), pn: it.name, brand: it.brandName || null, upc: it.upc || null, pr, reg, sale, msrp, maybeSale: !!(msrp && sale && msrp > sale),
     clearance: !!it.clearance, size: it.size || null, per: sz && sz.per, u: sz && sz.u, unitPr: sz && pr ? +(pr / sz.per).toFixed(5) : null,
+    wt: mid ? 1 : 0, ppl: mid && pr ? +(pr / mid).toFixed(2) : null,
     seller: it.marketplace ? (it.sellerInfo || 'marketplace') : 'Walmart', available: it.availableOnline !== false && it.stock !== 'Not available', category: it.categoryPath || null };
 }
 // label macros per 100 g (or 100 mL) from USDA FoodData Central, matched by the barcode
@@ -145,6 +154,8 @@ async function refreshWmPrices(env) {
     if (!w) continue;
     v.pr = Math.round(w.pr * 100) / 100; v.reg = Math.round((w.reg || w.pr) * 100) / 100; v.prAt = now;
     if (w.available) delete v.oos; else v.oos = 1;
+    // sold by weight: price per lb and the typical package weight (raw grams), so the app can price what's actually needed
+    if (w.wt && w.ppl > 0) { v.wt = 1; v.ppl = w.ppl; v.wtG = w.per; } else { delete v.wt; delete v.ppl; delete v.wtG; }
     updated++;
   }
   if (updated) await env.FORM_KV.put('wmlib', JSON.stringify(lib));
