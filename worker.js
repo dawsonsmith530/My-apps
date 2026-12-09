@@ -59,9 +59,11 @@ function wmItem(it) {
   const sale = +it.salePrice || null, msrp = +it.msrp || null;
   // rule: record the regular price, never a sale price. The API only gives today's price (salePrice) and the maker's list price (msrp);
   // when msrp is a little above today's price the item is likely on rollback, so use msrp (keeps the budget on the high side).
-  const pr = sale && msrp && msrp > sale && msrp <= sale * 1.6 ? msrp : sale;
+  // pr = today's live price (sales and rollbacks included, since it's current). reg = best guess at the regular price
+  // (the maker's list price when it's a little above today's price), used once a saved price is no longer fresh.
+  const pr = sale, reg = sale && msrp && msrp > sale && msrp <= sale * 1.6 ? msrp : sale;
   const sz = wmSize(it.size) || wmSize(it.name);
-  return { id: String(it.itemId), pn: it.name, brand: it.brandName || null, upc: it.upc || null, pr, sale, msrp, maybeSale: !!(msrp && sale && msrp > sale),
+  return { id: String(it.itemId), pn: it.name, brand: it.brandName || null, upc: it.upc || null, pr, reg, sale, msrp, maybeSale: !!(msrp && sale && msrp > sale),
     clearance: !!it.clearance, size: it.size || null, per: sz && sz.per, u: sz && sz.u, unitPr: sz && pr ? +(pr / sz.per).toFixed(5) : null,
     seller: it.marketplace ? (it.sellerInfo || 'marketplace') : 'Walmart', available: it.availableOnline !== false && it.stock !== 'Not available', category: it.categoryPath || null };
 }
@@ -75,8 +77,17 @@ async function fdcByUpc(env, upc) {
   if (!f) return null;
   const get = re => { const x = (f.foodNutrients || []).find(n => re.test(n.nutrientName) && !/kj/i.test(n.unitName)); return x ? +x.value : 0; };
   const u = /ml/i.test(f.servingSizeUnit || '') ? 'mL' : 'g';
-  return { src: 'usda', fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
-    serving: f.servingSize ? `${f.householdServingFullText || ''} (${f.servingSize} ${u})`.trim() : null, published: f.publishedDate || null };
+  return macOk({ src: 'usda', fdcId: f.fdcId, name: f.description, brand: f.brandOwner || f.brandName || null, s: 100, u, cal: get(/^Energy/), p: get(/^Protein/), c: get(/^Carbohydrate, by difference/), f: get(/^Total lipid/),
+    serving: f.servingSize ? `${f.householdServingFullText || ''} (${f.servingSize} ${u})`.trim() : null, published: f.publishedDate || null });
+}
+// Label sanity check: calories should roughly match 4 x protein + 4 x carbs + 9 x fat.
+// A missing calorie value is filled from the macros; a big mismatch (e.g. dry-rice calories with cooked-rice carbs) is rejected.
+function macOk(m) {
+  if (!m) return null;
+  const calc = 4 * m.p + 4 * m.c + 9 * m.f;
+  if (!(m.cal > 0)) { if (calc > 0) m.cal = Math.round(calc * 10) / 10; return m; }
+  if (calc > 0 && Math.abs(calc - m.cal) > Math.max(30, 0.25 * m.cal)) return null;
+  return m;
 }
 // backup when USDA doesn't have the barcode: Open Food Facts (free, no key), per 100 g / 100 mL
 async function offByUpc(upc) {
@@ -85,13 +96,46 @@ async function offByUpc(upc) {
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,quantity`, { headers: { 'user-agent': 'FORM-app/1.0' }, cf: { cacheTtl: 604800, cacheEverything: true } });
   if (!r.ok) return null;
   const j = await r.json(), p = j && j.status === 1 && j.product, n = p && p.nutriments;
-  if (!n || n['energy-kcal_100g'] == null) return null;
-  return { src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
-    cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null };
+  // only trust a complete label: calories, protein, carbs and fat all present (partial entries showed 0 g protein for eggs)
+  if (!n || ['energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g'].some(k => n[k] == null || n[k] === '')) return null;
+  if (+n['energy-kcal_100g'] > 50 && +n.proteins_100g + +n.carbohydrates_100g + +n.fat_100g === 0) return null;
+  return macOk({ src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
+    cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null });
+}
+// Refresh live Walmart prices for every food in the shared library (wmlib): 20 items per API call, so ~150 foods = 8 calls.
+// Each entry gets pr (today's price), reg (regular-price guess) and prAt (when it was checked). The app only trusts pr while it's fresh.
+async function refreshWmPrices(env) {
+  if (!env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return { error: 'Walmart API keys are not set up yet' };
+  const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
+  const ids = [...new Set(Object.values(lib0).flatMap(v => v ? [v.id, ...(Array.isArray(v.alt) ? v.alt.map(a => a && a.id) : [])] : []).filter(id => /^\d{5,14}$/.test(id)))];
+  const got = {}; let calls = 0, failed = 0;
+  for (let i = 0; i < ids.length; i += 20) {
+    if (calls) await new Promise(r => setTimeout(r, 1000)); // gentle pace
+    calls++;
+    try {
+      const r = await fetch(WM_API + 'items?ids=' + ids.slice(i, i + 20).join(','), { headers: await wmHeaders(env) });
+      if (!r.ok) { failed++; continue; }
+      for (const it of ((await r.json()).items || [])) { const w = wmItem(it); if (w.pr > 0) got[w.id] = w; }
+    } catch (e) { failed++; }
+  }
+  // re-read just before writing so edits made during the refresh aren't lost
+  const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}, now = Date.now(); let updated = 0;
+  // the main product and any other package sizes (alt) of each food
+  for (const v of Object.values(lib).flatMap(v => v ? [v, ...(Array.isArray(v.alt) ? v.alt : [])] : [])) {
+    const w = v && got[v.id];
+    if (!w) continue;
+    v.pr = Math.round(w.pr * 100) / 100; v.reg = Math.round((w.reg || w.pr) * 100) / 100; v.prAt = now;
+    if (w.available) delete v.oos; else v.oos = 1;
+    updated++;
+  }
+  if (updated) await env.FORM_KV.put('wmlib', JSON.stringify(lib));
+  return { foods: Object.keys(lib).length, products: ids.length, updated, calls, failed, at: now };
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
 export default {
+  // daily price refresh (cron set in wrangler.jsonc)
+  async scheduled(event, env, ctx) { ctx.waitUntil(refreshWmPrices(env)); },
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
@@ -212,6 +256,10 @@ export default {
       //   GET /api/wmapi?q=great value eggs -> search (up to 25 results)
       //   GET /api/wmapi?ids=123,456        -> lookup by item id (up to 20)   ·  ?upc=078742370743 -> lookup by barcode
       //   add &nutr=1 to a lookup to attach USDA label macros (per 100 g / 100 mL) matched by barcode
+      if (url.pathname === '/api/wmapi/refresh' && req.method === 'POST') {
+        if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
+        return json(await refreshWmPrices(env));
+      }
       if (url.pathname === '/api/wmapi/status') return json({ walmart: !!(env.WALMART_CONSUMER_ID && env.WALMART_PRIVATE_KEY), usda: !!env.FDC_KEY });
       if (url.pathname === '/api/wmapi' && req.method === 'GET') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
@@ -289,6 +337,19 @@ export default {
           return json({ ok: true });
         }
       }
+      if (url.pathname === '/api/history') {
+        // earlier saved copies of your own data: GET lists them, GET ?t=<updated> returns one
+        const user = await checkToken(env, req);
+        if (!user) return json({ error: 'Please sign in again' }, 401);
+        const t = url.searchParams.get('t');
+        if (t) {
+          if (!/^\d+$/.test(t)) return json({ error: 'Bad time' }, 400);
+          const v = await env.FORM_KV.get('h:' + user + ':' + t);
+          return v ? json({ data: JSON.parse(v), updated: +t }) : json({ error: 'Not found' }, 404);
+        }
+        const list = await env.FORM_KV.list({ prefix: 'h:' + user + ':' });
+        return json({ copies: list.keys.map(k => ({ updated: (k.metadata && k.metadata.updated) || +k.name.split(':').pop(), size: k.metadata && k.metadata.size })).sort((a, b) => b.updated - a.updated) });
+      }
       if (url.pathname === '/api/data') {
         const user = await checkToken(env, req);
         if (!user) return json({ error: 'Please sign in again' }, 401);
@@ -302,6 +363,12 @@ export default {
           const d = JSON.parse(txt);
           if (!d || !d.plan || !d.lib) return json({ error: 'Not FORM data' }, 400);
           const updated = Date.now();
+          // keep the copy being replaced for 60 days (h:<user>:<when it was saved>), so a bad sync can always be undone
+          const prev = await env.FORM_KV.getWithMetadata('d:' + user);
+          if (prev.value) {
+            const pu = (prev.metadata && prev.metadata.updated) || updated - 1;
+            await env.FORM_KV.put('h:' + user + ':' + pu, prev.value, { expirationTtl: 60 * 86400, metadata: { updated: pu, size: prev.value.length } });
+          }
           await env.FORM_KV.put('d:' + user, txt, { metadata: { updated } });
           return json({ ok: true, updated });
         }
