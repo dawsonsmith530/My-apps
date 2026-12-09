@@ -284,6 +284,19 @@ export default {
           return json({ ok: true });
         }
       }
+      if (url.pathname === '/api/history') {
+        // earlier saved copies of your own data: GET lists them, GET ?t=<updated> returns one
+        const user = await checkToken(env, req);
+        if (!user) return json({ error: 'Please sign in again' }, 401);
+        const t = url.searchParams.get('t');
+        if (t) {
+          if (!/^\d+$/.test(t)) return json({ error: 'Bad time' }, 400);
+          const v = await env.FORM_KV.get('h:' + user + ':' + t);
+          return v ? json({ data: JSON.parse(v), updated: +t }) : json({ error: 'Not found' }, 404);
+        }
+        const list = await env.FORM_KV.list({ prefix: 'h:' + user + ':' });
+        return json({ copies: list.keys.map(k => ({ updated: (k.metadata && k.metadata.updated) || +k.name.split(':').pop(), size: k.metadata && k.metadata.size })).sort((a, b) => b.updated - a.updated) });
+      }
       if (url.pathname === '/api/data') {
         const user = await checkToken(env, req);
         if (!user) return json({ error: 'Please sign in again' }, 401);
@@ -297,6 +310,12 @@ export default {
           const d = JSON.parse(txt);
           if (!d || !d.plan || !d.lib) return json({ error: 'Not FORM data' }, 400);
           const updated = Date.now();
+          // keep the copy being replaced for 60 days (h:<user>:<when it was saved>), so a bad sync can always be undone
+          const prev = await env.FORM_KV.getWithMetadata('d:' + user);
+          if (prev.value) {
+            const pu = (prev.metadata && prev.metadata.updated) || updated - 1;
+            await env.FORM_KV.put('h:' + user + ':' + pu, prev.value, { expirationTtl: 60 * 86400, metadata: { updated: pu, size: prev.value.length } });
+          }
           await env.FORM_KV.put('d:' + user, txt, { metadata: { updated } });
           return json({ ok: true, updated });
         }

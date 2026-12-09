@@ -4515,6 +4515,17 @@ function bkSave(){const name=`FORM-backup-${todayIso}.json`,blob=new Blob([bkTex
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);done()}
 function bkApply(txt){try{const d=JSON.parse(txt);if(!d.plan||!d.lib)throw 0;const meals=d.meals;delete d.meals;delete d.needTour;delete d.onboard;localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
   catch(e){toast("That doesn't look like a FORM backup")}}
+// Loading the account copy must never wipe meal plans that only this phone has (a second copy of FORM, e.g. the home-screen app, or sync that failed for a while).
+// Before it loads, keep a snapshot of this phone's data, then add any meal plans and meal days the account copy doesn't have.
+function snapLocal(why){try{const a=JSON.parse(localStorage.getItem('form-snap')||'[]');a.unshift({t:Date.now(),why,data:bkText()});localStorage.setItem('form-snap',JSON.stringify(a.slice(0,2)))}catch(e){try{localStorage.setItem('form-snap',JSON.stringify([{t:Date.now(),why,data:bkText()}]))}catch(e2){}}}
+const planUsed=p=>!!(p&&((p.meals||[]).some(m=>(m.items||[]).length)||(p.name&&p.name!=='Plan 1')));
+function mergeMeals(cm,lm){if(!lm||!Array.isArray(lm.plans))return{m:cm,n:0};if(!cm||!Array.isArray(cm.plans))return{m:lm,n:lm.plans.filter(planUsed).length};
+  const m=JSON.parse(JSON.stringify(cm)),ids=new Set(m.plans.map(p=>p.id));let n=0;
+  lm.plans.forEach(p=>{if(!ids.has(p.id)&&planUsed(p)){m.plans.push(p);ids.add(p.id);n++}});
+  if(lm.days){m.days=m.days||{};Object.entries(lm.days).forEach(([k,v])=>{if(!(k in m.days)){m.days[k]=v;n++}})}
+  return{m,n}}
+function cloudApply(data,updated){snapLocal('before loading account copy');const d=JSON.parse(JSON.stringify(data)),r=mergeMeals(d.meals,M);if(r.m)d.meals=r.m;
+  AC.at=updated;AC.dirty=r.n>0;acSave();bkApply(JSON.stringify(d))}
 const bkNoteUp=()=>{const n=$('#bkNote');if(n&&S.lastBk)n.textContent=`Last saved ${nice(S.lastBk)}. Save to iCloud Drive in Files so it survives deleting the app.`};bkNoteUp();
 $('#bkSave').addEventListener('click',bkSave);
 $('#bkLoad').addEventListener('click',()=>$('#bkFile').click());
@@ -4722,7 +4733,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // An open workout is saved under the day it started (commitVisit on load).
 const dayCheck=()=>{if(iso(new Date())!==todayIso){try{save();msave()}catch(e){}location.reload()}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});window.addEventListener('focus',dayCheck);window.addEventListener('pageshow',dayCheck);setInterval(dayCheck,60000);
-async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){AC.at=d.updated;acSave();bkApply(JSON.stringify(d.data))}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi();acGate()}}acReady=true}
+async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){cloudApply(d.data,d.updated)}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi();acGate()}}acReady=true}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
   b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
@@ -4754,15 +4765,15 @@ async function acGo(){const user=$('#acUser').value.trim().toLowerCase(),pass=$(
       ['liftlog-meals-v1','form-buddy'].forEach(k=>localStorage.removeItem(k));localStorage.removeItem(KEY);toast(AC_MODE==='up'?'Account created':'Signed in');setTimeout(()=>location.reload(),500);return}
     // same person, and the saved copy hasn't changed since this phone last synced: just send this phone's changes
     if(same&&d.data&&d.updated<=(prev.at||0)){await pushNow();closeAcct();acctUi();renderDay();toast('Signed in. You’re backed up');return}
-    if(d.data){const blank=!!S.fresh&&!S.profile;if(blank){AC.at=d.updated;acSave();AC_REQ=false;$('#acct').hidden=true;bkApply(JSON.stringify(d.data));return}AC_PEND=d;AC_MODE='choose';acRender();return}
+    if(d.data){const blank=!!S.fresh&&!S.profile;if(blank){AC_REQ=false;$('#acct').hidden=true;cloudApply(d.data,d.updated);return}AC_PEND=d;AC_MODE='choose';acRender();return}
     await pushNow();closeAcct();acctUi();renderDay();toast(AC_MODE==='up'?'Account created. You’re backed up':'Signed in. You’re backed up')}
   catch(e){acRender(e.message)}}
 $('#acct').addEventListener('click',async e=>{const id=e.target.id;
   if((id==='acct'||id==='acClose')&&!AC_REQ)closeAcct();
   else if(id==='acGo')acGo();
   else if(id==='acFlip'){AC_MODE=AC_MODE==='up'?'in':'up';acRender()}
-  else if(id==='acUseCloud'){AC.at=AC_PEND.updated;acSave();AC_REQ=false;$('#acct').hidden=true;bkApply(JSON.stringify(AC_PEND.data))}
-  else if(id==='acUseLocal'){await pushNow();closeAcct();acctUi();toast('Saved this phone’s data to your account')}});
+  else if(id==='acUseCloud'){AC_REQ=false;$('#acct').hidden=true;cloudApply(AC_PEND.data,AC_PEND.updated)}
+  else if(id==='acUseLocal'){const r=mergeMeals(M,AC_PEND.data&&AC_PEND.data.meals);if(r.n){M=r.m;try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}}await pushNow();closeAcct();acctUi();toast('Saved this phone’s data to your account')}});
 $('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='acPass')acGo()});
 document.addEventListener('click',e=>{const id=e.target.id;
   if(id==='acIn'){$('#settings').hidden=true;openAcct(AC&&AC.user?'in':'up')}
