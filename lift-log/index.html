@@ -97,7 +97,10 @@ button{font-family:inherit}
 .why{display:none;margin:8px 2px 2px calc(1.6em + 8px);font-size:13px;line-height:1.4;color:var(--mute)}.set.fix .why{display:block}
 .tip{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ok) 7%,transparent)}.tip p{margin:0;flex:1;font-size:14px;line-height:1.4}
 .ico.more{font-size:24px;font-weight:700;letter-spacing:1px}
-html.big main,html.big .sbox>*:not(.mh){zoom:1.12}
+html.big main{zoom:1.12}
+/* Larger text in sheets: zoom the whole sheet (header and × included) and shrink its height cap by the same amount, so it still fits under the status bar */
+html.big main .sheet{zoom:.892857}   /* sheets that live inside main: undo main's zoom so they fill the screen exactly */
+html.big .sbox{zoom:1.12;max-height:calc((100dvh - env(safe-area-inset-top) - 8px)/1.12)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px;flex:none}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .add{display:flex;gap:8px;margin:14px 0}
