@@ -4688,6 +4688,8 @@ acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
 acGate();
+// keep a copy of the app on the phone so it opens with no signal (see sw.js)
+if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
 </script>
