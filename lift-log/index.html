@@ -634,7 +634,11 @@ if(!(S.imports||[]).includes('tue-chest-v1')){
     S.lib[n]={sets:sets.map(x=>({ow:x[0],or:x[1],cw:x[2],cr:x[3],adj:0})),log,sec,alt:alt||undefined,note:note||S.lib[n]?.note||'',real:true,db:undefined}});
   S.plan.Tue={label:'Chest emphasis',ex:T.map(x=>x[1]),note:'Keep reps slow and controlled. Prioritize clean form over heavier weight. Focus on controlled lowering and powerful lifting.'};
   S.imports=[...(S.imports||[]),'tue-chest-v1'];if(S.visit&&S.visit.day==='Tue')S.visit=null;save()}
-Object.entries(S.lib).forEach(([n,e])=>{if(/\(bodyweight\)/i.test(n)&&!e.bw)e.bw=true});
+// bodyweight moves (pull-ups, muscle-ups, dips, push-ups…): the weight box reads BW, + weight or − assist. You can flip it in ⋯ (bwSet = your choice wins)
+const BWRX=/\(bodyweight\)|body ?weight|muscle[- ]?ups?\b|pull[- ]?ups?\b|chin[- ]?ups?\b|\bdips?\b|push[- ]?ups?\b|press[- ]?ups?\b|inverted rows?|australian pull|hanging (leg|knee) raise|toes[- ]to[- ]bar|pistol squat|nordic|l[- ]sit|handstand|front lever|back lever|planche|burpee|sit[- ]?ups?\b|glute[- ]ham raise|ring (row|dip)/i;
+const isBWName=n=>BWRX.test(n)&&(!/machine|cable|smith|band[- ]?resisted|lat pulldown/i.test(n)||/assist/i.test(n));
+const autoBW=(n,e)=>{if(!e||e.bwSet||e.bw||e.wu||e.unit==='min')return;if(isBWName(n))e.bw=true};
+Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
 // ---------- mascot: one pose image, different moves for different moods ----------
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const LINES={start:['You got this.','Let\'s get after it.','Time to work.','One rep at a time.','Earn it today.'],
@@ -1010,7 +1014,7 @@ function computeFill(day,base,cfg,pairFn,timeFn){const pr=S.profile||{},age=+pr.
   const dayM=new Set(base.filter(n=>!exMeta(n).cardio&&!isMob(n)).map(prim)),eqs=new Set(base.map(n=>exMeta(n).eq));
   const rr={muscle:[10,15],fat:[12,15],strength:[8,12],health:[10,15],athletic:[8,12],habit:[10,12]}[goal]||[10,15],nS=easy?2:3;
   const ensure=n=>{if(!S.lib[n])S.lib[n]={sets:Array.from({length:nS},()=>({ow:'',or:'',cw:'',cr:'',n:0,rw:'',rr:'',up:false})),log:[],db:undefined,real:true,rr:/plank/i.test(n)?[30,45]:rr.slice()};
-    if(/plank/i.test(n)){S.lib[n].unit='sec';S.lib[n].rr=[30,60]}if(bwPlan()||/push-up|hanging leg raise|dead bug|pull-up|chin-up|dips|inverted row/i.test(n))S.lib[n].bw=true};
+    if(/plank/i.test(n)){S.lib[n].unit='sec';S.lib[n].rr=[30,60]}if(bwPlan()||/dead bug/i.test(n))S.lib[n].bw=true;autoBW(n,S.lib[n])};
   const fits=list=>timeFn(pairFn(list))<=cap;
   const nFill={},liftDay=dayM.size>0;   // cardio / mobility days only get more cardio, never lifting
   for(let guard=0;guard<12&&liftDay;guard++){
@@ -1434,7 +1438,7 @@ function goResHtml(q){q=String(q||'').trim();const lq=q.toLowerCase(),words=lq.s
   return(q&&!exact?`<button class="gores new" data-goadd="${esc(q)}">＋ Add “${esc(q)}”<small>As your own exercise</small></button>`:'')+
     L.map(n=>`<button class="gores" data-goadd="${esc(n)}">${esc(dn(n))}${mine.has(n.toLowerCase())?'<small>You\'ve done this before</small>':''}</button>`).join('')+
     (!q&&!L.length?`<p class="note" style="margin:8px 6px">Start typing, e.g. “incline press”.</p>`:'')}
-function renderDay(){
+function renderDay(){Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
   if(!editing)skillAuto();
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)||goBuilding()?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
@@ -3781,7 +3785,7 @@ function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n
     <input id="swQ" class="txt" type="search" placeholder="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
     <div id="swRes">${sug.map(({x,t})=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${esc(musText(x))}${tierTag(t)}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(EXDB?'<p class="note">No matches. Try searching.</p>':'<p class="note">Loading exercises…</p>')}</div>
     <button class="btn wide" data-hx="backact" style="margin-top:10px">Cancel</button>`}
-function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={sets:m.sets.map(()=>({ow:'',or:'',cw:'',cr:''})),log:[],db:id||undefined,sec:m.sec,real:true}}
+function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={sets:m.sets.map(()=>({ow:'',or:'',cw:'',cr:''})),log:[],db:id||undefined,sec:m.sec,real:true}}autoBW(name,S.lib[name]);
   const m=S.lib[main];m.alts=[...new Set([...(m.alts||[]),name])];if(S.visit&&S.visit.day===sel){commitEx(main);if(S.visit.cur===main)S.visit.cur=null}
   if(!S.swap||S.swap.date!==todayIso||S.swap.day!==sel)S.swap={date:todayIso,day:sel,map:{}};S.swap.map[main]=name;if(S.visit&&S.visit.day===sel)S.visit.snap[name]=vals(S.lib[name]);save()}
 // keep a swap for good: the backup takes the main exercise's place on every day, and the old main becomes its backup
@@ -3856,6 +3860,7 @@ function hxRender(){const b=$('#hxBody');let h='';
     h=(ex&&ex.skill?skillMenu(ex.skill):'')+swapBtn(HX.name)+(editing?'':`<button class="btn wide" data-hx="skipex">⊘ Skip it today</button><p class="note" style="margin:4px 2px 10px">Not feeling it, or short on time? It's back next ${FULL[sel]}.</p>`)
       +(inPlan&&!editing?`<button class="btn wide${HX.rmArm?' pri':''}" data-hx="rmex" style="${HX.rmArm?'background:var(--red);border-color:var(--red);color:#fff':''}">${HX.rmArm?'Tap again to remove it':'🗑 Remove from my plan'}</button><p class="note" style="margin:4px 2px 10px">${HX.rmArm?`Removes ${esc(HX.name)} from every ${FULL[sel]}. Your past sets stay in Progress.`:`Takes it off ${FULL[sel]} for good.`}${isProPlan()?' This is part of a pro\'s program, so removing it changes their routine.':''}</p>`:'')
       +(editing?'':`<button class="btn wide" data-hx="pairv">⇄ Superset with…</button><p class="note" style="margin:4px 2px 10px">Pick the exercise to pair it with on ${FULL[sel]}s.</p><button class="btn wide" data-hx="orderv">↕ Change the order</button><div style="height:10px"></div>`)
+      +(ex&&!ex.wu&&ex.unit!=='min'?`<button class="btn wide" data-hx="bwtog">${ex.bw?'🏋️ Track as a weighted lift':'🤸 Track as bodyweight'}</button><p class="note" style="margin:4px 2px 10px">${ex.bw?'Now: bodyweight. The weight box reads BW, and you can add weight or log assistance (band or machine). Switch if you load a bar or machine instead.':'For pull-ups, dips, muscle-ups and the like. Log BW alone, BW + added weight, or assisted (−lb on a band or machine).'}</p>`:'')
       +`<button class="btn wide" data-hx="ren1">✎ Rename</button><p class="note" style="margin:4px 2px 10px">Call it what you call it. Only you see the new name.</p><div style="height:6px"></div>`}
   else if(HX.view==='gostart'){$('#hxTitle').textContent='Build as I go';const G=S.go,nb=ORDER.filter(d=>G.built[d]===true).length;
     h=`<p style="margin:0 2px 12px">Continue <b>${esc(G.name)}</b>?</p><p class="note" style="margin:0 2px 12px">${nb?`${nb} day${nb>1?'s':''} built so far.`:'No days built yet.'} Each day you train gets added.</p>
@@ -3986,6 +3991,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);if(HX.swapPerm){const was=makeMain(name);HX.swapPerm=false;closeHow();renderDay();toast(`${name} replaces ${was} in your plan`);return}closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='skipex'){const n=HX.name;if(!S.skipEx||S.skipEx.date!==todayIso||S.skipEx.day!==sel)S.skipEx={date:todayIso,day:sel,map:{}};S.skipEx.map[n]=1;save();closeHow();renderDay();toast(`Skipping ${n} today`);return}
   if(a==='rmex'){if(!HX.rmArm){HX.rmArm=true;hxRender();return}HX.rmArm=false;const n=HX.name,b=baseOf(n);if(b){S.plan[sel].ex=S.plan[sel].ex.filter(x=>x!==b);save();closeHow();renderDay();renderDays&&renderDays();toast(`Removed ${n} from ${FULL[sel]}`)}return}
+  if(a==='bwtog'){const ex=S.lib[HX.name];if(!ex)return;ex.bw=!ex.bw;ex.bwSet=true;[...bwAdd.keys(),...bwPick].filter(k=>k.startsWith(HX.name+'#')).forEach(k=>{bwAdd.delete(k);bwPick.delete(k)});save();closeHow();renderDay();toast(ex.bw?`${dn(HX.name)}: bodyweight (BW, + weight or assist)`:`${dn(HX.name)}: weighted lift`);return}
   if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
   if(a==='unswap'){const m=mainOf(HX.name);undoSwap(HX.name);closeHow();renderDay();toast(`Back to ${m}`);return}
   if(a==='undo'){undoSession(HX.name);unmarkUndone(HX.name,true);closeHow();renderDay();toast('Changes undone');return}
@@ -4364,7 +4370,9 @@ document.addEventListener('keydown',e=>{if(OB&&e.key==='Enter'&&e.target.closest
 const obResume=()=>{if(OB&&$('#ob')&&$('#ob').hidden&&!profDone()){$('#ob').hidden=false;document.body.style.overflow='hidden'}};
 
 // progress
-function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>({date:x.date,w:top(x)})).sort((a,b)=>a.date<b.date?-1:1):[]}
+function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!=='')).map(x=>{const t=top(x);return{date:x.date,w:t,r:Math.max(0,...x.w.map((v,j)=>v!==''&&v!=null&&+v===t?+x.r[j]||0:0))}}).sort((a,b)=>a.date<b.date?-1:1):[]}
+// bodyweight-only history (every top set is plain BW): chart reps instead of a flat 0 lb line
+const repMode=(n,d)=>bwOK(S.lib[n])&&d.length&&d.every(x=>+x.w===0);
 // Progress shows the exercises on one workout day (today by default; picking another day lasts until FORM is reopened)
 let progDay=null;
 function renderProgress(){const s=$('#exSel');if(!progDay)progDay=todayKey;
@@ -4374,18 +4382,18 @@ function renderProgress(){const s=$('#exSel');if(!progDay)progDay=todayKey;
   s.innerHTML=names.length?names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(dn(n))}${S.lib[n].log.length?'':' (not logged yet)'}</option>`).join(''):`<option>${FULL[progDay]} is a rest day</option>`;
   if(!names.length){$('#pstats').innerHTML='';$('#ptip').innerHTML='';svg.innerHTML='';return}
   const d=series(cur),st={n:S.lib[cur]?Math.max(...S.lib[cur].sets.map(x=>x.n||0)):0};
-  const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;$('#pstats').innerHTML=d.length?[[tw(d[d.length-1].w),'Current top set'],[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']].map(([b,x])=>`<div class="stat"><b>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
+  const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;$('#pstats').innerHTML=d.length?[[tw(d[d.length-1].w)+(repMode(cur,d)?` × ${d[d.length-1].r}`:''),'Current top set'],(repMode(cur,d)?[`${d[d.length-1].r-d[0].r>=0?'+':''}${d[d.length-1].r-d[0].r} reps`,`Since ${nice(d[0].date)}`]:[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb${bwOK(bx)&&d[0].w<0&&d[d.length-1].w>d[0].w?' less assist':''}`,`Since ${nice(d[0].date)}`]),[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']].map(([b,x])=>`<div class="stat"><b>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
   $('#ptip').innerHTML=ctipHtml('prog','proud','<b>Every lift gets its own chart.</b> Pick an exercise above. Each point is your heaviest set from a session, so the line climbs as you get stronger.');
   draw()}
 const svg=$('#chart');
 $('#pDays').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;progDay=b.dataset.pd;$('#exSel').value='';renderProgress()});
-function draw(){const d=series($('#exSel').value);const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+function draw(){const n0=$('#exSel').value,d0=series(n0),rm=repMode(n0,d0),d=rm?d0.map(x=>({...x,w:x.r})):d0;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
   if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Log this exercise in two sessions to see a trend</text>`;return}
-  const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),lo=Math.floor(Math.min(...ws)*0.95/5)*5,hi=Math.ceil(Math.max(...ws)*1.03/5)*5;
+  const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),mn=Math.min(...ws),mx=Math.max(...ws),pad=Math.max((mx-mn)*0.1,rm?1:2.5),lo=rm||mn<0?Math.floor((mn-pad)/(rm?1:5))*(rm?1:5):Math.floor(mn*0.95/5)*5,hi=rm||mn<0?Math.ceil((mx+pad)/(rm?1:5))*(rm?1:5):Math.ceil(mx*1.03/5)*5;
   const X=i=>p.l+i*(W-p.l-p.r)/(d.length-1),Y=v=>p.t+(hi-v)*(H-p.t-p.b)/((hi-lo)||1);
   svg.innerHTML=[lo,Math.round((lo+hi)/2),hi].map(t=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="currentColor" opacity=".12"/><text x="${p.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${t}</text>`).join('')+
    `<polyline points="${d.map((x,i)=>`${X(i).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#5fd38a" stroke-width="3" stroke-linejoin="round"/>`+
-   d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.w)}" r="4" fill="#5fd38a"><title>${esc(nice(x.date))}: ${esc(x.w)} lb</title></circle>`).join('')+
+   d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.w)}" r="4" fill="#5fd38a"><title>${esc(nice(x.date))}: ${esc(rm?x.w+' reps':bwOK(S.lib[n0])?wTxt(S.lib[n0],x.w):x.w+' lb')}</title></circle>`).join('')+
    `<text x="${p.l}" y="${H-8}" font-size="12" fill="currentColor" opacity=".6">${esc(nice(d[0].date))}</text><text x="${W-p.r}" y="${H-8}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${esc(nice(d[d.length-1].date))}</text>`}
 const ro=new ResizeObserver(draw);ro.observe(svg);
 $('#exSel').addEventListener('change',renderProgress);
