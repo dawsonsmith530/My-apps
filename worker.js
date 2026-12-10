@@ -212,6 +212,62 @@ const CAT_Q = ['milk','eggs','bread','bananas','chicken breast','ground beef','c
   'ramen','mac and cheese','instant rice','stuffing','mashed potatoes instant','gravy','taco seasoning','taco shells','rice cakes','dried fruit','raisins','seeds','chia seeds','flaxseed','tofu','plant based meat','eggs liquid','egg whites','kefir','string cheese',
   'pudding','gelatin','tea','juice','sparkling water','sports drinks','soda','energy drinks','kombucha','baby food','breakfast sandwiches','rotisserie chicken','prepared meals','sushi','pork','lamb','roast','ribs','ham','jerky'];
 // v2 = restarted after the accuracy fixes (PR 40): older saved progress is dropped so every aisle starts from the top again
+// When a product's barcode has no label in USDA or Open Food Facts, use USDA's generic entry, but ONLY when it is the very
+// same plain food (Dawson 2026-12-10: reliable source, never a different food's macros). Values per 100 g from USDA
+// FoodData Central SR Legacy (fdc id noted), read 2026-12-10. Anything cooked, seasoned, breaded, flavored, bone-in or
+// a blend not listed here stays without macros. Ground beef 73/27 has no USDA entry, so it stays without macros too.
+const GENERIC = [
+  [/\bwhole\b.*\bmilk\b|\bmilk\b.*\bwhole\b/, 171265, 61, 3.15, 4.8, 3.25],
+  [/\b2%.*\bmilk\b|\bmilk\b.*\b2%/, 171267, 50, 3.3, 4.8, 1.98],
+  [/\b1%.*\bmilk\b|\bmilk\b.*\b1%/, 170872, 42, 3.37, 4.99, 0.97],
+  [/\b(fat[- ]free|skim|nonfat)\b.*\bmilk\b|\bmilk\b.*\b(fat[- ]free|skim|nonfat)\b/, 169868, 35, 3.4, 4.85, 0.18],
+  [/\beggs?\b/, 171287, 143, 12.6, 0.72, 9.51, 'egg'],
+  [/\bchicken breast(s)?\b.*\b(boneless|fillets?|tenders?|tenderloins?|cutlets?)\b|\bboneless\b.*\bchicken breast/, 171077, 120, 22.5, 0, 2.62],
+  [/\bboneless\b.*\bskinless\b.*\bchicken thighs?\b|\bskinless\b.*\bboneless\b.*\bchicken thighs?\b/, 173627, 121, 19.7, 0, 4.12],
+  [/\b70% lean\b/, 168652, 332, 14.4, 0, 30, 'beef'], [/\b75% lean\b/, 174037, 293, 15.8, 0, 25, 'beef'],
+  [/\b80% lean\b/, 174036, 254, 17.2, 0, 20, 'beef'], [/\b85% lean\b/, 171796, 215, 18.6, 0, 15, 'beef'],
+  [/\b90% lean\b/, 174030, 176, 20, 0, 10, 'beef'], [/\b93% lean\b/, 173110, 152, 20.8, 0, 7, 'beef'],
+  [/\b95% lean\b/, 171790, 137, 21.4, 0, 5, 'beef'], [/\b97% lean\b/, 173111, 121, 22, 0, 3, 'beef'],
+  [/^(marketside )?(fresh )?(organic )?bananas?\b|\bsliced bananas\b/, 173944, 89, 1.09, 22.8, 0.33, 'banana'],
+  [/^fresh plantains?\b/, 169130, 122, 1.3, 31.9, 0.35, 'plantain'],
+];
+const GEN_NOT = /\b(cooked|seasoned|breaded|marinated|bites|nuggets|strips|meal|bundle|kit|chocolate|strawberry|vanilla|flavored|lactose|ultra[- ]filtered|fairlife|a2|goat|condensed|evaporated|powder|dry|dried|freeze|chips?|bread|substitute|liquid egg|egg whites?|hard[- ]boiled|burgers?|meatballs|with ribs|bone[- ]in|turkey|pork|chorizo|sausage)\b/;
+// USDA SR Legacy portion weights: eggs medium 44 g, large 50, extra large 56, jumbo 63; banana medium (7"-7 7/8") 118 g;
+// plantain medium 179 g. Used as "1 piece" so a single item can be tracked, and to size items sold "Each".
+const EGG_G = n => /\bjumbo\b/.test(n) ? 63 : /\bextra[- ]large\b/.test(n) ? 56 : /\bmedium\b/.test(n) ? 44 : /\blarge\b/.test(n) ? 50 : 0;
+function genericMac(name) {
+  const n = String(name || '').toLowerCase();
+  if (GEN_NOT.test(n)) return null;
+  for (const [re, id, cal, p, c, f, kind] of GENERIC) {
+    if (!re.test(n)) continue;
+    if (kind === 'beef' && !/\bground (beef|chuck|round|sirloin)\b|\bbeef\b.*\bground\b|\bground beef\b/.test(n)) return null;
+    if (kind === 'egg' && !EGG_G(n)) return null;
+    const pc = kind === 'egg' ? [EGG_G(n), `1 ${n.match(/jumbo|extra[- ]large|medium|large/)[0]} egg`] : kind === 'banana' && !/sliced/.test(n) ? [118, '1 medium banana']
+      : kind === 'plantain' ? [179, '1 medium plantain'] : [0, null];
+    return { src: 'usda-generic', fdc: id, cal, p, c, f, eggG: kind === 'egg' ? EGG_G(n) : 0, pcg: pc[0] || null, pcl: pc[1], each: /\beach\b/.test(n) };
+  }
+  return null;
+}
+// fill generic macros for catalog rows that have no label yet (and turn egg counts into grams), 40 per run
+async function catGeneric(env) {
+  const rows = (await env.CATALOG.prepare("SELECT id,name,per,u FROM wmcat WHERE cal IS NULL AND (msrc IS NULL OR msrc='') LIMIT 40").all()).results;
+  // eggs that already have a label but are sold by count: give them grams too (count x egg size) and a 1-egg portion
+  const eggs = (await env.CATALOG.prepare("SELECT id,name,per FROM wmcat WHERE u='ct' AND pcg IS NULL AND cal IS NOT NULL AND name LIKE '%egg%' LIMIT 40").all()).results;
+  const eb = eggs.map(r => { const n = r.name.toLowerCase(), g = EGG_G(n); return g && !GEN_NOT.test(n) && r.per > 0
+    ? env.CATALOG.prepare("UPDATE wmcat SET per=?,u='g',pcg=?,pcl=? WHERE id=?").bind(r.per * g, g, `1 ${n.match(/jumbo|extra[- ]large|medium|large/)[0]} egg`, r.id)
+    : env.CATALOG.prepare('UPDATE wmcat SET pcg=0 WHERE id=?').bind(r.id); });
+  if (eb.length) await env.CATALOG.batch(eb);
+  if (!rows.length) return eggs.length;
+  await env.CATALOG.batch(rows.map(r => {
+    const g = genericMac(r.name);
+    if (!g) return env.CATALOG.prepare("UPDATE wmcat SET msrc='none' WHERE id=?").bind(r.id);
+    // eggs sold by count -> grams (count x egg size); a single item sold "Each" -> one medium piece
+    let per = r.per, u = r.u;
+    if (g.eggG && r.u === 'ct' && r.per > 0) { per = r.per * g.eggG; u = 'g'; } else if (g.each && g.pcg && !(r.per > 0)) { per = g.pcg; u = 'g'; }
+    return env.CATALOG.prepare('UPDATE wmcat SET cal=?,p=?,c=?,f=?,msrc=?,per=?,u=?,pcg=?,pcl=? WHERE id=?').bind(g.cal, g.p, g.c, g.f, 'usda-generic', per, u, g.pcg, g.pcl, r.id);
+  }));
+  return rows.length + eggs.length;
+}
 async function catState(env) { const s = await env.FORM_KV.get('wmcatState', 'json'); return s && s.v === 2 ? s : { v: 2, qi: 0, start: 0, pass: 0, day: '', count: 0, rank: 0 }; }
 // Dawson (2026-12-09): set it up but don't start importing until tomorrow, midnight Boise time (MST, UTC-7)
 const CAT_START = Date.parse('2026-12-10T07:00:00Z');
@@ -273,7 +329,7 @@ export default {
   // daily price refresh (cron set in wrangler.jsonc)
   async scheduled(event, env, ctx) {
     if (event.cron === '17 11 * * *') ctx.waitUntil(refreshWmPrices(env));
-    else ctx.waitUntil(catStep(env).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
+    else ctx.waitUntil(catStep(env).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
   },
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -402,7 +458,9 @@ export default {
       }
       if (url.pathname === '/api/wmcat/step' && req.method === 'POST') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
-        return json(await catStep(env, url.searchParams.get('now') === '1'));
+        const out = await catStep(env, url.searchParams.get('now') === '1');
+        out.generic = await catGeneric(env);
+        return json(out);
       }
       if (url.pathname === '/api/wmcat' && req.method === 'GET') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
