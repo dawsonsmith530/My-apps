@@ -2448,7 +2448,8 @@ const shMacHtml=m=>[['Cal',m.cal,''],['Protein',m.p,'g'],['Carbs',m.c,'g'],['Fat
 const wmcCache={};
 async function wmcSearch(q){if(!(typeof AC!=='undefined'&&AC&&AC.token))return;if(wmcCache[q]){SH.wmc=wmcCache[q];return}
   try{const r=await fetch('/api/wmcat?n=15&q='+encodeURIComponent(q),{headers:{authorization:'Bearer '+AC.token}});if(!r.ok)return;const d=await r.json();
-    const L=(d.items||[]).filter(i=>i.cal!=null&&+i.pr>0&&!i.oos).map(i=>{const pkg=+i.per>0?`${fmt(+i.per)} ${i.u==='mL'?'mL':i.u||''}`.trim():'';
+    const L=(d.items||[]).filter(i=>i.cal!=null&&+i.pr>0&&!i.oos&&['g','mL'].includes(i.u)&&+i.per>0)   // weight/volume packages only for now: count items (eggs) need a grams-per-piece first
+      .map(i=>{const pkg=+i.per>0?`${fmt(+i.per)} ${i.u==='mL'?'mL':i.u||''}`.trim():'';
       return{key:'wmc:'+i.id,n:i.name,perU:i.u==='mL'?'mL':'g',per:{cal:+i.cal,p:+i.p||0,c:+i.c||0,f:+i.f||0},src:'wmc',
         wmTag:`🛒 Walmart ✓ · $${(+i.pr).toFixed(2)}${i.wt&&+i.ppl>0?` · $${(+i.ppl).toFixed(2)}/lb (sold by weight, est.)`:pkg?' · '+pkg:''}`,
         wm:{id:String(i.id),qty:1,per:+i.per||undefined,u:i.u==='mL'?'ml':i.u||undefined,pr:+i.pr,reg:+i.reg||+i.pr,prAt:+i.prAt||Date.now(),pn:i.name,
