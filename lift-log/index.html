@@ -1486,11 +1486,14 @@ const goAddHtml=()=>{const has=S.plan[sel].ex.length>0;
 // Keep the exercise search box near the top of what's visible and size the results to the space above the keyboard
 function goFit(move){const c=document.querySelector('.gosrch'),q=$('#goQ'),r=$('#goRes');if(!c||!q||!r||document.activeElement!==q)return;
   const vv=window.visualViewport,vh=vv?vv.height:innerHeight,ot=vv?vv.offsetTop:0;
-  if(move){const d=c.getBoundingClientRect().top-ot-(safeTop()+10);if(Math.abs(d)>4)window.scrollBy(0,d)}
+  if(move){const d=c.getBoundingClientRect().top-ot-(safeTop()+16);if(Math.abs(d)>4)window.scrollBy(0,d)}
   const rt=r.getBoundingClientRect().top-(vv?vv.offsetTop:0);
   r.style.height=Math.round(Math.max(140,Math.min(420,vh-rt-8)))+'px'}
-let goFitT=0,goFitM=false;const goFitSoon=(move,ms)=>{goFitM=goFitM||move;clearTimeout(goFitT);goFitT=setTimeout(()=>requestAnimationFrame(()=>{const m=goFitM;goFitM=false;goFit(m)}),ms||0)};
-if(window.visualViewport){visualViewport.addEventListener('resize',()=>goFitSoon(true,60));visualViewport.addEventListener('scroll',()=>goFitSoon(false,60))}
+// Fit once when the box gets focus (and once more when the keyboard finishes opening). Never again after that, and never once the user touches the screen, so it can't fight their scrolling.
+let goFitT=0,goArm=false;const goFitSoon=(move,ms)=>{clearTimeout(goFitT);goFitT=setTimeout(()=>requestAnimationFrame(()=>goFit(move)),ms||0)};
+const goStop=()=>{goArm=false;clearTimeout(goFitT)};
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(goArm){goArm=false;goFitSoon(true,80)}});
+addEventListener('touchstart',goStop,{passive:true});addEventListener('wheel',goStop,{passive:true});
 // search: the library and your own exercises, best matches first; whatever you typed can always be added as its own exercise
 function goResHtml(q){q=String(q||'').trim();const lq=q.toLowerCase(),words=lq.split(/\s+/).filter(Boolean),day=new Set(S.plan[sel].ex.map(n=>n.toLowerCase()));
   const mine=new Set(Object.keys(S.lib).map(n=>n.toLowerCase()));
@@ -1650,7 +1653,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.id==='goOpen'||t.id==='goMore'){(S.go.open=S.go.open||{})[sel]=1;delete S.go.built[sel];save();goSearch=false;renderDay();return}
-  if(t.id==='goAddBtn'){goSearch=true;renderDay();loadEx().then(()=>{const q=$('#goQ'),r=$('#goRes');if(q&&r)r.innerHTML=goResHtml(q.value)}).catch(()=>{});const x=$('#goQ');if(x){x.focus({preventScroll:true});goFitSoon(true,350)}return}
+  if(t.id==='goAddBtn'){goSearch=true;renderDay();loadEx().then(()=>{const q=$('#goQ'),r=$('#goRes');if(q&&r)r.innerHTML=goResHtml(q.value)}).catch(()=>{});const x=$('#goQ');if(x)x.focus({preventScroll:true});return}
   if(t.id==='goX'){goSearch=false;renderDay();return}
   {const g=t.closest('[data-goadd]');if(g){addExName(g.dataset.goadd);return}}
   if(t.id==='goRest'){S.go.built[sel]='rest';save();renderDays();renderDay();toast(`${FULL[sel]} is a rest day in ${S.go.name}`);return}
@@ -1689,7 +1692,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
   save();renderDays();renderDay()});
 $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id==='goForm'?$('#goQ'):$('#exName');const raw=inp?inp.value.trim():'';if(!raw)return;addExName(raw)});
-$('#day').addEventListener('focusin',e=>{if(e.target.id==='goQ'){document.documentElement.classList.add('gotyping');goFitSoon(true,350)}});
+$('#day').addEventListener('focusin',e=>{if(e.target.id==='goQ'){document.documentElement.classList.add('gotyping');goArm=true;goFitSoon(true,350);setTimeout(()=>{goArm=false},1200)}});
 $('#day').addEventListener('focusout',e=>{if(e.target.id==='goQ')document.documentElement.classList.remove('gotyping')});
 $('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r){r.innerHTML=goResHtml(e.target.value);r.scrollTop=0}}});
 function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
