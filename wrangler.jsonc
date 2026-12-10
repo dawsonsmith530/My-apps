@@ -5,6 +5,7 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./", "binding": "ASSETS" },
   "ai": { "binding": "AI" },
-  "triggers": { "crons": ["17 11 * * *"] },
+  "triggers": { "crons": ["17 11 * * *", "*/15 * * * *"] },
+  "d1_databases": [{ "binding": "CATALOG", "database_name": "form-catalog", "database_id": "db940d67-cf35-4f75-b118-d93053f71028" }],
   "kv_namespaces": [{ "binding": "FORM_KV", "id": "82841adf77fc48ac920c1c6eeb082158" }]
 }

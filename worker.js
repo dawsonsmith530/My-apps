@@ -161,11 +161,78 @@ async function refreshWmPrices(env) {
   if (updated) await env.FORM_KV.put('wmlib', JSON.stringify(lib));
   return { foods: Object.keys(lib).length, products: ids.length, updated, bySearch: searched, calls, failed, at: now };
 }
+// ---------- Walmart food catalog (D1 "form-catalog"): links ~200 foods a day, most common first ----------
+// Walmart's search inside Food (category 976759), sorted by best sellers, one aisle at a time in this order (staples first).
+// First pass takes each aisle's top 100 sellers; later passes go deeper (up to Walmart's 1,000-result limit per search).
+const CAT_FOOD = '976759', CAT_PER_DAY = 200, CAT_PER_RUN = 12;
+const CAT_Q = ['milk','eggs','bread','bananas','chicken breast','ground beef','cheese','butter','yogurt','cereal','coffee','rice','pasta','potatoes','onions','apples','tomatoes','lettuce','strawberries','orange juice',
+  'peanut butter','oatmeal','bacon','lunch meat','hot dogs','tortillas','frozen pizza','frozen vegetables','canned soup','canned beans','canned vegetables','canned tuna','pasta sauce','salad dressing','ketchup','mayonnaise','mustard','cooking oil','olive oil','flour',
+  'sugar','salt','spices','chicken thighs','pork chops','steak','sausage','salmon','shrimp','tilapia','turkey','ground turkey','deli meat','sliced cheese','shredded cheese','cream cheese','sour cream','cottage cheese','heavy cream','coffee creamer',
+  'almond milk','oat milk','greek yogurt','protein powder','protein bars','protein shakes','granola','granola bars','crackers','chips','pretzels','popcorn','nuts','almonds','trail mix','cookies','snack cakes','fruit snacks','applesauce','fruit cups',
+  'grapes','oranges','lemons','limes','avocados','blueberries','raspberries','pineapple','watermelon','cantaloupe','peaches','pears','mangoes','carrots','celery','broccoli','cauliflower','spinach','bell peppers','cucumbers',
+  'zucchini','mushrooms','corn','green beans','sweet potatoes','garlic','ginger','fresh herbs','salad kits','frozen fruit','frozen meals','frozen chicken','frozen fish','frozen breakfast','frozen waffles','ice cream','frozen potatoes','frozen burritos','bagels','english muffins',
+  'hamburger buns','hot dog buns','dinner rolls','muffins','donuts','pancake mix','syrup','jam','honey','nutella','hummus','salsa','guacamole','dips','pickles','olives','soy sauce','hot sauce','bbq sauce','vinegar',
+  'baking powder','baking soda','vanilla extract','chocolate chips','cake mix','brownie mix','frosting','yeast','cornstarch','bread crumbs','broth','bouillon','tomato paste','canned tomatoes','canned fruit','canned chicken','beans dry','lentils','quinoa','couscous',
+  'ramen','mac and cheese','instant rice','stuffing','mashed potatoes instant','gravy','taco seasoning','taco shells','rice cakes','dried fruit','raisins','seeds','chia seeds','flaxseed','tofu','plant based meat','eggs liquid','egg whites','kefir','string cheese',
+  'pudding','gelatin','tea','juice','sparkling water','sports drinks','soda','energy drinks','kombucha','baby food','breakfast sandwiches','rotisserie chicken','prepared meals','sushi','pork','lamb','roast','ribs','ham','jerky'];
+async function catState(env) { return (await env.FORM_KV.get('wmcatState', 'json')) || { qi: 0, start: 0, pass: 0, day: '', count: 0, rank: 0 }; }
+// one small step: adds up to CAT_PER_RUN new foods (search + label macros), so each run stays well under Cloudflare's per-run request limits
+async function catStep(env) {
+  if (!env.CATALOG || !env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return { skipped: 'not set up' };
+  const st = await catState(env), today = new Date().toISOString().slice(0, 10);
+  if (st.day !== today) { st.day = today; st.count = 0; }
+  if (st.count >= CAT_PER_DAY) return { done: 'daily limit', ...st };
+  const maxStart = st.pass === 0 ? 75 : 975; // first pass: top 100 per aisle
+  if (st.qi >= CAT_Q.length) { st.qi = 0; st.pass++; st.start = st.pass === 1 ? 100 : st.start; }
+  const q = CAT_Q[st.qi];
+  const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&sort=bestseller&numItems=25&start=${st.start + 1}&responseGroup=full`, { headers: await wmHeaders(env) });
+  if (!r.ok) { await env.FORM_KV.put('wmcatState', JSON.stringify(st)); return { error: 'Walmart ' + r.status, q }; }
+  const items = ((await r.json()).items || []).filter(it => it.itemId && !it.marketplace && /\/Food\//.test(it.categoryPath || '') && +it.salePrice > 0 && it.availableOnline !== false);
+  const ids = items.map(it => String(it.itemId));
+  const have = new Set(ids.length ? (await env.CATALOG.prepare(`SELECT id FROM wmcat WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map(x => x.id) : []);
+  const fresh = items.filter(it => !have.has(String(it.itemId))), room = Math.min(CAT_PER_RUN, CAT_PER_DAY - st.count), now = Date.now();
+  const add = [];
+  for (const it of fresh.slice(0, room)) {
+    const w = wmItem(it);
+    const m = w.upc ? (await fdcByUpc(env, w.upc).catch(() => null)) || (await offByUpc(w.upc).catch(() => null)) : null;
+    st.rank++;
+    add.push(env.CATALOG.prepare('INSERT OR IGNORE INTO wmcat (id,name,brand,upc,pr,reg,per,u,wt,ppl,cat,q,rank,cal,p,c,f,msrc,oos,prAt,added) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(w.id, w.pn, w.brand, w.upc, w.pr, w.reg, w.per || null, w.u || null, w.wt || 0, w.ppl, (it.categoryPath || '').replace(/^Home Page\//, ''), q, st.rank,
+        m ? m.cal : null, m ? m.p : null, m ? m.c : null, m ? m.f : null, m ? m.src : null, w.available ? 0 : 1, now, now));
+  }
+  if (add.length) await env.CATALOG.batch(add);
+  st.count += add.length;
+  // move on once this page has nothing new left (or the aisle runs out)
+  if (fresh.length <= room) { if (items.length < 10 || st.start >= maxStart) { st.qi++; st.start = st.pass === 0 ? 0 : 100; } else st.start += 25; }
+  await env.FORM_KV.put('wmcatState', JSON.stringify(st));
+  return { q, added: add.length, today: st.count, aisle: st.qi, start: st.start, pass: st.pass };
+}
+// keep catalog prices current: 2 x 20 of the oldest prices per run (~3,800 a day)
+async function catPrices(env) {
+  if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return 0;
+  const old = (await env.CATALOG.prepare('SELECT id FROM wmcat WHERE prAt < ? ORDER BY prAt LIMIT 40').bind(Date.now() - 20 * 3600e3).all()).results.map(x => x.id);
+  let n = 0;
+  for (let i = 0; i < old.length; i += 20) {
+    const r = await fetch(WM_API + 'items?ids=' + old.slice(i, i + 20).join(','), { headers: await wmHeaders(env) });
+    if (!r.ok) continue;
+    const got = {}; for (const it of ((await r.json()).items || [])) { const w = wmItem(it); if (w.pr > 0) got[w.id] = w; }
+    const now = Date.now();
+    // items Walmart didn't return keep their price but are marked checked, so they don't block the queue
+    await env.CATALOG.batch(old.slice(i, i + 20).map(id => got[id]
+      ? env.CATALOG.prepare('UPDATE wmcat SET pr=?, reg=?, wt=?, ppl=?, oos=?, prAt=? WHERE id=?').bind(got[id].pr, got[id].reg, got[id].wt || 0, got[id].ppl, got[id].available ? 0 : 1, now, id)
+      : env.CATALOG.prepare('UPDATE wmcat SET prAt=? WHERE id=?').bind(now, id)));
+    n += Object.keys(got).length;
+  }
+  return n;
+}
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
 export default {
   // daily price refresh (cron set in wrangler.jsonc)
-  async scheduled(event, env, ctx) { ctx.waitUntil(refreshWmPrices(env)); },
+  async scheduled(event, env, ctx) {
+    if (event.cron === '17 11 * * *') ctx.waitUntil(refreshWmPrices(env));
+    else ctx.waitUntil(catStep(env).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
@@ -284,6 +351,25 @@ export default {
       if (url.pathname === '/api/wmapi/refresh' && req.method === 'POST') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
         return json(await refreshWmPrices(env));
+      }
+      // Walmart food catalog: GET /api/wmcat?q=eggs[&n=20] (signed in) · /api/wmcat/status · POST /api/wmcat/step runs one step now
+      if (url.pathname === '/api/wmcat/status') {
+        if (!env.CATALOG) return json({ error: 'Catalog database is not connected' }, 503);
+        const c = await env.CATALOG.prepare('SELECT COUNT(*) n, SUM(cal IS NOT NULL) mac, SUM(wt) wt FROM wmcat').first();
+        return json({ ...c, state: await catState(env), aisles: CAT_Q.length });
+      }
+      if (url.pathname === '/api/wmcat/step' && req.method === 'POST') {
+        if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
+        return json(await catStep(env));
+      }
+      if (url.pathname === '/api/wmcat' && req.method === 'GET') {
+        if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
+        if (!env.CATALOG) return json({ error: 'Catalog database is not connected' }, 503);
+        const words = (url.searchParams.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+        if (!words.length) return json({ items: [] });
+        const n = Math.max(1, Math.min(50, parseInt(url.searchParams.get('n')) || 20));
+        const rs = await env.CATALOG.prepare(`SELECT * FROM wmcat WHERE ${words.map(() => 'name LIKE ?').join(' AND ')} ORDER BY rank LIMIT ?`).bind(...words.map(w => '%' + w + '%'), n).all();
+        return json({ items: rs.results });
       }
       if (url.pathname === '/api/wmapi/status') return json({ walmart: !!(env.WALMART_CONSUMER_ID && env.WALMART_PRIVATE_KEY), usda: !!env.FDC_KEY });
       if (url.pathname === '/api/wmapi' && req.method === 'GET') {
