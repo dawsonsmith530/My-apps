@@ -2320,7 +2320,7 @@ const plurU=(u,a)=>+a===1?u:(/(ch|sh|x|s)$/.test(u)?u+'es':/[^aeiou]y$/.test(u)?
 function foodMac(f,a,u){a=+a||0;if(f&&f===SH.food&&SH.sk&&SH.st&&(u==='g'||u==='oz')&&STATE[SH.sk]&&STATE[SH.sk][SH.st]){const P=STATE[SH.sk][SH.st],g=u==='oz'?a*28.35:a;return{cal:P[0]*g/100,p:P[1]*g/100,c:P[2]*g/100,f:P[3]*g/100,g}}const pc=u==='piece'&&pieceOf(f);if(pc)return{cal:f.sv.cal*a/pc.n,p:f.sv.p*a/pc.n,c:f.sv.c*a/pc.n,f:f.sv.f*a/pc.n,g:f.sv.g?f.sv.g*a/pc.n:null};
   if(u==='serving'&&f.sv)return{cal:f.sv.cal*a,p:f.sv.p*a,c:f.sv.c*a,f:f.sv.f*a,g:f.sv.g?f.sv.g*a:null};
   const g=u==='oz'?a*28.35:a;return f.per?{cal:f.per.cal*g/100,p:f.per.p*g/100,c:f.per.c*g/100,f:f.per.f*g/100,g}:{cal:0,p:0,c:0,f:0,g}}
-const foodLine=f=>f.sv?`${esc(f.sv.label)} · ${macLine(f.sv)}`:`100 g · ${macLine(f.per)}`;
+const foodLine=f=>f.sv?`${esc(f.sv.label)} · ${macLine(f.sv)}`:`100 ${f.perU||'g'} · ${macLine(f.per)}`;
 function localMatch(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean),ok=f=>w.every(x=>(f.n+' '+f.brand).toLowerCase().includes(x));
   const seen=new Set();return[...M.recent,...planFoods(),...BASE].filter(f=>{if(seen.has(f.key)||!ok(f))return false;seen.add(f.key);return true}).slice(0,12)}
 function stopScan(){if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
@@ -2348,12 +2348,14 @@ function pickFood(f){if(SH.brandFor){applyBrand(f);return}{const fx=(M.foodFix||
   if(!f.pcx&&!pieceOf0(f)){const was=SH.swapFor?allItems(curPlan()).find(x=>x.id===SH.swapFor):null,gp=guessPiece(f,was);if(gp)f={...f,pcx:gp}}
   stopScan();SH.food=f;SH.sk=stKeyOf(f.n);SH.st=SH.sk?stGuess(SH.sk,f,SH.swapFor?allItems(curPlan()).find(x=>x.id===SH.swapFor):null):null;SH.unit=f.sv&&!(M.recent.find(r=>r.key===f.key)||{}).lastUnit?(pieceOf(f)&&pieceOf(f).n<=4?'piece':'serving'):((M.recent.find(r=>r.key===f.key)||{}).lastUnit||(f.per?'g':'serving'));
   const rc=M.recent.find(r=>r.key===f.key);if(SH.sk&&!(rc&&rc.lastUnit)){SH.unit='g'}SH.amt=rc&&rc.lastAmt?rc.lastAmt:(SH.unit==='serving'||SH.unit==='piece'?1:100);if(rc&&rc.lastSt&&SH.sk)SH.st=rc.lastSt;SH.view='detail';shRender()}
-function rowHtml(f,i,src){return`<div class="fi" data-sh="pick" data-src="${src}" data-i="${i}"><div class="fn"><b>${esc(f.n)}</b><small>${f.brand?(f.src==='store'?`<span style="color:var(--ok)">${esc(f.brand.replace(/^🛒 /,'🛒 ')).replace(/(Walmart|Sam&#39;s Club|Sam's Club)/g,'$1 ✓')}</span>`:esc(f.brand))+' · ':''}${foodLine(f)}${f.src==='fdc'?' · USDA':f.src==='off'?' · OFF':''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}
+function rowHtml(f,i,src){return`<div class="fi" data-sh="pick" data-src="${src}" data-i="${i}"><div class="fn"><b>${esc(f.n)}</b><small>${f.wmTag?`<span style="color:var(--ok)">${esc(f.wmTag)}</span> · `:''}${f.brand?(f.src==='store'?`<span style="color:var(--ok)">${esc(f.brand.replace(/^🛒 /,'🛒 ')).replace(/(Walmart|Sam&#39;s Club|Sam's Club)/g,'$1 ✓')}</span>`:esc(f.brand))+' · ':''}${foodLine(f)}${f.src==='fdc'?' · USDA':f.src==='off'?' · OFF':f.src==='wmc'?' · label':''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}
 function shRender(){const b=$('#shBody');let h='';
   if(SH.view==='search'){const sto=SH.q.trim()?storeFoods(SH.q.trim()):[],loc=(SH.q.trim()?localMatch(SH.q.trim()):M.recent.slice(0,15));SH._loc=loc;SH._sto=sto;
     h=`<div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><input id="shQ" class="txt" type="search" enterkeyhint="search" placeholder="Search foods or brands" value="${esc(SH.q)}" autocomplete="off"><button class="btn pri" data-sh="scan" aria-label="Scan a barcode">▦ Scan</button></div>
       ${sto.length?`<span class="cap" style="margin:10px 0 2px">Your Walmart &amp; Sam's Club items</span>${sto.map((f,i)=>rowHtml(f,i,'sto')).join('')}`:''}
       <span class="cap" style="margin:10px 0 2px">${SH.q.trim()?'Your foods & common foods':'Recent'}</span>${loc.length?loc.map((f,i)=>rowHtml(f,i,'loc')).join(''):`<p class="note">${SH.q.trim()?'No matches in your foods.':'Foods you log show up here for quick re-logging.'}</p>`}`;
+    const wmc=SH.q.trim().length>=3?(SH.wmc||[]).filter(f=>SH.q.trim().toLowerCase().split(/\s+/).every(w=>f.n.toLowerCase().includes(w))):[];SH._wmc=wmc;
+    if(wmc.length)h+=`<span class="cap" style="margin:14px 0 2px">At Walmart</span>${wmc.map((f,i)=>rowHtml(f,i,'wmc')).join('')}<p class="note" style="margin:4px 2px 0">Prices and product info from Walmart.com. Prices can change.</p>`;
     if(SH.q.trim().length>=3){h+=`<span class="cap" style="margin:14px 0 2px">Food database</span>`+(SH.loading?`<p class="note">Searching…</p>`:SH.err?`<p class="note">${esc(SH.err)}</p>`:SH.remote.length?SH.remote.map((f,i)=>rowHtml(f,i,'rem')).join(''):`<p class="note">No database results. Try a brand name, or scan the barcode.</p>`)}
     h+=`<button class="btn wide" data-sh="label" style="margin-top:12px">📷 Photo of Nutrition Facts</button><button class="btn wide" data-sh="manual">Enter calories & macros yourself</button>`}
   else if(SH.view==='scan'){h=`<div class="scanbox"><video id="shVid" playsinline muted></video><i></i></div><p class="note" id="shScanMsg">${esc(SH.msg||'Hold the barcode flat and sideways in the box, about 6 inches away.')}</p>
@@ -2441,8 +2443,21 @@ function shRender(){const b=$('#shBody');let h='';
   const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='bal'?'⚖️ Balance my plan':SH.view==='mbstart'?'New meal plan':SH.view==='mb'?['Your goal','About you','Eating style','Your foods','Your targets','Mix and match'][MB.step]:SH.view==='aswap'?'Fit the rest of today?':SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
 const shMacEd=m=>[['cal','Cal',m.cal,''],['p','Protein',m.p,'g'],['c','Carbs',m.c,'g'],['f','Fat',m.f,'g']].map(([k,l,v,u])=>`<label class="mke"><small>${l}</small><span class="mkw"><input class="mk" data-mk="${k}" type="number" inputmode="decimal" step="any" value="${fmt(Math.round(v*(u?10:1))/(u?10:1))}" aria-label="${l}${u?' in grams':''}">${u?'<i>g</i>':''}</span></label>`).join('');
 const shMacHtml=m=>[['Cal',m.cal,''],['Protein',m.p,'g'],['Carbs',m.c,'g'],['Fat',m.f,'g']].map(([l,v,u])=>`<div><small>${l}</small><b>${fmt(Math.round(v*(u?10:1))/(u?10:1))}${u}</b></div>`).join('');
-async function runSearch(){const q=SH.q.trim();if(q.length<3)return;if(shCache[q]){SH.remote=shCache[q];SH.loading=false;shRender();return}
-  SH.loading=true;SH.err='';shRender();try{const L=await bigSearch(q);shCache[q]=L;if(SH.q.trim()===q){SH.remote=L}}catch(e){SH.err="Couldn't reach the food database. Check your connection, or add it yourself below."}
+// Walmart catalog (filled 200 a day by the server): exact products with today's price and label macros, shown above the food database.
+// Picking one keeps the product's own name and links it, so the shopping list buys exactly that product.
+const wmcCache={};
+async function wmcSearch(q){if(!(typeof AC!=='undefined'&&AC&&AC.token))return;if(wmcCache[q]){SH.wmc=wmcCache[q];return}
+  try{const r=await fetch('/api/wmcat?n=15&q='+encodeURIComponent(q),{headers:{authorization:'Bearer '+AC.token}});if(!r.ok)return;const d=await r.json();
+    const L=(d.items||[]).filter(i=>i.cal!=null&&+i.pr>0&&!i.oos).map(i=>{const pkg=+i.per>0?`${fmt(+i.per)} ${i.u==='mL'?'mL':i.u||''}`.trim():'';
+      return{key:'wmc:'+i.id,n:i.name,perU:i.u==='mL'?'mL':'g',per:{cal:+i.cal,p:+i.p||0,c:+i.c||0,f:+i.f||0},src:'wmc',
+        wmTag:`🛒 Walmart ✓ · $${(+i.pr).toFixed(2)}${i.wt&&+i.ppl>0?` · $${(+i.ppl).toFixed(2)}/lb (sold by weight, est.)`:pkg?' · '+pkg:''}`,
+        wm:{id:String(i.id),qty:1,per:+i.per||undefined,u:i.u==='mL'?'ml':i.u||undefined,pr:+i.pr,reg:+i.reg||+i.pr,prAt:+i.prAt||Date.now(),pn:i.name,
+          mac:{s:100,u:i.u==='mL'?'ml':'g',cal:+i.cal,p:+i.p||0,c:+i.c||0,f:+i.f||0},...(i.wt&&+i.ppl>0?{wt:1,ppl:+i.ppl,wtG:+i.per}:{})}}});
+    wmcCache[q]=L;if(SH.q.trim()===q){SH.wmc=L;if(SH.open&&SH.view==='search'&&!SH.loading)shRender()}}catch(e){}}
+// save the picked catalog product as the user's own Walmart link for that exact product name
+function wmcLink(f){if(!f||f.src!=='wmc'||!f.wm)return;M.wml=M.wml||{};M.wml[wmNk(f.n)]={...f.wm}}
+async function runSearch(){const q=SH.q.trim();if(q.length<3)return;if(shCache[q]){wmcSearch(q);SH.remote=shCache[q];SH.loading=false;shRender();return}
+  SH.loading=true;SH.err='';shRender();wmcSearch(q);try{const L=await bigSearch(q);shCache[q]=L;if(SH.q.trim()===q){SH.remote=L}}catch(e){SH.err="Couldn't reach the food database. Check your connection, or add it yourself below."}
   SH.loading=false;if(SH.open&&SH.view==='search'){const i=$('#shQ'),pos=i&&i.selectionStart;shRender();const n=$('#shQ');if(n&&i===document.activeElement||true){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}
 async function lookupCode(code){code=String(code).replace(/\D/g,'');if(code.length<8){toast('That barcode looks too short');return}
   SH.msg='Looking up '+code+'…';const m=$('#shScanMsg');if(m)m.textContent=SH.msg;
@@ -2469,7 +2484,7 @@ function afterSwap(msg){const p=curPlan(),r=rec(),g=dayGoal(p,mDate).g;if(mDate<
   let snT=null;if(sn){const x={id:'tmp',n:sn.n,cal:sn.cal,p:sn.p,c:sn.c,f:sn.f,planned:true,ate:false};snT=projDay(p,{...(mv.length?A:{...r,hold:true,adj:false}),extras:[...(r.extras||[]),x]},g).tot}
   const oc=!sn&&off(base)?overCheck(p,mv.length?A:{...r,hold:true,adj:false}):null,sk=oc&&oc.opts[0]?oc.opts[0]:null;
   SH.as={msg,g,PH:PH.tot,PA:PA.tot,mv,sn,snT,sk,adjOK:mv.length>0};SH.view='aswap';shRender()}
-function addFood(f,m){const r=rec();
+function addFood(f,m){const r=rec();wmcLink(f);
   if(SH.swapFor&&!SH.fitDone&&SH.unit!=='piece'){const x=allItems(curPlan()).find(y=>y.id===SH.swapFor),fit=fitAmt(f,x);
     if(fit&&Math.abs(fit.amt-(+SH.amt||0))>(['g','ml'].includes(SH.unit)?2:0.01)){if(M.swapFit!=='ask'){SH.amt=fit.amt;m=fit.m;toast(`Sized to fit your macros: ${fmt(fit.amt)} ${SH.unit==='serving'?'servings':SH.unit}`)}else{SH.fit={f,m,fit,x};SH.view='fit';shRender();return}}}
   SH.fitDone=false;const stw=SH.sk&&SH.st&&['g','oz'].includes(SH.unit)?SH.st:'',pcU=SH.unit==='piece'&&pieceOf(f),label=(SH.unit==='serving'?`${fmt(SH.amt)} serving${+SH.amt===1?'':'s'}`:pcU?`${fmt(SH.amt)} ${plurU(pcU.u,SH.amt)}`:`${fmt(SH.amt)} ${SH.unit}`)+(stw?' '+stw:'');
@@ -2524,7 +2539,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
   if(a==='close')closeSheet();else if(a==='scan'){SH.view='scan';shRender();startScan()}else if(a==='back'){stopScan();SH.view='search';SH.lab=null;SH.code='';shRender()}
   else if(a==='manual'){SH.view='manual';shRender()}
   else if(a==='label'){stopScan();if(SH.view!=='scan')SH.code='';SH.lab=null;SH.view='label';shRender()}else if(a==='typecode'){const f=$('#shCode');f.hidden=false;f.code.focus()}
-  else if(a==='pick'){const L=b.dataset.src==='loc'?SH._loc:b.dataset.src==='sto'?SH._sto:SH.remote;pickFood(L[+b.dataset.i])}
+  else if(a==='pick'){const L=b.dataset.src==='loc'?SH._loc:b.dataset.src==='sto'?SH._sto:b.dataset.src==='wmc'?SH._wmc:SH.remote;pickFood(L[+b.dataset.i])}
   else if(a==='unit'){const f=SH.food,old=SH.unit,u=b.dataset.u;if(u===old)return;const g=foodMac(f,SH.amt,old).g;
     const pc=pieceOf(f),sv=old==='serving'?+SH.amt:old==='piece'&&pc?SH.amt/pc.n:(g&&f.sv&&f.sv.g?g/f.sv.g:null);
     SH.amt=u==='piece'&&pc?(sv!=null?Math.round(sv*pc.n*100)/100:1):u==='serving'?(sv!=null?Math.round(sv*100)/100:1):u==='oz'?(g?Math.round(g/28.35*10)/10:3.5):(g?Math.round(g):100);SH.unit=u;shRender()}
