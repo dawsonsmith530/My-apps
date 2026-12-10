@@ -468,6 +468,7 @@ nav button[hidden]{display:none}
 .gosrch form{display:flex;gap:8px;align-items:center;margin:0}.gosrch input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px system-ui,sans-serif;padding:0 12px}
 #goRes{height:min(300px,40vh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:4px}
 .gospace{height:70vh}
+html.gotyping nav,html.gotyping .gofoot{display:none}
 .gores{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:500 15px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
 .gores:first-child{border-top:0}.gores.new{color:var(--ok);font-weight:700}.gores small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}
 .gofoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}.gofoot .btn.pri{min-width:132px}
@@ -1485,7 +1486,7 @@ const goAddHtml=()=>{const has=S.plan[sel].ex.length>0;
 // Keep the exercise search box near the top of what's visible and size the results to the space above the keyboard
 function goFit(move){const c=document.querySelector('.gosrch'),q=$('#goQ'),r=$('#goRes');if(!c||!q||!r||document.activeElement!==q)return;
   const vv=window.visualViewport,vh=vv?vv.height:innerHeight,ot=vv?vv.offsetTop:0;
-  if(move){const d=c.getBoundingClientRect().top-ot-8;if(Math.abs(d)>4)window.scrollBy(0,d)}
+  if(move){const d=c.getBoundingClientRect().top-ot-(safeTop()+10);if(Math.abs(d)>4)window.scrollBy(0,d)}
   const rt=r.getBoundingClientRect().top-(vv?vv.offsetTop:0);
   r.style.height=Math.round(Math.max(140,Math.min(420,vh-rt-8)))+'px'}
 let goFitT=0,goFitM=false;const goFitSoon=(move,ms)=>{goFitM=goFitM||move;clearTimeout(goFitT);goFitT=setTimeout(()=>requestAnimationFrame(()=>{const m=goFitM;goFitM=false;goFit(m)}),ms||0)};
@@ -1500,7 +1501,7 @@ function goResHtml(q){q=String(q||'').trim();const lq=q.toLowerCase(),words=lq.s
   return(q&&!exact?`<button class="gores new" data-goadd="${esc(q)}">＋ Add “${esc(q)}”<small>As your own exercise</small></button>`:'')+
     L.map(n=>`<button class="gores" data-goadd="${esc(n)}">${esc(dn(n))}${mine.has(n.toLowerCase())?'<small>You\'ve done this before</small>':''}</button>`).join('')+
     (!q&&!L.length?`<p class="note" style="margin:8px 6px">Start typing, e.g. “incline press”.</p>`:'')}
-function renderDay(){Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
+function renderDay(){document.documentElement.classList.remove('gotyping');Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
   if(!editing)skillAuto();
   const p=S.plan[sel];
   let h=`<div class="dayhead"><h2><button class="daypick" id="dayPick" aria-label="Change day. Showing ${FULL[sel]}">${sel===todayKey?'':'<small>Viewing</small>'}${FULL[sel]}${p.label?' · '+esc(p.label):''}<span class="car">▾</span></button>${sel!==todayKey?`<button class="btn sm" id="toToday" style="margin-top:8px">Back to today</button>`:''}</h2>${!editing&&!p.ex.length?(hasEx(S.plan)||goBuilding()?'':`<button class="btn sm pen" id="editBtn" aria-label="Add a workout to ${FULL[sel]}">✎ Add workout</button>`):`<button class="btn${editing?' pri':''}" id="editBtn">${editing?'Done':'Edit'}</button>`}</div>${p.note&&!editing?`<p class="note" style="margin:2px 2px 8px">${esc(p.note)}</p>`:''}`;
@@ -1688,7 +1689,8 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
   save();renderDays();renderDay()});
 $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id==='goForm'?$('#goQ'):$('#exName');const raw=inp?inp.value.trim():'';if(!raw)return;addExName(raw)});
-$('#day').addEventListener('focusin',e=>{if(e.target.id==='goQ')goFitSoon(true,350)});
+$('#day').addEventListener('focusin',e=>{if(e.target.id==='goQ'){document.documentElement.classList.add('gotyping');goFitSoon(true,350)}});
+$('#day').addEventListener('focusout',e=>{if(e.target.id==='goQ')document.documentElement.classList.remove('gotyping')});
 $('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r){r.innerHTML=goResHtml(e.target.value);r.scrollTop=0}}});
 function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
   const n=Object.keys(S.lib).find(k=>k.toLowerCase()===raw.toLowerCase())||raw;
