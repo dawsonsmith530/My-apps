@@ -466,6 +466,7 @@ nav button[hidden]{display:none}
 .gosrch{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px}
 .gosrch form{display:flex;gap:8px;align-items:center;margin:0}.gosrch input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px system-ui,sans-serif;padding:0 12px}
 #goRes{height:min(300px,40vh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:4px}
+.gospace{height:70vh}
 .gores{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:500 15px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
 .gores:first-child{border-top:0}.gores.new{color:var(--ok);font-weight:700}.gores small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}
 .gofoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}.gofoot .btn.pri{min-width:132px}
@@ -1474,7 +1475,15 @@ const exNames=()=>{const set=new Set(Object.keys(S.lib));if(EXDB&&EXDB.byId)Obje
 const goAddHtml=()=>{const has=S.plan[sel].ex.length>0;
   const add=goSearch?`<div class="gosrch"><form id="goForm" autocomplete="off"><input id="goQ" type="text" enterkeyhint="done" placeholder="Search exercises, or type your own" aria-label="Search exercises or type a name"><button class="ico" id="goX" type="button" aria-label="Close search">×</button></form><div id="goRes" role="list">${goResHtml('')}</div></div>`
     :`<button class="btn goaddb" id="goAddBtn" type="button">＋ Add new</button>`;
-  return add+`<div class="gofoot">${has?'<span></span>':`<button class="lnk" id="goRest" type="button">${FULL[sel]} is a rest day</button>`}${has?`<button class="btn pri" id="goFin" type="button">Finish ✓</button>`:''}</div>`};
+  return add+`<div class="gofoot">${has?'<span></span>':`<button class="lnk" id="goRest" type="button">${FULL[sel]} is a rest day</button>`}${has?`<button class="btn pri" id="goFin" type="button">Finish ✓</button>`:''}</div>`+(goSearch?'<div class="gospace"></div>':'')};
+// Keep the exercise search box near the top of what's visible and size the results to the space above the keyboard
+function goFit(move){const c=document.querySelector('.gosrch'),q=$('#goQ'),r=$('#goRes');if(!c||!q||!r||document.activeElement!==q)return;
+  const vv=window.visualViewport,vh=vv?vv.height:innerHeight,ot=vv?vv.offsetTop:0;
+  if(move){const d=c.getBoundingClientRect().top-ot-8;if(Math.abs(d)>4)window.scrollBy(0,d)}
+  const rt=r.getBoundingClientRect().top-(vv?vv.offsetTop:0);
+  r.style.height=Math.round(Math.max(140,Math.min(420,vh-rt-8)))+'px'}
+let goFitT=0,goFitM=false;const goFitSoon=(move,ms)=>{goFitM=goFitM||move;clearTimeout(goFitT);goFitT=setTimeout(()=>requestAnimationFrame(()=>{const m=goFitM;goFitM=false;goFit(m)}),ms||0)};
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>goFitSoon(true,60));visualViewport.addEventListener('scroll',()=>goFitSoon(false,60))}
 // search: the library and your own exercises, best matches first; whatever you typed can always be added as its own exercise
 function goResHtml(q){q=String(q||'').trim();const lq=q.toLowerCase(),words=lq.split(/\s+/).filter(Boolean),day=new Set(S.plan[sel].ex.map(n=>n.toLowerCase()));
   const mine=new Set(Object.keys(S.lib).map(n=>n.toLowerCase()));
@@ -1634,7 +1643,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(t.id==='lvlNo'){S.sci.lvlSeen=1;save();renderDay();return}
   if(t.id==='browseEx'){openBrowse(sel);return}
   if(t.id==='goOpen'||t.id==='goMore'){(S.go.open=S.go.open||{})[sel]=1;delete S.go.built[sel];save();goSearch=false;renderDay();return}
-  if(t.id==='goAddBtn'){goSearch=true;renderDay();loadEx().then(()=>{const q=$('#goQ'),r=$('#goRes');if(q&&r)r.innerHTML=goResHtml(q.value)}).catch(()=>{});const x=$('#goQ');if(x){x.focus();x.scrollIntoView({block:'center',behavior:'smooth'})}return}
+  if(t.id==='goAddBtn'){goSearch=true;renderDay();loadEx().then(()=>{const q=$('#goQ'),r=$('#goRes');if(q&&r)r.innerHTML=goResHtml(q.value)}).catch(()=>{});const x=$('#goQ');if(x){x.focus({preventScroll:true});goFitSoon(true,350)}return}
   if(t.id==='goX'){goSearch=false;renderDay();return}
   {const g=t.closest('[data-goadd]');if(g){addExName(g.dataset.goadd);return}}
   if(t.id==='goRest'){S.go.built[sel]='rest';save();renderDays();renderDay();toast(`${FULL[sel]} is a rest day in ${S.go.name}`);return}
@@ -1673,6 +1682,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
   save();renderDays();renderDay()});
 $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id==='goForm'?$('#goQ'):$('#exName');const raw=inp?inp.value.trim():'';if(!raw)return;addExName(raw)});
+$('#day').addEventListener('focusin',e=>{if(e.target.id==='goQ')goFitSoon(true,350)});
 $('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r){r.innerHTML=goResHtml(e.target.value);r.scrollTop=0}}});
 function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
   const n=Object.keys(S.lib).find(k=>k.toLowerCase()===raw.toLowerCase())||raw;
