@@ -1301,17 +1301,21 @@ function liveLog(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||editing)return;if(!v
   if(i<0){const k=ex.log.map(x=>x.date).lastIndexOf(d);if(k>=0){const O=ex.log[k],ok=x=>x!==''&&x!=null;w=w.map((x,j)=>ok(x)?x:((O.w||[])[j]??''));r=r.map((x,j)=>ok(x)?x:((O.r||[])[j]??''));O.live=v.id;i=k}}
   if(!w.some(x=>x!=='')){if(i>=0)ex.log.splice(i,1);return}
   const e={...(i>=0?ex.log[i]:{}),date:d,w,r,live:v.id};if(i>=0)ex.log[i]=e;else ex.log.push(e)}
-// the very first session on an exercise becomes its Baseline: the numbers move over and the boxes clear for next time
-function toBaseline(ex){let moved=false;ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr;s.cw='';s.cr='';moved=true}});return moved}
+// the very first session on an exercise becomes its Baseline. Today's boxes keep their numbers (and their green),
+// so a finished exercise still looks done; the next workout starts with clear boxes anyway (startVisit).
+// Returns the set numbers that moved over.
+function toBaseline(ex){const J=[];ex.sets.forEach((s,j)=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr;J.push(j)}});return J}
+// fixing a number later the same day on a set whose Baseline came from today keeps the Baseline in step
+function syncBase(ex,B){Object.keys(B||{}).forEach(j=>{const s=ex.sets[j];if(s&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}
 function finalizeEx(n,v){const ex=S.lib[n];if(!ex)return false;let had=false;ex.log.forEach(x=>{if(isLive(x,v)){delete x.live;had=true}});return had}
 let progT=null;const progSoon=()=>{clearTimeout(progT);progT=setTimeout(()=>{if(typeof renderProgress==='function')renderProgress()},400)};
 // moving to a different exercise ends the previous exercise's session
 function commitEx(n){const v=S.visit,ex=S.lib[n];if(!v||!ex||!(v.edited[n]||v.reopen[n]))return;recordEx(n);liveLog(n);
-  if(finalizeEx(n,v)&&!v.fix&&toBaseline(ex))(v.based=v.based||{})[n]=1;
+  if(finalizeEx(n,v)&&!v.fix){const B=(v.based=v.based||{});if(B[n]&&typeof B[n]==='object')syncBase(ex,B[n]);toBaseline(ex).forEach(j=>{(B[n]=typeof B[n]==='object'?B[n]:{})[j]=1})}
   delete v.edited[n];delete v.reopen[n];v.snap[n]=vals(ex);v.done=v.done||{};v.done[n]=true;save()}
 function refreshEx(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el||editing)return;const ex=S.lib[n];
   el.querySelectorAll('.set[data-s]').forEach(row=>{const j=+row.dataset.s,s=ex.sets[j];updateSet(row,s,ex,j);
-    // boxes follow the data (they clear after your first session moves into Baseline)
+    // boxes follow the data
     const w=row.querySelector('input[data-k=cw]'),r=row.querySelector('input[data-k=cr]');
     if(w&&document.activeElement!==w){w.value=s.cw===''?'':(bwOK(ex)?Math.abs(+s.cw):s.cw);if(s.cw===''&&!bwOK(ex)&&!ex.bw){const lw=lastW(ex,j);if(lw!==''&&lw!=null)w.placeholder=lw}}
     if(r&&document.activeElement!==r)r.value=s.cr})}
@@ -1324,7 +1328,7 @@ function commitVisit(){const v=S.visit;if(!v)return;const sched=!v.fix&&DAYS[new
     if(v.edited[n]||v.reopen[n]){liveLog(n);return}
     if(sched&&used(n)&&!(v.done&&v.done[n])&&!ex.log.some(x=>x.date===v.date)){const V=visitVals(n,v);if(!V.w.some(x=>x!==''))return;ex.log.push({date:d,w:V.w,r:V.r});ex.sets.forEach(s=>{if(s.ow===''&&s.cw!==''&&s.cr!==''){s.ow=s.cw;s.or=s.cr}})}});
   // finalize every live session from this visit; first sessions become the Baseline
-  Object.keys(S.lib).forEach(n=>{if(finalizeEx(n,v)){const ex=S.lib[n];if(v.fix){const L=ex.log[ex.log.length-1];if(L)ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''})}else toBaseline(ex)}});
+  Object.keys(S.lib).forEach(n=>{if(finalizeEx(n,v)){const ex=S.lib[n];if(v.fix){const L=ex.log[ex.log.length-1];if(L)ex.sets.forEach((s,j)=>{s.cw=L.w[j]??'';s.cr=L.r[j]??''})}else{if(v.based&&typeof v.based[n]==='object')syncBase(ex,v.based[n]);toBaseline(ex)}}});
   S.visit=null;save()}
 // what a set's tags mean, shown when you tap a tag or the set number
 // ---------- plateau tips: after 3+ sessions stuck on a lift, one short, practical tip (rotates each session; "Another" cycles) ----------
@@ -1466,7 +1470,8 @@ function focSet(n){if(!S.visit||S.visit.day!==sel)startVisit();S.visit.foc=n;sav
 function focNext(from,shown){const i=shown.indexOf(from),AR=arrange(),pair=(AR.tags[from]||[])[2];const skip=x=>x===from||x===pair;
   return shown.slice(i+1).find(n=>!skip(n)&&exState(n).st!=='done')||shown.find(n=>!skip(n)&&exState(n).st!=='done')||null}
 const safeTop=()=>{let e=document.getElementById('satop');if(!e){e=document.createElement('div');e.id='satop';e.style.cssText='position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';document.body.appendChild(e)}return e.offsetHeight||0};
-function focGo(n,quiet){focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-safeTop()-20;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
+// moving on to another exercise (tapping it, Next, or the auto-advance) ends the one you were on, so a first session lands in Baseline right away
+function focGo(n,quiet){{const v=S.visit;if(v&&v.day===sel&&v.cur&&v.cur!==n){const p=v.cur;commitEx(p);v.cur=null}}focSet(n||'__none');renderDay();if(n){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(el){const y=el.getBoundingClientRect().top+window.scrollY-safeTop()-20;window.scrollTo({top:y,behavior:'smooth'})}if(!quiet)toast(`Next up: ${dn(n)}`)}}
 // ---------- Build as I go: a named routine you fill in one day at a time, as you train ----------
 const goOn=()=>!!(S.go&&S.go.active)&&(S.style||'gym')==='gym'&&!editing;
 const goBuilding=(d=sel)=>goOn()&&!S.go.built[d];
@@ -4025,7 +4030,7 @@ function hxRender(){const b=$('#hxBody');let h='';
       +`<button class="btn wide" data-hx="close" style="margin-top:8px">Cancel</button><p class="note" style="margin:12px 2px 0">Moving a workout to a different day this week? Tap the day name, then Swap two days.</p>`}
   else if(HX.view==='baseinfo'){$('#hxTitle').textContent='Your Baseline';
     h=`<div class="masc flex" style="justify-content:center">${poseImg('flex')}</div><p style="margin:4px 2px 8px;font-size:17px;line-height:1.45">Your first numbers on <b>${esc(dn(HX.name))}</b> become its <b>Baseline</b>.</p>
-    <p class="note" style="margin:0 2px 14px;line-height:1.5">Type the weight and reps you do today. When you move on to another exercise, they move into the Baseline column and the boxes clear for next time. Every session after that is measured against your Baseline.</p><button class="btn wide pri" data-hx="baseok">Got it</button>`}
+    <p class="note" style="margin:0 2px 14px;line-height:1.5">Type the weight and reps you do today. When you move on to another exercise, they are copied into the Baseline column. Every session after that is measured against your Baseline.</p><button class="btn wide pri" data-hx="baseok">Got it</button>`}
   else if(HX.view==='dswap'){$('#hxTitle').textContent='Swap two days';const P=HX.dsw||[],lab=d=>esc(S.plan[d].label||(S.plan[d].ex.length?`${S.plan[d].ex.length} exercises`:'Rest'));
     h=`<p class="note" style="margin:0 2px 12px">Pick two days to trade workouts. Handy when you're away on a training day.</p>`+ORDER.map(d=>`<button class="dayrow" data-hx="dswp" data-d="${d}" aria-pressed="${P.includes(d)}"><b>${d}</b><span>${lab(d)}</span>${d===todayKey?'<em>TODAY</em>':''}${P.includes(d)?'<em>✓</em>':''}</button>`).join('')
     +(P.length===2?`<p style="margin:12px 2px 10px"><b>${FULL[P[0]]}</b> gets ${lab(P[1])}, <b>${FULL[P[1]]}</b> gets ${lab(P[0])}.</p><button class="btn wide pri" data-hx="dswgo" data-p="0">Just this week</button><button class="btn wide" data-hx="dswgo" data-p="1" style="margin-top:8px">Every week from now on</button>`:'')
