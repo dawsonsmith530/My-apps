@@ -85,7 +85,9 @@ function wmPack(name, size) {
 // sold-by-weight meat lists a weight range ("Chuck Roast, Fresh, 1.6 - 2.85 lb") and an estimated price for the middle of it
 // (checked: $17.93 for 1.6-2.85 lb matched Walmart's $7.97/lb). Returns the middle weight in lb, or null.
 function wmRange(s) {
-  const m = String(s || '').toLowerCase().match(/(\d+(?:\.\d+)?)\s*(?:lbs?\.?\s*)?-\s*(\d+(?:\.\d+)?)\s*(?:lbs?|pounds?)\b/);
+  // also "0.82 – 1.25 lbs." (en dash) and "Tray, 5 Count, Fresh, 1.36 - 1.85" (meat tray titles that end in a bare range)
+  const t = String(s || '').toLowerCase().replace(/[\u2012-\u2015]/g, '-');
+  const m = t.match(/(\d+(?:\.\d+)?)\s*(?:lbs?\.?\s*)?-\s*(\d+(?:\.\d+)?)\s*(?:lbs?|pounds?)\b/) || (/\btray\b/.test(t) && t.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$/));
   if (!m) return null; const lo = +m[1], hi = +m[2];
   return hi > lo && lo > 0 ? (lo + hi) / 2 : null;
 }
