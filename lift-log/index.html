@@ -465,6 +465,7 @@ nav button[hidden]{display:none}
 .goaddb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;border-style:dashed;border-width:1.5px;color:var(--ink)}
 .gosrch{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px}
 .gosrch form{display:flex;gap:8px;align-items:center;margin:0}.gosrch input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px system-ui,sans-serif;padding:0 12px}
+#goRes{height:min(300px,40vh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:4px}
 .gores{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:500 15px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
 .gores:first-child{border-top:0}.gores.new{color:var(--ok);font-weight:700}.gores small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}
 .gofoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}.gofoot .btn.pri{min-width:132px}
@@ -1672,7 +1673,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
   save();renderDays();renderDay()});
 $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id==='goForm'?$('#goQ'):$('#exName');const raw=inp?inp.value.trim():'';if(!raw)return;addExName(raw)});
-$('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r)r.innerHTML=goResHtml(e.target.value)}});
+$('#day').addEventListener('input',e=>{if(e.target.id==='goQ'){const r=$('#goRes');if(r){r.innerHTML=goResHtml(e.target.value);r.scrollTop=0}}});
 function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
   const n=Object.keys(S.lib).find(k=>k.toLowerCase()===raw.toLowerCase())||raw;
   if(S.plan[sel].ex.some(x=>repBase(x)===n)){toast('Already on this day');return}
