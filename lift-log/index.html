@@ -270,6 +270,8 @@ button,a,label,summary,[data-d],[data-hx],input,select,textarea{touch-action:man
 input,select,textarea{font-size:max(16px,1em)}
 .sheet{padding-top:calc(env(safe-area-inset-top) + 8px)}
 .sbox{max-height:calc(100dvh - env(safe-area-inset-top) - 8px);overscroll-behavior:contain}
+/* search sheets: full height so the box stays put while results change and the list sits under it, above the keyboard */
+.sbox:has(#shQ,#swQ,#hxQ){height:calc(100dvh - env(safe-area-inset-top) - 8px)}html.big .sbox:has(#shQ,#swQ,#hxQ){height:calc((100dvh - env(safe-area-inset-top) - 8px)/1.12)}
 .sbox>.mh{position:sticky;top:-12px;z-index:5;background:#141418;margin:-12px -16px 4px;padding:12px 10px 8px 16px;border-radius:26px 26px 0 0}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;line-height:44px}
 input::-webkit-date-and-time-value{text-align:left}
@@ -2060,7 +2062,7 @@ function dayHtml(p){
   const pc=g.cal?Math.min(1,ate.cal/g.cal):0,C=2*Math.PI*64,overC=rem.cal<-0.5;
   // will today's food (eaten + what's left, after auto-resizing) miss the goal? Then the ring turns amber and says by how much.
   const endT=projDay(p,r,g).tot,miss=mDate>=todayIso&&allItems(p).length&&['cal','p','c','f'].some(k=>offMac(k,endT[k],g[k]));
-  h+=`<div class="meal ringbox"><div class="recing"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${miss?'#f6c77a':'#6fe39a'}"/><stop offset="1" stop-color="${miss?'#f0a845':'#4cc483'}"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="${miss?'#5c4422':'#26262c'}" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
+  h+=`<div class="meal ringbox"><div class="ring"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${miss?'#f6c77a':'#6fe39a'}"/><stop offset="1" stop-color="${miss?'#f0a845':'#4cc483'}"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="${miss?'#5c4422':'#26262c'}" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
     <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small>${miss?`<small style="display:block;margin-top:6px;color:var(--warn);font-weight:600">⚠ Today's food ends ${esc(endLine(endT,g))}</small>`:''}</div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
   h+=yHtml();
   h+=`<div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['p','Protein'],['c','Carbs'],['f','Fat']].map(([k,l])=>{const left=rem[k],over=left<-0.05,pct=g[k]?Math.min(100,ate[k]/g[k]*100):0;
@@ -3501,6 +3503,7 @@ function mbMake(){const S2=mbSlots(),ch=mbChosen(),T=MB.tg,r1=v=>Math.round(v*10
   const meals=S2.map(([ty,lbl],si)=>({id:uid(),n:lbl,...(ch[si]&&ch[si].r?{rec:(({n,src,url,st,v,t,d,mp,how})=>({n,src,url,st,v,t,d,mp,how}))(ch[si].r)}:{}),items:(ch[si]?ch[si].items:[]).map(x=>{const d=FD[x.k],g=d.u?x.q*d.g:x.q,m=d.m.map(v=>v*g/100);
     const o=it(d.n,x.q,d.u||'g',r1(m[0]),r1(m[1]),r1(m[2]),r1(m[3]));if(d.u)o.gpp=d.g;if(d.sk){o.sk=d.sk;o.st=d.st}return o})}));
   const pl={id:uid(),name:(MB.name||mbDefName()).trim().slice(0,24),goal:{cal:T.cal,p:T.p,c:T.c,f:T.f},shop:{days:7,done:{},extra:[]},meals};
+  {const gone=M.plans.filter(q=>!planUsed(q)).map(q=>q.id);if(gone.length){M.plans=M.plans.filter(q=>!gone.includes(q.id));Object.values(M.days||{}).forEach(d=>{if(d&&gone.includes(d.plan))d.plan=pl.id})}}   // an untouched empty "Plan 1" is replaced, not left beside the new plan
   M.plans.push(pl);M.active=pl.id;const r=M.days[todayIso];if(r&&!Object.keys(r.eaten||{}).length)r.plan=pl.id;mDate=todayIso;mEdit=false;mSub='day';msave();closeSheet();renderMeals();toast(`${pl.name} is ready. Your shopping list is built too.`)}
 function mbClick(b){const a=b.dataset.mb,y=$('#sheet .sbox').scrollTop;let keep=true;
   if(a==='set'){MB[b.dataset.f]=b.dataset.v;if(b.dataset.f==='meals'){MB.meals=+b.dataset.v;MB.pick={};MB.page={}}}
@@ -3693,7 +3696,7 @@ function renderMeals(){const p=curPlan();sugDot();
     else h+=ctipHtml('meals','fuel','<b>Tap a food when you eat it.</b> Ate something else? Use Log food or Scan barcode and the rest of your day re-portions to keep you on target.')}
   $('#meals').innerHTML=h+(mEdit?editHtml(p):mSub==='shop'?shopHtml(p):mSub==='nut'?nutHtml(p):dayHtml(p));
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act=mbgo]');if(b)openSheet('mbstart')});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=mbgo]');if(b){mbStart();openSheet('mb')}});
 $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey&&!t.closest('[data-gk]')){goalFlush(p);if(!t.closest('[data-act]')){renderMeals();return}}
   const pb=t.closest('[data-plan]');if(pb){M.active=pb.dataset.plan;if(M.days[mDate])M.days[mDate].plan=M.active;delArm=false;msave();renderMeals();return}
   const nm=t.closest('[data-nm]');if(nm){nutMode=nm.dataset.nm;nutOpen=null;renderMeals();return}
@@ -3923,7 +3926,7 @@ function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],
   A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
   if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
-function closeHow(){if(HX.view==='keep'&&pendKeep){keepPrimary();toast('Old plan kept under Your plans.')}$('#howto').hidden=true;document.body.style.overflow='';if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
+function closeHow(){if(HX.view==='keep'&&pendKeep){keepPrimary();toast('Old plan kept under Your plans.')}$('#howto').hidden=true;document.body.style.overflow='';if(typeof renderHome==='function')renderHome();if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
 let _alT=null;const aliasTxt=()=>_alT||(_alT=Object.entries(ALIAS).reduce((o,[k,id])=>{o[id]=(o[id]||'')+' '+k;return o},{}));
 async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];browseRefresh();return}const w=norm(q).split(' ').filter(Boolean);
@@ -4508,7 +4511,7 @@ function series(n){const ex=S.lib[n];return ex?ex.log.filter(x=>x.w.some(v=>v!==
 const repMode=(n,d)=>bwOK(S.lib[n])&&d.length&&d.every(x=>+x.w===0);
 // Progress shows the exercises on one workout day (today by default; picking another day lasts until FORM is reopened)
 let progDay=null;
-function renderProgress(){const s=$('#exSel');if(!progDay)progDay=todayKey;
+function renderProgress(){const s=$('#exSel');if(!progDay){progDay=todayKey;const i=ORDER.indexOf(todayKey),has=d=>!!(S.plan[d]&&S.plan[d].ex.length);if(!has(progDay)){const d=[1,2,3,4,5,6].map(k=>ORDER[(i-k+7)%7]).find(has);if(d)progDay=d}}   // on a rest day, open on the latest workout day instead of an empty chart
   $('#pDays').innerHTML=ORDER.map(d=>`<button type="button" data-pd="${d}" aria-pressed="${d===progDay}"${S.plan[d]&&S.plan[d].ex.length?'':' class="off"'}>${d}</button>`).join('');
   let dl=[];try{dl=shownList(progDay,progDay===todayKey?todayIso:weekDate(progDay))}catch(e){dl=(S.plan[progDay]||{ex:[]}).ex.slice()}
   const names=dl.filter(n=>S.lib[n]),cur=names.includes(s.value)?s.value:(names.find(n=>S.lib[n].log.length)||names[0]||'');
@@ -4521,7 +4524,7 @@ function renderProgress(){const s=$('#exSel');if(!progDay)progDay=todayKey;
 const svg=$('#chart');
 $('#pDays').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;progDay=b.dataset.pd;$('#exSel').value='';renderProgress()});
 function draw(){const n0=$('#exSel').value,d0=series(n0),rm=repMode(n0,d0),d=rm?d0.map(x=>({...x,w:x.r})):d0;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
-  if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Log this exercise in two sessions to see a trend</text>`;return}
+  if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2-10}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Log this exercise in two sessions</text><text x="${W/2}" y="${H/2+12}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">to see a trend</text>`;return}
   const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),mn=Math.min(...ws),mx=Math.max(...ws),pad=Math.max((mx-mn)*0.1,rm?1:2.5),lo=rm||mn<0?Math.floor((mn-pad)/(rm?1:5))*(rm?1:5):Math.floor(mn*0.95/5)*5,hi0=0;let hi=rm||mn<0?Math.ceil((mx+pad)/(rm?1:5))*(rm?1:5):Math.ceil(mx*1.03/5)*5;
   const as=!rm&&mn<0&&bwOK(S.lib[n0]);if(as)hi=Math.max(hi,0);const tl=t=>as?(t===0?'BW':t<0?String(-t):'+'+t):t;
   const X=i=>p.l+i*(W-p.l-p.r)/(d.length-1),Y=v=>p.t+(hi-v)*(H-p.t-p.b)/((hi-lo)||1);
@@ -4574,9 +4577,10 @@ $('#v-body').addEventListener('click',e=>{const sb=e.target.closest('[data-act=s
 $('#bwForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#bwIn').value);if(!(v>50&&v<500))return;S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});$('#bwIn').value='';save();renderBody();renderHome();toast('Weight logged');checkGain();renderMeals()});
 
 // tabs + misc
-document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const hl=b.dataset.v==='body'?document.querySelector('nav [data-v=progress]'):b;
+const TABY={};let curTab='home';   // each tab keeps its own scroll spot; tapping the tab you're on goes back to the top
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const nv=b.dataset.v,same=nv===curTab;if(!same)TABY[curTab]=window.scrollY;curTab=nv;const hl=b.dataset.v==='body'?document.querySelector('nav [data-v=progress]'):b;
   document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===hl));
-  ['home','today','meals','progress','body','gym'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='home')renderHome();if(b.dataset.v==='today')wkSeen();if(b.dataset.v==='gym'){if(GY.step==='trouble')GY.step=null;renderGym()}if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals()});
+  ['home','today','meals','progress','body','gym'].forEach(v=>$('#v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='home')renderHome();if(b.dataset.v==='today')wkSeen();if(b.dataset.v==='gym'){if(GY.step==='trouble')GY.step=null;renderGym()}if(b.dataset.v==='progress')requestAnimationFrame(draw);if(b.dataset.v==='body')requestAnimationFrame(drawBody);if(b.dataset.v==='meals')renderMeals();if(same)window.scrollTo({top:0,behavior:'smooth'});else window.scrollTo(0,TABY[nv]||0)});
 function sampleUI(){$('#sampleBox').hidden=!S.sample}
 const openSet=()=>{$('#clearConfirm').hidden=true;$('#clearSample').hidden=false;sampleUI();$('#settings').hidden=false;document.body.style.overflow='hidden'};
 const closeSet=()=>{$('#settings').hidden=true;document.body.style.overflow=''};
@@ -4640,7 +4644,7 @@ function renderHome(){const el=$('#home');if(!el)return;
       h+=`<button class="hmc" data-hm="meals"><span class="cap">Food</span><div class="hmmini"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="#26262c" stroke-width="6"/>${pc>0?`<circle cx="23" cy="23" r="18" fill="none" stroke="var(--ok)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><div class="hmn">${fmt(Math.abs(left))}</div><span class="hms">${left<0?'cal over':'cal left'}</span></div></div><span class="hms" style="margin-top:8px">${pl>0?`${fmt(pl)} g protein to go`:'Protein goal hit ✓'}</span></button>`}
     else h+=`<button class="hmc" data-hm="meals"><span class="cap">Food</span><div class="hmn" style="font-size:18px;margin-top:8px">Meal plan</div><span class="hms">Build one in about 2 minutes</span></button>`}
   {const b=bwSorted(),lt=b.find(x=>x.date===todayIso),last=b[b.length-1],a=avgW();
-    h+=`<div class="hmc" data-hm="weight"><span class="cap">Weight</span>${last?`<div class="hmn" style="margin-top:8px">${fmt(last.w)}<small style="font-size:13px;font-weight:600;color:var(--mute)"> lb</small></div><span class="hms">${lt?'Logged today':`Last: ${nice(last.date)}`}${a&&GOALW?` · ${fmt(Math.abs(Math.round((GOALW-a)*10)/10))} lb to goal`:''}</span>`:'<span class="hms" style="margin-top:8px">No weigh-ins yet</span>'}
+    h+=`<div class="hmc" data-hm="weight"><span class="cap">Weight</span>${last?`<div class="hmn" style="margin-top:8px">${fmt(last.w)}<small style="font-size:13px;font-weight:600;color:var(--mute)"> lb</small></div><span class="hms">${lt?'Logged today':`Last: ${nice(last.date)}`}${a&&GOALW?(Math.abs(GOALW-a)<1?' · at goal':` · ${fmt(Math.abs(Math.round((GOALW-a)*10)/10))} lb to goal`):''}</span>`:'<span class="hms" style="margin-top:8px">No weigh-ins yet</span>'}
       ${lt?'':`<form class="hmlog" data-hm-form="1"><input type="number" step="0.1" inputmode="decimal" placeholder="Today" aria-label="Today's weight in pounds"><button class="btn pri">Log</button></form>`}</div>`}
   h+=`</div>`;
   el.innerHTML=h}
@@ -4716,7 +4720,7 @@ let tourI=0;function openTour(i){tourI=i;$('#toast').classList.remove('on');cons
   <div style="display:flex;gap:6px;justify-content:center;margin:0 0 14px">${TOUR.map((_,k)=>`<i style="width:${k===i?18:7}px;height:7px;border-radius:4px;background:${k===i?'var(--ok)':'#3a3a42'};transition:width .2s"></i>`).join('')}</div>
   <div class="row" style="flex-wrap:nowrap">${i?'<button class="btn" style="flex:1" data-tr="back">Back</button>':'<button class="btn" style="flex:1" data-tr="skip">Skip</button>'}<button class="btn pri" style="flex:1" data-tr="next">${i===TOUR.length-1?'Let\'s go':'Next'}</button></div>`;
   $('#tour').hidden=false;document.body.style.overflow='hidden'}
-function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';if(S.needTour){delete S.needTour;save();renderDay();setTimeout(()=>(()=>{if(S.plan[todayKey].ex.length)return mascotPop('First workout is today. Let\'s go!','ready');const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)mascotPop(`Your first workout is ${FULL[nx]}. Rest up!`,'ready')})(),500)}}
+function closeTour(){$('#tour').hidden=true;document.body.style.overflow='';renderHome();if(S.needTour){delete S.needTour;save();renderDay();setTimeout(()=>(()=>{if(S.plan[todayKey].ex.length)return mascotPop('First workout is today. Let\'s go!','ready');const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)mascotPop(`Your first workout is ${FULL[nx]}. Rest up!`,'ready')})(),500)}}
 $('#tour').addEventListener('click',e=>{if(e.target.id==='tour'){closeTour();return}const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='skip')closeTour();else if(a==='back')openTour(tourI-1);else if(tourI<TOUR.length-1)openTour(tourI+1);else closeTour()});
 {let x0=null;$('#tour').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#tour').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<50)return;if(dx<0){if(tourI<TOUR.length-1)openTour(tourI+1)}else if(tourI>0)openTour(tourI-1)})}
 // ---------- feature guide (Settings → How to use FORM): every feature, one tap to read, one tap to try ----------
