@@ -50,10 +50,32 @@ function wmSize(s) {
   m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(kg)\b/); if (m) return { per: Math.round(+m[1] * 1000), u: 'g' };
   m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(g|grams?)\b/); if (m) return { per: +m[1], u: 'g' };
   m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(gal|gallons?)\b/); if (m) return { per: Math.round(+m[1] * 3785.41), u: 'mL' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(qt|quarts?)\b/); if (m) return { per: Math.round(+m[1] * 946.353), u: 'mL' };
+  m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(pt|pints?)\b/); if (m) return { per: Math.round(+m[1] * 473.176), u: 'mL' };
   m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(l|liters?|litres?)\b/); if (m) return { per: Math.round(+m[1] * 1000), u: 'mL' };
   m = s.match(/(\d+(?:\.\d+)?)\s*(?:-\s*)?(ml)\b/); if (m) return { per: +m[1], u: 'mL' };
   m = s.match(/(\d+)\s*(?:-\s*)?(count|ct|pack|pk|slices?|pieces?)\b/); if (m) return { per: +m[1], u: /slice/.test(m[2]) ? 'slices' : 'ct' };
   return null;
+}
+// Whole-package size. Walmart titles give the size of ONE unit plus a count ("8 fl oz, 12 Count", "5.3 oz 4PK", "1 Ounce (Pack of 40)"),
+// while the size field is usually the package total ("21.2 oz") but sometimes one unit ("8 fl oz (12 Pack)"). Checked 2026-12-10 on
+// Horizon boxes, Kraft Singles, Chobani 4-packs, Doritos multipacks, GV eggs. Returns null when name and size disagree (can't tell).
+function wmPack(name, size) {
+  const n = String(name || '').toLowerCase(), z = String(size || '').toLowerCase();
+  const amt = t => { const x = wmSize(String(t).replace(/(\d+)\s*(?:-\s*)?(count|ct|pack|pk|slices?|pieces?)\b/g, ' ')); return x && x.u !== 'ct' && x.u !== 'slices' ? x : null; };
+  const near = (a, b) => Math.abs(a - b) <= 0.06 * Math.max(a, b); // oz vs fl oz differ ~4%
+  const tot = n.match(/(\d+(?:\.\d+)?\s*(?:fl\.?\s*oz|oz|ounces?|lbs?|g|kg|ml|l)\.?)\s*total\b/);
+  if (tot) return amt(tot[1]);
+  const S = /\d\s*x\s*\d/.test(z) ? null : amt(z.replace(/\(\d+\s*pack\)/, '')), zN = +(z.match(/\((\d+)\s*pack\)/) || [])[1] || 0;
+  const U = amt(n), cm = n.match(/(\d+)\s*(?:-\s*)?(?:count|ct|pk|pack|bags|cups|cans|bottles|boxes|pouches)\b/) || n.match(/pack of (\d+)/), N = cm ? +cm[1] : (zN || 1);
+  if (U && N > 1) {
+    const all = { per: Math.round(U.per * N), u: U.u };
+    if (!S || near(S.per, all.per) || near(S.per, U.per)) return all;
+    return null;
+  }
+  if (U) return U;
+  if (S) return zN > 1 ? { per: Math.round(S.per * zN), u: S.u } : S;
+  return wmSize(n) || wmSize(z);
 }
 // sold-by-weight meat lists a weight range ("Chuck Roast, Fresh, 1.6 - 2.85 lb") and an estimated price for the middle of it
 // (checked: $17.93 for 1.6-2.85 lb matched Walmart's $7.97/lb). Returns the middle weight in lb, or null.
@@ -70,7 +92,7 @@ function wmItem(it) {
   // (the maker's list price when it's a little above today's price), used once a saved price is no longer fresh.
   const pr = sale, reg = sale && msrp && msrp > sale && msrp <= sale * 1.6 ? msrp : sale;
   const mid = wmRange(it.name) || wmRange(it.size);
-  const sz = mid ? { per: Math.round(mid * 453.592), u: 'g' } : wmSize(it.size) || wmSize(it.name);
+  const sz = mid ? { per: Math.round(mid * 453.592), u: 'g' } : wmPack(it.name, it.size);
   return { id: String(it.itemId), pn: it.name, brand: it.brandName || null, upc: it.upc || null, pr, reg, sale, msrp, maybeSale: !!(msrp && sale && msrp > sale),
     clearance: !!it.clearance, size: it.size || null, per: sz && sz.per, u: sz && sz.u, unitPr: sz && pr ? +(pr / sz.per).toFixed(5) : null,
     wt: mid ? 1 : 0, ppl: mid && pr ? +(pr / mid).toFixed(2) : null,
@@ -99,15 +121,22 @@ function macOk(m) {
   return m;
 }
 // backup when USDA doesn't have the barcode: Open Food Facts (free, no key), per 100 g / 100 mL
-async function offByUpc(upc) {
+// strict (catalog): the per-100 numbers must agree with the label's own per-serving numbers, because Open Food Facts entries
+// sometimes have per-serving values typed into the per-100 fields (seen: 1% milk at 4 kcal, strawberry milk at 150 kcal per 100 mL)
+async function offByUpc(upc, strict) {
   const code = String(upc || '').replace(/\D/g, '');
   if (!code) return null;
-  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,quantity`, { headers: { 'user-agent': 'FORM-app/1.0' }, cf: { cacheTtl: 604800, cacheEverything: true } });
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity,quantity`, { headers: { 'user-agent': 'FORM-app/1.0' }, cf: { cacheTtl: 604800, cacheEverything: true } });
   if (!r.ok) return null;
   const j = await r.json(), p = j && j.status === 1 && j.product, n = p && p.nutriments;
   // only trust a complete label: calories, protein, carbs and fat all present (partial entries showed 0 g protein for eggs)
   if (!n || ['energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g'].some(k => n[k] == null || n[k] === '')) return null;
   if (+n['energy-kcal_100g'] > 50 && +n.proteins_100g + +n.carbohydrates_100g + +n.fat_100g === 0) return null;
+  if (strict) {
+    const sq = +p.serving_quantity, ks = +n['energy-kcal_serving'], k = +n['energy-kcal_100g'];
+    if (!(sq > 0 && ks >= 0 && n['energy-kcal_serving'] != null)) return null;
+    if (Math.abs(ks * 100 / sq - k) > Math.max(5, 0.1 * k)) return null;
+  }
   return macOk({ src: 'openfoodfacts', name: p.product_name || null, brand: p.brands || null, s: 100, u: /ml|l\b/i.test(p.quantity || '') ? 'mL' : 'g',
     cal: +n['energy-kcal_100g'] || 0, p: +n.proteins_100g || 0, c: +n.carbohydrates_100g || 0, f: +n.fat_100g || 0, serving: p.serving_size || null });
 }
@@ -185,16 +214,18 @@ async function catStep(env) {
   const maxStart = st.pass === 0 ? 75 : 975; // first pass: top 100 per aisle
   if (st.qi >= CAT_Q.length) { st.qi = 0; st.pass++; st.start = st.pass === 1 ? 100 : st.start; }
   const q = CAT_Q[st.qi];
-  const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&sort=bestseller&numItems=25&start=${st.start + 1}&responseGroup=full`, { headers: await wmHeaders(env) });
+  const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&numItems=25&start=${st.start + 1}&responseGroup=full`, { headers: await wmHeaders(env) });
   if (!r.ok) { await env.FORM_KV.put('wmcatState', JSON.stringify(st)); return { error: 'Walmart ' + r.status, q }; }
-  const items = ((await r.json()).items || []).filter(it => it.itemId && !it.marketplace && /\/Food\//.test(it.categoryPath || '') && +it.salePrice > 0 && it.availableOnline !== false);
+  // Walmart-sold groceries only: no marketplace sellers, no "(6 pack)" / "2x |" reseller bundles, no baby formula or baby food
+  const items = ((await r.json()).items || []).filter(it => it.itemId && !it.marketplace && /\/Food\//.test(it.categoryPath || '') && +it.salePrice > 0 && it.availableOnline !== false
+    && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/\b(formula|infant|baby|toddler)\b/i.test((it.name || '') + ' ' + (it.categoryPath || '')));
   const ids = items.map(it => String(it.itemId));
   const have = new Set(ids.length ? (await env.CATALOG.prepare(`SELECT id FROM wmcat WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map(x => x.id) : []);
   const fresh = items.filter(it => !have.has(String(it.itemId))), room = Math.min(CAT_PER_RUN, CAT_PER_DAY - st.count), now = Date.now();
   const add = [];
   for (const it of fresh.slice(0, room)) {
     const w = wmItem(it);
-    const m = w.upc ? (await fdcByUpc(env, w.upc).catch(() => null)) || (await offByUpc(w.upc).catch(() => null)) : null;
+    const m = w.upc ? (await fdcByUpc(env, w.upc).catch(() => null)) || (await offByUpc(w.upc, true).catch(() => null)) : null;
     st.rank++;
     add.push(env.CATALOG.prepare('INSERT OR IGNORE INTO wmcat (id,name,brand,upc,pr,reg,per,u,wt,ppl,cat,q,rank,cal,p,c,f,msrc,oos,prAt,added) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(w.id, w.pn, w.brand, w.upc, w.pr, w.reg, w.per || null, w.u || null, w.wt || 0, w.ppl, (it.categoryPath || '').replace(/^Home Page\//, ''), q, st.rank,
