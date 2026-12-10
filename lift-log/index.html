@@ -266,6 +266,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .nextw{margin:-4px 2px 10px;color:var(--mute);font-size:14px}.nextw b{color:var(--ink)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 button,a,label,summary,[data-d],[data-hx],input,select,textarea{touch-action:manipulation}
+[data-act=dminus],[data-act=dplus],[data-sh=qm],[data-sh=qp],[data-hx=setrm],[data-hx=setadd],.step [data-act=minus],.step [data-act=plus]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:max(16px,1em)}
 .sheet{padding-top:calc(env(safe-area-inset-top) + 8px)}
 .sbox{max-height:calc(100dvh - env(safe-area-inset-top) - 8px);overscroll-behavior:contain}
@@ -4861,6 +4862,28 @@ acGate();
 if('serviceWorker' in navigator&&isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){return M},get S(){return S},dayFactors,dayGoal,allItems,addUp,curPlan,pending,adaptive,trend,todayIso};
 }
+/* Hold + / − to repeat (speeds up the longer it's held). A tap still steps once. */
+(()=>{const SEL='[data-act=dminus],[data-act=dplus],[data-sh=qm],[data-sh=qp],[data-hx=setrm],[data-hx=setadd],.step [data-act=minus],.step [data-act=plus]';
+  const key=b=>['act','sh','hx'].map(k=>b.dataset[k]||'').join('|');
+  const path=b=>{const p=[];let n=b;while(n&&n!==document.body&&!n.id){p.unshift([...n.parentNode.children].indexOf(n));n=n.parentNode}return{root:n,p}};
+  const find=(P,k)=>{let n=P.root&&P.root.isConnected?P.root:(P.root&&P.root.id?document.getElementById(P.root.id):null);if(!n)return null;for(const i of P.p){n=n.children[i];if(!n)return null}return n.matches&&n.matches(SEL)&&key(n)===k?n:null};
+  let H=null,eat=0;
+  const stop=()=>{if(!H)return;clearTimeout(H.t);if(H.n)eat=Date.now()+350;H.els.forEach(x=>x.classList.remove('holding'));H=null};
+  const tick=()=>{if(!H)return;if(Date.now()-H.t0>20000)return stop();
+    let b=H.b.isConnected?H.b:find(H.P,H.k);if(!b||b.disabled)return stop();
+    if(b!==H.b){H.b=b;b.classList.add('holding');H.els.push(b);['pointerup','pointercancel','touchend','touchcancel'].forEach(t=>b.addEventListener(t,stop,{once:true}))}
+    H.n++;H.fire=1;b.click();H.fire=0;
+    H.t=setTimeout(tick,Math.max(40,170-H.n*12))};
+  document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(SEL);if(!b||b.disabled||(e.pointerType==='mouse'&&e.button!==0))return;stop();
+    H={b,k:key(b),P:path(b),n:0,t0:Date.now(),els:[b]};b.classList.add('holding');
+    ['pointerup','pointercancel','touchend','touchcancel'].forEach(t=>b.addEventListener(t,stop,{once:true}));
+    H.t=setTimeout(tick,380)},true);
+  ['pointerup','pointercancel','touchend','touchcancel'].forEach(t=>window.addEventListener(t,stop,true));window.addEventListener('blur',stop);
+  document.addEventListener('visibilitychange',stop);
+  /* after a hold, swallow the tap's own click so it doesn't add one extra step */
+  document.addEventListener('click',e=>{if(H&&H.fire)return;if(Date.now()<eat&&e.target.closest&&e.target.closest(SEL)){eat=0;e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest(SEL))e.preventDefault()},true);
+})();
 </script>
 </body>
 </html>
