@@ -67,11 +67,16 @@ function wmPack(name, size) {
   const tot = n.match(/(\d+(?:\.\d+)?\s*(?:fl\.?\s*oz|oz|ounces?|lbs?|g|kg|ml|l)\.?)\s*total\b/);
   if (tot) return amt(tot[1]);
   const S = /\d\s*x\s*\d/.test(z) ? null : amt(z.replace(/\(\d+\s*pack\)/, '')), zN = +(z.match(/\((\d+)\s*pack\)/) || [])[1] || 0;
-  const U = amt(n), cm = n.match(/(\d+)\s*(?:-\s*)?(?:count|ct|pk|pack|bags|cups|cans|bottles|boxes|pouches)\b/) || n.match(/pack of (\d+)/), N = cm ? +cm[1] : (zN || 1);
+  // "N Count" can mean N units (12 milk boxes) or N pieces of the stated total (bread: "12 oz, 12 Count" rolls). "Pack"/"pack of"/bags/cups
+  // etc. mean separate units. Checked 2026-12-10: Hawaiian rolls 12 oz 12 ct, Ezekiel 24 oz loaf 20 ct, steak rolls 13 oz 8 ct = totals.
+  const U = amt(n), po = n.match(/pack of (\d+)/), cm = po ? [po[0], po[1], 'pack'] : n.match(/(\d+)\s*(?:-\s*)?(count|ct|pk|pack|bags|cups|cans|bottles|boxes|pouches)\b/),
+    N = cm ? +cm[1] : (zN || 1), units = !!cm && !/^(count|ct)$/.test(cm[2]);
+  if (U && zN > 1) return { per: Math.round(U.per * zN), u: U.u };
   if (U && N > 1) {
     const all = { per: Math.round(U.per * N), u: U.u };
-    if (!S || near(S.per, all.per) || near(S.per, U.per)) return all;
-    return null;
+    if (S && near(S.per, all.per)) return all;
+    if (S && near(S.per, U.per)) return units ? all : U;
+    return S ? null : units ? all : null;
   }
   if (U) return U;
   if (S) return zN > 1 ? { per: Math.round(S.per * zN), u: S.u } : S;
