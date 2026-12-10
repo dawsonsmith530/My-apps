@@ -204,10 +204,14 @@ const CAT_Q = ['milk','eggs','bread','bananas','chicken breast','ground beef','c
   'baking powder','baking soda','vanilla extract','chocolate chips','cake mix','brownie mix','frosting','yeast','cornstarch','bread crumbs','broth','bouillon','tomato paste','canned tomatoes','canned fruit','canned chicken','beans dry','lentils','quinoa','couscous',
   'ramen','mac and cheese','instant rice','stuffing','mashed potatoes instant','gravy','taco seasoning','taco shells','rice cakes','dried fruit','raisins','seeds','chia seeds','flaxseed','tofu','plant based meat','eggs liquid','egg whites','kefir','string cheese',
   'pudding','gelatin','tea','juice','sparkling water','sports drinks','soda','energy drinks','kombucha','baby food','breakfast sandwiches','rotisserie chicken','prepared meals','sushi','pork','lamb','roast','ribs','ham','jerky'];
-async function catState(env) { return (await env.FORM_KV.get('wmcatState', 'json')) || { qi: 0, start: 0, pass: 0, day: '', count: 0, rank: 0 }; }
+// v2 = restarted after the accuracy fixes (PR 40): older saved progress is dropped so every aisle starts from the top again
+async function catState(env) { const s = await env.FORM_KV.get('wmcatState', 'json'); return s && s.v === 2 ? s : { v: 2, qi: 0, start: 0, pass: 0, day: '', count: 0, rank: 0 }; }
+// Dawson (2026-12-09): set it up but don't start importing until tomorrow, midnight Boise time (MST, UTC-7)
+const CAT_START = Date.parse('2026-12-10T07:00:00Z');
 // one small step: adds up to CAT_PER_RUN new foods (search + label macros), so each run stays well under Cloudflare's per-run request limits
-async function catStep(env) {
+async function catStep(env, force) {
   if (!env.CATALOG || !env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return { skipped: 'not set up' };
+  if (Date.now() < CAT_START && !force) return { waiting: 'starts ' + new Date(CAT_START).toISOString() };
   const st = await catState(env), today = new Date().toISOString().slice(0, 10);
   if (st.day !== today) { st.day = today; st.count = 0; }
   if (st.count >= CAT_PER_DAY) return { done: 'daily limit', ...st };
@@ -391,7 +395,7 @@ export default {
       }
       if (url.pathname === '/api/wmcat/step' && req.method === 'POST') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
-        return json(await catStep(env));
+        return json(await catStep(env, url.searchParams.get('now') === '1'));
       }
       if (url.pathname === '/api/wmcat' && req.method === 'GET') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
