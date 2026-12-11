@@ -70,7 +70,11 @@ function wmPack(name, size) {
   // "N Count" can mean N units (12 milk boxes) or N pieces of the stated total (bread: "12 oz, 12 Count" rolls). "Pack"/"pack of"/bags/cups
   // etc. mean separate units. Checked 2026-12-10: Hawaiian rolls 12 oz 12 ct, Ezekiel 24 oz loaf 20 ct, steak rolls 13 oz 8 ct = totals.
   const U = amt(n), po = n.match(/pack of (\d+)/), cm = po ? [po[0], po[1], 'pack'] : n.match(/(\d+)\s*(?:-\s*)?(count|ct|pk|pack|bags|cups|cans|bottles|boxes|pouches)\b/),
-    N = cm ? +cm[1] : (zN || 1), units = !!cm && !/^(count|ct)$/.test(cm[2]);
+    N = cm ? +cm[1] : (zN || 1),
+    // "6 oz Cups, 4 Count" / "1 oz Bags, 18 Count": a plural container word means the size is per cup/bag and Count is separate
+    // units (checked 2026-12-11 on GV yogurt cups, Oikos, Activia, Doritos); "13 oz, 8 Count" rolls or "12 oz Bag, 12 Count"
+    // string cheese stay one package
+    units = !!cm && (!/^(count|ct)$/.test(cm[2]) || /\b(?:cups|bags|bottles|cans|pouches|tubes|containers|cartons|boxes|bars|packets)\b/.test(n));
   if (U && zN > 1) return { per: Math.round(U.per * zN), u: U.u };
   if (U && N > 1) {
     const all = { per: Math.round(U.per * N), u: U.u };
