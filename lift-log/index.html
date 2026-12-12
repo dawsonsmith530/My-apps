@@ -446,6 +446,11 @@ nav button[hidden]{display:none}
 .set input::placeholder{color:#5a5a64;opacity:1}
 .set .n{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s,transform .3s}.set .n.holding{opacity:.5;transform:scale(.9)}
 .set .orig{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.set .orig.holding{opacity:.55}
+.wbx{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.wbx.holding{opacity:.55}.wbx input{-webkit-touch-callout:none}
+/* press-and-hold hint: one tiny dot on anything that does something when held (set number, Baseline box, weight box) */
+.wbx,.set .orig,.set .n{position:relative}
+.wbx::after,.set .orig::after,.set .n::after{content:'';position:absolute;width:3px;height:3px;border-radius:50%;background:var(--mute);opacity:.6;pointer-events:none;left:7px;bottom:6px}
+.set .n::after{left:50%;bottom:-7px;transform:translateX(-50%)}
 .lbl .txt{margin-top:4px;width:100%}
 .btn.aopt{display:block;text-align:left;white-space:normal;margin-bottom:10px;border-radius:20px;padding:14px 18px;line-height:1.35;height:auto}.btn.aopt small{display:block;margin-top:4px;font-size:13.5px}
 .mke{display:block;background:var(--card);border:1px solid #26262c;border-radius:16px;padding:10px 12px;cursor:text}.mke small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -658,9 +663,13 @@ if(!(S.imports||[]).includes('tue-chest-v1')){
   S.plan.Tue={label:'Chest emphasis',ex:T.map(x=>x[1]),note:'Keep reps slow and controlled. Prioritize clean form over heavier weight. Focus on controlled lowering and powerful lifting.'};
   S.imports=[...(S.imports||[]),'tue-chest-v1'];if(S.visit&&S.visit.day==='Tue')S.visit=null;save()}
 // bodyweight moves (pull-ups, muscle-ups, dips, push-ups…): the weight box reads BW, + weight or − assist. You can flip it in ⋯ (bwSet = your choice wins)
-const BWRX=/\(bodyweight\)|body ?weight|muscle[- ]?ups?\b|pull[- ]?ups?\b|chin[- ]?ups?\b|\bdips?\b|push[- ]?ups?\b|press[- ]?ups?\b|inverted rows?|australian pull|hanging (leg|knee) raise|toes[- ]to[- ]bar|pistol squat|nordic|l[- ]sit|handstand|front lever|back lever|planche|burpee|sit[- ]?ups?\b|glute[- ]ham raise|ring (row|dip)/i;
-const isBWName=n=>BWRX.test(n)&&(!/machine|cable|smith|band[- ]?resisted|lat pulldown/i.test(n)||/assist/i.test(n));
-const autoBW=(n,e)=>{if(!e||e.bwSet||e.bw||e.wu||e.unit==='min')return;if(isBWName(n))e.bw=true};
+const BWRX=/\(bodyweight\)|body ?weight|muscle[- ]?ups?\b|pull[- ]?ups?\b|chin[- ]?ups?\b|\bdips?\b|push[- ]?ups?\b|press[- ]?ups?\b|inverted rows?|australian pull|hanging (leg|knee) raise|toes[- ]to[- ]bar|pistol squat|nordic|l[- ]sit|handstand|front lever|back lever|planche|burpee|sit[- ]?ups?\b|glute[- ]ham raise|ring (row|dip)|crunch|lunges?\b|split squat|\b(air|jump|pistol|sissy|prisoner|cossack|shrimp|skater|squat) (squat|jump)s?\b|glute bridge|(hip|butt) (raise|lift|bridge)|\bbridges?\b|\b(leg|knee) (raise|lift)s?\b|leg lifts?|\b(flutter|scissors?|donkey|butt) kicks?|mountain climbers?|\bplanks?\b|dead ?bugs?|bird ?dogs?|superman|hollow (body|hold|rock)|\bv[- ]?ups?\b|jack ?knife|russian twist|heel touch|back extensions?|hyperextensions?|reverse hyper|roll[- ]?outs?\b|ab wheel|\b(box|broad|tuck|star|split|long|bench|rocket|scissors?) jumps?\b|jumping jacks?|step[- ]?ups?\b|wall sits?|bear crawl|crab walk|spider crawl|inch ?worms?|\bskaters?\b|fire hydrants?|glute kickbacks?|single[- ]leg calf raise|dragon flags?|(windshield )?wipers?\b|\bpike\b|elbow to knee|leg pull[- ]in|(leg|knee) tucks?|toe touch|body[- ]up|bottoms up|cocoons?|\bbounds?\b|skipping|wind sprints/i;
+// a named piece of gear means it's a loaded lift, not bodyweight (unless it's an assisted version)
+const BWGEAR=/dumbbell|barbell|kettlebell|\b(db|bb|kb)\b|machine|cable|smith|ez[- ]?bar|trap bar|landmine|sled|\bhack\b|leg press|goblet|med(icine)? ball|plate[- ]loaded|band[- ]?resisted|lat pulldown|sandbag|\btrx\b|\bbands?\b|\brope\b|\bjerk\b/i;
+const isBWName=n=>BWRX.test(n)&&(!BWGEAR.test(n)||/assist/i.test(n));
+// also bodyweight when the exercise library lists it as "body only" (not stretches)
+const bwDB=e=>{try{const x=e&&e.db&&EXDB&&EXDB.byId?EXDB.byId[e.db]:null;return!!(x&&x.eq==='body only'&&x.ct!=='stretching')}catch(_){return false}};
+const autoBW=(n,e)=>{if(!e||e.bwSet||e.bw||e.wu||e.unit==='min')return;if(isBWName(n)||bwDB(e)&&!BWGEAR.test(n))e.bw=true};
 Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
 // ---------- mascot: one pose image, different moves for different moods ----------
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -1521,7 +1530,7 @@ const bstHtml=(ex,s)=>{const b=bestAt(ex,s);return b==null?'':`<em class="bst" a
 function setHtml(s,j,ex){const v=setView(ex,j);
   return`<div class="set ${v.cls}" data-s="${j}" style="${v.style}"><div class="sg"><span class="n" data-act="fix" role="button" aria-label="Set ${j+1}, tap to correct stuck count">${j+1}</span>
     <span class="orig${s.ow===''?' none':''}">${origHtml(ex,s)}</span>
-    ${bwCell(ex,s,j)?`<label class="f"><button type="button" class="bwb${s.cw===''?' sug':''}" data-act="bwadd" aria-label="Set ${j+1}: bodyweight. Tap to add weight or assistance">BW</button><span>±</span></label>`:bwOK(ex)?(()=>{const sg=bwSign(ex,j),lw=bwLast(ex,j);return`<label class="f"><input type="number" inputmode="decimal" step="2.5" min="0" data-k="cw" value="${s.cw===''?'':esc(Math.abs(+s.cw))}"${s.cw===''?` placeholder="${sg<0&&lw<0?Math.abs(lw):'lb'}"`:''} aria-label="Set ${j+1} ${sg<0?'assistance':'added weight'} in pounds"><span>${sg<0?'lb assist':'+lb'}</span></label>`})():`<label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:(lastW(ex,j)||(prevHint(nameOfEx(ex))||{}).w||(simSug(nameOfEx(ex))||{}).w||startWeight(nameOfEx(ex)))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>`}
+    ${bwCell(ex,s,j)?`<label class="f wbx"><button type="button" class="bwb${s.cw===''?' sug':''}" data-act="bwadd" aria-label="Set ${j+1}: bodyweight. Tap to add weight or assistance">BW</button><span>±</span></label>`:bwOK(ex)?(()=>{const sg=bwSign(ex,j),lw=bwLast(ex,j);return`<label class="f wbx"><input type="number" inputmode="decimal" step="2.5" min="0" data-k="cw" value="${s.cw===''?'':esc(Math.abs(+s.cw))}"${s.cw===''?` placeholder="${sg<0&&lw<0?Math.abs(lw):'lb'}"`:''} aria-label="Set ${j+1} ${sg<0?'assistance':'added weight'} in pounds"><span>${sg<0?'lb assist':'+lb'}</span></label>`})():`<label class="f wbx"><input type="number" inputmode="decimal" step="2.5" data-k="cw" value="${esc(s.cw)}"${s.cw===''&&ex?` placeholder="${ex.bw?0:(lastW(ex,j)||(prevHint(nameOfEx(ex))||{}).w||(simSug(nameOfEx(ex))||{}).w||startWeight(nameOfEx(ex)))}"`:''} aria-label="Set ${j+1} current ${ex.bw?'added ':''}weight"><span>${ex.wu||(ex.bw?'+lb':'lb')}</span></label>`}
     <label class="f"><input type="number" inputmode="numeric" data-k="cr" value="${esc(s.cr)}"${s.cr===''&&ex&&lastR(ex,j)!==''?` placeholder="${lastR(ex,j)}"`:s.cr===''&&ex&&!ex.log.length&&simSug(nameOfEx(ex))?` placeholder="${simSug(nameOfEx(ex)).r}"`:''} aria-label="Set ${j+1} current ${ex.unit==='sec'?'seconds':ex.unit==='min'?'minutes':'reps'}">${bstHtml(ex,s)}<span>${ex.unit||'reps'}</span></label></div>
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p>${bwOK(ex)&&bwPick.has(nameOfEx(ex)+'#'+j)?`<div class="row bwpick" style="gap:6px;margin:6px 0 0;flex-wrap:nowrap"><button class="btn sm" style="flex:1" data-act="bwplus">+ Add weight</button><button class="btn sm" style="flex:1" data-act="bwminus" aria-label="Assisted: a band or machine helps">Assisted</button></div><p class="why" style="margin:6px 2px 0">Assisted: enter how many lb the band or machine takes off you. Less assistance over time means you're getting stronger.</p>`:bwOK(ex)&&bwSign(ex,j)<0&&!bwCell(ex,s,j)&&!(j>0&&bwSign(ex,j-1)<0&&!bwCell(ex,ex.sets[j-1],j-1))?`<p class="why" style="margin:4px 2px 0">Assisted set: the number is how much help you get. Lower is better. Clear it to go back to plain BW.</p>`:''}</div>`}
 function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o){o.innerHTML=origHtml(ex,s);o.classList.toggle('none',s.ow==='')}}const v=setView(ex,j),fx=el.classList.contains('fix'),lg=el.classList.contains('lg');el.className='set '+v.cls+(fx?' fix':'')+(lg?' lg':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v);{const ri=el.querySelector('input[data-k=cr]'),lb=ri&&ri.closest('label');if(lb){const o=lb.querySelector('em.bst');if(o)o.remove();const h=bstHtml(ex,s);if(h)ri.insertAdjacentHTML('afterend',h)}}}
@@ -4334,6 +4343,31 @@ function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(
   ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{if(held){held=false;if(ev==='touchend')e.preventDefault();setTimeout(()=>$('#howto').classList.remove('nohit'),350)}},{capture:true,passive:false}));
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.set .orig'))e.preventDefault()})}
+
+// press and hold a set's weight box to cycle how it's tracked: lb → BW → + weight → assisted → lb. Keep holding to keep cycling.
+{let t=null,sx=0,sy=0,swallow=false,H=null;const day=$('#day'),stash=new Map(),
+  NM={lb:'regular weight (lb)',bw:'bodyweight (BW)',add:'BW + added weight',assist:'assisted (band or machine)'},
+  modeOf=(ex,j)=>!bwOK(ex)?'lb':bwCell(ex,ex.sets[j],j)?'bw':bwSign(ex,j)<0?'assist':'add',
+  cycle=(n,j)=>{const ex=S.lib[n];if(!ex||!ex.sets[j]||ex.wu||ex.unit==='min')return null;const s=ex.sets[j],k=n+'#'+j,m=modeOf(ex,j);
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();bwPick.delete(k);
+    if(m==='lb'){ex.bw=true;ex.bwSet=true;if(s.cw!==''){stash.set(k,s.cw);s.cw=0}bwAdd.delete(k)}
+    else if(m==='bw'){bwAdd.set(k,1);if(s.cw!==''&&+s.cw===0)s.cw=''}
+    else if(m==='add'){bwAdd.set(k,-1);if(s.cw!==''&&+s.cw>0)s.cw=-s.cw}
+    else{ex.bw=false;ex.bwSet=true;[...bwAdd.keys(),...bwPick].filter(x=>x.startsWith(n+'#')).forEach(x=>{bwAdd.delete(x);bwPick.delete(x)});
+      ex.sets.forEach(x=>{if(x.cw!==''&&+x.cw<0)x.cw=''});if(stash.has(k)){if(s.cw===''||+s.cw===0)s.cw=stash.get(k);stash.delete(k)}}
+    touchEx(n);if(S.visit&&S.visit.edited)S.visit.edited[n]=true;liveLog(n);save();renderDay();
+    const nm=modeOf(ex,j);toast(`Set ${j+1}: ${NM[nm]}${m==='lb'||nm==='lb'?' for this exercise':''}`);return nm},
+  cancel=()=>{if(t){clearTimeout(t);t=null}H=null;document.querySelectorAll('.wbx.holding').forEach(x=>x.classList.remove('holding'))},
+  step=()=>{if(!H)return;if(navigator.vibrate)navigator.vibrate(20);swallow=true;cycle(H.n,H.j);
+    const b=document.querySelector(`#day .ex[data-i="${H.i}"] [data-s="${H.j}"] .wbx`);if(b)b.classList.add('holding');H.c++;if(H.c<8)t=setTimeout(step,900);else cancel()};
+  day.addEventListener('pointerdown',e=>{const o=e.target.closest('.wbx');if(!o||editing||(e.pointerType==='mouse'&&e.button!==0))return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;
+    cancel();sx=e.clientX;sy=e.clientY;H={i:el.dataset.i,n:exAt(+el.dataset.i),j:+row.dataset.s,c:0};o.classList.add('holding');t=setTimeout(step,550)});
+  ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{const was=swallow&&H;cancel();if(was){setTimeout(()=>swallow=false,400);if(ev==='touchend'&&e.cancelable)e.preventDefault();
+    // letting go lands on the freshly drawn box: don't let that open the keyboard
+    const nb=()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('.wbx'))a.blur()};[0,60,250].forEach(d=>setTimeout(nb,d))}},{capture:true,passive:false}));
+  day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});
+  day.addEventListener('click',e=>{if(swallow&&e.target.closest('.set')){swallow=false;e.preventDefault();e.stopPropagation()}},true);
+  day.addEventListener('contextmenu',e=>{if(e.target.closest('.wbx'))e.preventDefault()})}
 
 // ---------- workout partner: pair up for the day. Each of you logs your own sets; when one finishes a set,
 // the other's phone shows the weight and the plate change per side to get the bar to their own weight. ----------
