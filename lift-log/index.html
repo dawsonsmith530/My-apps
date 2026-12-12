@@ -1374,16 +1374,123 @@ const EXTIP={prog:['You hit the top of your rep range. Add the smallest jump (ab
   rom:['Use a full range of motion, including the stretched position. It generally builds more muscle than partial reps.','Schoenfeld & Grgic review, 2020'],
   tempo:['Lower the weight under control. Rep speeds from about 0.5 to 8 seconds build muscle similarly, so no need to go super slow.','Schoenfeld et al. meta-analysis, 2015'],
   vol:['About 10 or more hard sets per muscle each week tends to build more muscle than fewer sets.','Schoenfeld et al. meta-analysis, 2017']};
-function exTip(ex,n){if(S.noExTip||editing||ex.mob||isMob(n)||ex.unit==='min'||ex.unit==='sec'||ex.skill)return'';
-  if(ex.sets.some((_,j)=>setView(ex,j).next))return exTipHtml('prog');const loc=exOf(n),comp=(loc&&loc.mc==='compound')||isBarbell(n);
-  const pool=ex.bw?['fail','rom','vol']:comp?['rest','fail','rom','vol']:['tempo','rom','fail','vol'],h=[...(n+todayIso)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);return exTipHtml(pool[h%pool.length])}
-const exTipHtml=k=>`<p class="meta plat" style="margin:4px 0 0">💡 ${esc(EXTIP[k][0])} <span style="opacity:.7">(${esc(EXTIP[k][1])})</span> <button class="lnk" data-act="noextip">Hide tips</button></p>`;
+// exercise-specific form cues: name -> movement pattern (first regex wins), each pattern has 3 short cues; muscle fallback when no pattern fits
+const CUEPAT=[[/stretch|\bsmr\b|foam|treadmill|bicycl|elliptical|rowing, stationary|\bjog|\brun(ning)?\b|sprint|throw|chest pass|\bdrill|start technique|balance board|battling|neck (exercise|resistance)|head harness|isometric|butt kick|carioca|heavy bag/,''],
+  [/hang(ing)? (leg|knee|pike)|knee raise|toes to bar|captain|vertical leg raise/,'hangraise'],[/leg (lift|raise)|flutter|scissor kick|reverse crunch|v.?up|jackknife|pull-in|knee tuck/,'legraise'],
+  [/air bike|judo flip|russian twist|wood ?chop|pallof|landmine 180|twist|cable lift/,'twist'],[/plank|hollow|dead bug|bird dog|l-?sit|superman/,'plank'],[/ab (roller|wheel)|roll-?out|fallout/,'rollout'],
+  [/sit-?up|crunch|elbow to knee|cocoon|heel touch|butt-ups|bottoms up/,'crunch'],[/side bend|windmill/,'sidebend'],
+  [/good ?morning/,'goodam'],[/hyperextension|back extension|reverse hyper/,'hyper'],[/hip thrust|glute bridge|hip raise|bridge|hip lift|butt lift/,'hipthrust'],
+  [/swing/,'swing'],[/snatch|clean|jerk|high pull/,'oly'],[/push press|thruster/,'pushpress'],[/farmer|carry|yoke|sled|atlas|tire|keg|drag\b|conan/,'carry'],[/figure 8|halo|pass between|pirate/,'kbflow'],
+  [/box jump|depth jump|jump|hop|bound|burpee|skip/,'jump'],[/step[- ]?up/,'stepup'],[/mountain climber|crawl/,'climber'],
+  [/kickback.*(glute|hip|leg)|(leg|glute).*kickback|glute kickback|donkey|fire hydrant|hip extension/,'kickg'],[/abduct|band walk|monster walk|clam/,'abduct'],[/\bwalk(?!ing lunge)/,''],[/external rotation|internal rotation/,'extrot'],[/adduct/,'adduct'],
+  [/leg press|sled press/,'legpress'],[/hack squat|pendulum|belt squat/,'hack'],[/leg extension|knee extension/,'legext'],[/glute.?ham|nordic/,'ghr'],[/leg curl|hamstring curl/,'legcurl'],
+  [/shrug/,'shrug'],[/calf|calves|heel raise|toe raise/,'calf'],
+  [/romanian|rdl|stiff|straight.?leg dead|single.?leg dead|pull through/,'rdl'],[/deadlift|rack pull/,'deadlift'],
+  [/lunge|split squat|bulgarian/,'lunge'],[/front squat|zercher/,'fsquat'],[/goblet|plie|sumo squat/,'gsquat'],[/squat|wall sit/,'squat'],
+  [/pull[- ]?ups?|chin[- ]?ups?|\bchins\b|muscle up|rope climb/,'pullup'],[/pulldown|pull-?down|lat pull|straight.?arm/,'pulldown'],[/upright row/,'uprow'],
+  [/face pull|reverse pec|rear delt|rear lateral|reverse fly|reverse flye|reverse machine fl|pull apart|bent.?over.*(raise|lateral)/,'rear'],
+  [/seated (cable )?row|cable row|low row|machine row|seated row|row machine|chest.?supported/,'seatrow'],[/\brows?\b|inverted|renegade/,'row'],
+  [/lateral raise|side raise|side lateral|lateral|iron cross/,'lateral'],[/front raise|front .*raise|plate raise|deltoid raise|dumbbell raise|scaption|shoulder raise/,'front'],[/pullover/,'pullover'],
+  [/pushdown|push-?down|press-?down/,'pushdown'],[/kickback|kick back/,'kickback'],[/skull|lying triceps|lying.*extension|jm press|tate/,'skull'],
+  [/overhead.*extension|triceps extension|tricep extension|french press/,'ohext'],[/preacher|spider curl|concentration|scott/,'pcurl'],
+  [/wrist|forearm|hand grip|gripper|pinch|pronation|supination|hand squeeze/,'wrist'],[/curl/,'curl'],[/\bdips?\b/,'dip'],[/push[- ]?ups?|pushup/,'pushup'],
+  [/pec deck|butterfly|fly|flye|cross ?over|cross-over/,'fly'],[/(?<!smith )machine (chest|bench)|chest press|lever chest/,'press'],
+  [/incline.*(press|bench)/,'incline'],[/decline.*(press|bench)/,'decline'],[/bench press|floor press|close-?grip|board press|pin press|bench/,'bench'],
+  [/seated.*(press|military)|machine.*(shoulder|military)|arnold|shoulder press machine/,'sohp'],[/military|shoulder press|overhead press|press/,'ohp']];
+const CUES={
+  squat:['Feet about shoulder width, toes turned out a little. Push your knees out in line with your toes as you sit down.','Brace your core before each rep and keep your chest up. Aim for thighs at least level with the floor if your hips allow.','Keep the weight over the middle of your foot. Drive up through your whole foot, not just your toes.'],
+  fsquat:['Keep your elbows high so the bar rests on your shoulders, not in your hands.','Stay tall and let your knees travel forward. Upright is the whole point of this squat.','Wrists sore? Cross your arms over the bar or use straps for the grip.'],
+  gsquat:['Hold the weight snug against your chest and sit straight down between your heels.','At the bottom, your elbows should be just inside your knees. Use them to nudge your knees out.','Keep your chest up and push through your whole foot to stand.'],
+  hack:['Keep your back flat on the pad and lower under control until your thighs are at least parallel.','Push through the middle of your foot, with your knees tracking over your toes.','Don\'t lock your knees hard at the top. Keep tension on your legs between reps.'],
+  legpress:['Lower until your knees are at about 90 degrees, stopping before your lower back peels off the pad.','Push through your whole foot and don\'t snap your knees locked at the top.','Feet higher on the plate works glutes and hamstrings more. Lower works your quads more.'],
+  lunge:['Take a long enough step that your front shin stays fairly upright at the bottom.','Drop your back knee straight down toward the floor and keep your torso tall.','Push through your front heel to stand. Do the same reps on both legs, starting with your weaker one.'],
+  stepup:['Plant your whole foot on the box and push up with that leg. Don\'t bounce off the back foot.','Pick a box where your knee ends up at or below hip height.','Lower yourself slowly instead of dropping back down.'],
+  deadlift:['Bar over the middle of your foot, shins close. Pull the slack out of the bar before it leaves the floor.','Keep your back flat and chest up, and think "push the floor away" with your legs.','Keep the bar dragging close up your legs. Finish by standing tall, without leaning back.'],
+  rdl:['Push your hips back with a slight knee bend and let the weight slide down your thighs.','Lower until you feel a strong hamstring stretch, usually just below the knee, keeping your back flat.','Squeeze your glutes to bring your hips forward and stand up.'],
+  goodam:['Bar on your upper back, soft knees. Push your hips back until your hamstrings stop you.','Keep your back flat the whole way. This one is best kept light and smooth.','Stand up by driving your hips forward, not by lifting with your lower back.'],
+  hyper:['Bend at your hips, not by rounding your lower back.','Stop at a straight line from head to heels. No need to arch back past it.','Squeeze your glutes at the top. Hold a plate at your chest when it gets easy.'],
+  hipthrust:['Upper back on the bench edge, just below your shoulder blades, feet flat about hip width apart.','Push through your heels until your hips are level with your knees. Keep your ribs down and chin tucked.','Pause for a second at the top and squeeze your glutes hard.'],
+  legcurl:['Line your knee up with the machine\'s pivot point before you start.','Curl all the way in, then lower slowly. Keep your hips pressed into the pad.','Pull your toes up toward your shins to get more out of your hamstrings.'],
+  legext:['Line your knee up with the machine\'s pivot, with the pad on your lower shin.','Pause briefly with your legs straight, then lower slowly.','Hold the handles to keep your hips down in the seat.'],
+  calf:['Go all the way down into a deep stretch, then rise as high as you can.','Pause for a second at the bottom to take out the bounce. Your calves do the work, not the spring.','Straight-knee raises hit the big calf muscle. Seated raises hit the deeper soleus.'],
+  abduct:['Sit or stand tall and push out with the sides of your hips.','Control the weight back in rather than letting it slam.','Lean forward a little to bring in more of your glutes.'],
+  adduct:['Control the stretch on the way out. Go only as wide as feels comfortable.','Squeeze your legs together and pause briefly before the next rep.','Sit tall and keep your back against the pad.'],
+  kickg:['Keep your lower back still and move only from the hip.','Squeeze your glute at the end of each rep, without arching your back.','Slow down on the way back so the glute does the work.'],
+  bench:['Squeeze your shoulder blades together and down and plant your feet. Hold that for every rep.','Lower the bar to your mid chest with your elbows about 45 to 70 degrees from your body, not flared straight out.','Touch your chest without bouncing, then press up and slightly back toward your face.'],
+  incline:['Set the bench at about 30 to 45 degrees. Steeper turns it into a shoulder press.','Lower to your upper chest, just below your collarbones.','Keep your shoulder blades pinned back so your shoulders don\'t roll forward.'],
+  decline:['Hook your legs in and keep your shoulder blades squeezed together.','Lower the weight to your lower chest under control.','Press straight up over your lower chest.'],
+  press:['Set the seat so the handles line up with your mid chest.','Keep your shoulder blades back and don\'t let your shoulders roll forward as you push.','Control the way back for a good stretch across your chest.'],
+  fly:['Keep a slight, fixed bend in your elbows, like hugging a big tree.','Open until you feel a stretch across your chest, not pain in the front of your shoulder.','Bring your hands together by squeezing your chest, not by bending your elbows.'],
+  pushup:['Hold a straight line from head to heels by squeezing your glutes and abs.','Hands a little wider than your shoulders, elbows about 45 degrees from your body.','Lower until your chest is about a fist from the floor. Too hard? Put your hands on a bench.'],
+  dip:['Lean forward a little for more chest. Stay upright for more triceps.','Lower until your upper arms are about level with the floor, shoulders pressed down away from your ears.','If your shoulders feel pinched, use assistance or cut the depth a bit.'],
+  ohp:['Squeeze your glutes and abs so you don\'t lean back as you press.','Start with the weight at your upper chest. Press straight up and bring your head through at the top.','Finish with your arms by your ears and the weight over the middle of your foot.'],
+  sohp:['Sit with your back flat against the pad and feet planted.','Lower to about chin level, then press up without clanking the weights together.','Keep your ribs down so your lower back doesn\'t arch off the pad.'],
+  pushpress:['Dip a few inches by bending your knees, keeping your chest up, then drive up hard.','Use the leg drive to start the weight moving, then finish with your arms.','Lower the weight back to your shoulders under control before the next dip.'],
+  lateral:['Lead with your elbows and raise to about shoulder height. Higher isn\'t needed.','Keep a slight bend in your elbows and think about pushing the weights out to the walls.','If you have to swing it up, it\'s too heavy. Go lighter and control it.'],
+  front:['Raise to about eye level with a slight bend in your elbows.','Keep your torso still and don\'t lean back to lift it.','Lower slowly. Your front delts get plenty from presses, so keep this one light.'],
+  rear:['Move your arms out wide with soft elbows and lead with your knuckles.','Think about moving from the back of your shoulders, not pinching your shoulder blades.','Use light weight and a pause at the end. Rear delts are small.'],
+  uprow:['Use a grip about shoulder width or wider. It\'s easier on your shoulders.','Pull your elbows up to about shoulder height, no higher.','Keep the weight close to your body and lower it slowly.'],
+  shrug:['Lift your shoulders straight up toward your ears. No rolling.','Pause for a second at the top.','Use straps if your grip gives out before your traps do.'],
+  pullup:['Start from a full hang with your shoulders pulled slightly down.','Pull your chest toward the bar by driving your elbows down to your sides.','Lower all the way under control. Can\'t do many yet? Use a band or slow lowering reps.'],
+  pulldown:['Lean back slightly and pull the bar to your upper chest.','Think "elbows down to your back pockets," not "pull with your hands."','Let the bar go all the way up for a full stretch on each rep.'],
+  row:['Flat back, hinged forward, core braced. Don\'t stand up as you pull.','Pull toward your lower ribs with your elbows close to your body.','Pause at the top, then lower slowly to a full stretch.'],
+  seatrow:['Sit tall and don\'t rock back and forth to move the weight.','Pull to your belly and squeeze your shoulder blades together.','Let your shoulders reach forward at the end for a stretch, without rounding your lower back.'],
+  curl:['Keep your elbows pinned at your sides. Only your forearms move.','Lower all the way down slowly. The bottom half counts too.','No swinging. If your back moves, the weight is too heavy.'],
+  pcurl:['Tuck your armpits snug against the top of the pad.','Lower slowly into the stretch without fully dropping at the bottom.','Squeeze hard at the top without lifting your elbows off the pad.'],
+  pushdown:['Pin your elbows at your sides and push down until your arms are fully straight.','Lean forward slightly and keep your shoulders down.','With a rope, spread the ends apart at the bottom.'],
+  skull:['Keep your upper arms still, angled slightly back toward your head.','Lower to your forehead or just behind it, elbows pointing up, not out.','Use an EZ bar or dumbbells if a straight bar bothers your elbows.'],
+  ohext:['Keep your elbows pointing forward, close to your head.','Lower deep behind your head. This stretched position is great for building triceps.','Straighten your arms fully at the top and squeeze.'],
+  kickback:['Upper arm level with the floor and still. Only your forearm moves.','Straighten your arm fully and squeeze for a second.','Go light. Swinging takes the work off your triceps.'],
+  wrist:['Rest your forearms on your thighs or a bench so only your wrists move.','Use the full range: all the way down, then all the way up.','Higher reps (15 to 20) work well for forearms.'],
+  crunch:['Curl your ribs toward your hips. Think "round your spine," not "pull your head."','Keep your hands light on your head and a fist of space under your chin.','Breathe out hard at the top and pause briefly.'],
+  legraise:['Press your lower back into the floor the whole time.','Curl your hips up at the end instead of just lifting your legs.','Lower slowly. Bend your knees to make it easier.'],
+  hangraise:['No swinging. Pause at the bottom of each rep if you start to swing.','Curl your pelvis up toward your chest, not just your knees.','Lower slowly. Bend your knees to make it easier.'],
+  plank:['Hold a straight line from head to heels. Squeeze your glutes and pull your ribs down.','Keep breathing. Stop the set when your hips start to sag.','Push the floor away so your upper back doesn\'t sink.'],
+  rollout:['Tuck your hips and ribs, like the top of a crunch, before you roll.','Roll out only as far as you can without your lower back sagging.','Pull back with your abs, not by pushing your hips back first.'],
+  twist:['Rotate from your ribs and upper back. Keep your hips steady.','Move with control instead of whipping the weight.','Breathe out as you turn. Do equal reps to each side.'],
+  sidebend:['Bend straight to the side without leaning forward or back.','Go slow and feel the stretch on the other side.','Hold weight in one hand only, then switch sides.'],
+  swing:['It\'s a hip hinge, not a squat. Snap your hips forward to float the bell.','Let the bell rise to about chest height. Your arms just guide it.','Let it swing back high between your legs with a flat back, then snap again.'],
+  oly:['Use light weight. Speed and position matter more than load here.','Keep the bar close to your body the whole way up.','Drive with your legs and hips first, then pull yourself under the bar.'],
+  carry:['Stand tall, shoulders back, and take short, quick steps.','Grip hard and brace your core so the weight doesn\'t swing.','Look ahead, not down. Set the weight down with a flat back.'],
+  jump:['Land softly with your knees and hips bent, knees in line with your toes.','Reset between reps. Quality jumps build more power than tired ones.','Swing your arms to help you jump higher.'],
+  pullover:['Keep a slight bend in your elbows and lower the weight behind your head until you feel a stretch in your lats and chest.','Pull it back over your chest by squeezing your lats, not by bending your arms.','Keep your hips down and ribs in so your lower back doesn\'t arch.'],
+  kbflow:['Keep your core tight and move the bell smoothly around your body.','Keep your hips and shoulders still while the bell moves.','Start light and change direction every few reps.'],
+  ghr:['Keep a straight line from knees to head. Don\'t bend at the hips to cheat the rep.','Lower as slowly as you can, then pull yourself back up with your hamstrings.','Push off the floor with your hands at the bottom if you can\'t pull all the way up yet.'],
+  extrot:['Tuck a small towel between your elbow and side and keep your elbow pinned there.','Rotate slowly through a range that feels smooth, with no pinching.','Use light weight. These small shoulder muscles respond to control, not load.'],
+  climber:['Keep your hips level with your shoulders, not up in the air.','Hands under your shoulders. Drive your knees toward your chest.','Go as fast as you can while keeping your hips steady.']};
+const MUSCUE={neck:'',chest:'Keep your shoulder blades back and feel the stretch across your chest at the bottom.',shoulders:'Keep your shoulders down away from your ears and move with control.',
+  triceps:'Lock your elbows in place and straighten your arms fully each rep.',biceps:'Keep your elbows still and lower slowly.',lats:'Lead with your elbows and get a full stretch each rep.',
+  'middle back':'Squeeze your shoulder blades together at the end of each rep.','lower back':'Move from your hips and keep your back flat.',quadriceps:'Knees in line with your toes and a full, controlled range.',
+  hamstrings:'Keep your back flat and feel the stretch in the back of your thighs.',glutes:'Squeeze your glutes at the end of each rep without arching your lower back.',calves:'Full stretch at the bottom, pause, then rise all the way up.',
+  abdominals:'Pull your ribs toward your hips and keep breathing.',forearms:'Use the full range of motion at your wrists.',traps:'Lift straight up and pause at the top.',adductors:'Control the stretch and squeeze at the end.',abductors:'Push out from the hips with control.'};
+const EQCUE={cable:'Stand where the cable stays tight through the whole rep, including the bottom.',machine:'Adjust the seat so the moving joint lines up with the machine\'s pivot.',dumbbell:'Dumbbells let each arm or leg work on its own. Match reps to your weaker side.'};
+const patMemo={};
+function exPat(n){if(n in patMemo)return patMemo[n];const x=exOf(n),s=(dn(n)+' '+n+' '+(x?x.n:'')).toLowerCase();let p='';
+  for(const [rx,k] of CUEPAT)if(rx.test(s)){p=k;break}if(p||EXDB)patMemo[n]=p;return p}
+function exCues(n){const p=exPat(n),x=exOf(n),L=[...(CUES[p]||[])];if(!L.length){const m=x&&x.pm&&MUSCUE[x.pm[0]];if(m)L.push(m)}
+  const eq=x?x.eq:/cable/i.test(n)?'cable':/machine/i.test(n)?'machine':/dumbbell/i.test(n)?'dumbbell':'';if(EQCUE[eq]&&!['press','legpress','legcurl','legext','hack','pcurl','pushdown','sohp'].includes(p)||(eq==='dumbbell'&&p))L.push(EQCUE[eq]);
+  return[...new Set(L.filter(Boolean))]}
+// a plateau tip that fits the movement (shown first when you're stuck)
+const PLATX={bench:'Try pausing each rep on your chest for 1 second. It builds strength right where most bench reps stall.',incline:'Pause each rep for 1 second at your chest to build strength off the bottom.',
+  squat:'Pause for 1 to 2 seconds at the bottom of each rep. Paused squats build strength out of the hole.',fsquat:'Pause for 1 to 2 seconds at the bottom to build strength out of the hole.',
+  deadlift:'If the bar is slow off the floor, add Romanian deadlifts. If it stalls at your knees, keep the bar closer and push your hips through.',
+  ohp:'Squeeze your glutes harder. A stiff base lets more of your push go into the bar.',pullup:'Add slow lowering reps (3 to 5 seconds down) at the end of your sets.',
+  row:'Pause each rep at the top for 1 second, then lower slowly. Cleaner reps often break a row plateau.',pulldown:'Pause with the bar at your chest for 1 second, then lower slowly.',
+  curl:'Lower each rep over 3 seconds. Control is usually what stalls curls, not strength.',lateral:'Drop the weight a little and add 2 to 3 reps. Raises respond better to more reps than heavier weight.',
+  legpress:'Lower deeper (as far as your back stays down) and pause 1 second at the bottom.',hipthrust:'Hold the top for 2 seconds each rep before adding weight.',
+  dip:'Add slow lowering reps (3 seconds down) before adding weight.',pushup:'Slow down: 3 seconds down, pause, then push up. Or raise your feet to make it harder.'};
+const exOff={};
+function exTip(ex,n){if(S.noExTip||editing||ex.mob||isMob(n)||ex.unit==='min'||ex.skill)return'';
+  if(ex.unit!=='sec'&&ex.sets.some((_,j)=>setView(ex,j).next))return exTipHtml(EXTIP.prog);const loc=exOf(n),comp=(loc&&loc.mc==='compound')||isBarbell(n);
+  const pool=exCues(n).map(t=>[t,'']);if(ex.unit!=='sec'){const sci=ex.bw?['fail','rom','vol']:comp?['rest','fail','rom','vol']:['tempo','rom','fail','vol'];const h0=[...(n+todayIso)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,3);pool.push(EXTIP[sci[h0%sci.length]])}
+  if(!pool.length)return'';const h=[...(n+todayIso)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);return exTipHtml(pool[(h+(exOff[n]||0))%pool.length],pool.length>1)}
+const exTipHtml=(t,more)=>`<p class="meta plat" style="margin:4px 0 0">💡 ${esc(t[0])}${t[1]?` <span style="opacity:.7">(${esc(t[1])})</span>`:''} ${more?'<button class="lnk" data-act="nextextip">Another tip</button> · ':''}<button class="lnk" data-act="noextip">Hide tips</button></p>`;
 function platTip(ex,n){if(S.noPlat||ex.mob||isMob(n)||ex.unit==='min')return'';let k=0;ex.sets.forEach((s,j)=>{const v=setView0(ex,j);if(v.pill==='stuck')k=Math.max(k,v.cnt)});if(k<3)return'';
   const kind=ex.bw||ex.skill?'bw':isBarbell(n)?'bar':'acc',gain=coachOn&&coachOn();let L=[...PLAT[kind].filter(t=>kind!=='bw'||gain||!/gaining weight/.test(t[0]))];
   const ua=underAte();const pool=[];const P=[...L],Q=[...PLAT.life];while(P.length||Q.length){if(P.length)pool.push(P.shift());if(Q.length)pool.push(Q.shift())}
   if(ua)pool.unshift([`You ate under your calories on ${ua} of the last 7 days. Eating under your calories limits muscle gain, so hitting your meals keeps your bulk working.`,'Murphy & Koehler meta-analysis, 2022']);
-  const h=[...n].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),i=(h+k-3+(platOff[n]||0))%pool.length;
-  const t=pool[i],tx=t[0]==='CAFFEINE'?cafTip():t[0];return`<p class="meta plat" style="margin:4px 0 0">🧗 Stuck ${k} sessions. ${esc(tx)} <button class="lnk" data-act="ptip">Another tip</button></p>`}
+  const h=[...n].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),px=PLATX[exPat(n)],j=k-3+(platOff[n]||0);   // the lift's own tip comes first, then the rest rotate
+  const t=px&&j%(pool.length+1)===0?[px,'']:pool[(h+j)%pool.length],tx=t[0]==='CAFFEINE'?cafTip():t[0];return`<p class="meta plat" style="margin:4px 0 0">🧗 Stuck ${k} sessions. ${esc(tx)} <button class="lnk" data-act="ptip">Another tip</button></p>`}
 const whyHtml=v=>{const t=[];if(v.pill==='stuck')t.push(`No progress on this set for ${v.cnt} session${v.cnt===1?'':'s'}. Go for 1 more rep, or drop about 10% and build back up. Count wrong? Fix it with − and +.`);
   if(v.pill==='up')t.push('You beat your last session on this set. Nice work.');
   if(v.next)t.push('You hit the top of the rep range. Use the weight shown next time and start at the bottom of the range.');
@@ -1677,6 +1784,7 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='undo1'){openUndo(exAt(+b.closest('.ex').dataset.i));return}
   if(b.dataset.act==='mobdone'){const n=exAt(+b.closest('.ex').dataset.i),D=(S.mobDone=S.mobDone||{}),d=(D[todayIso]=D[todayIso]||{});if(d[n])delete d[n];else d[n]=1;Object.keys(D).forEach(k=>{if(k<todayIso&&Object.keys(D).length>30)delete D[k]});save();renderDay();return}
   if(b.dataset.act==='gosadd'||b.dataset.act==='gosrm'){chgSets(exAt(+b.closest('.ex').dataset.i),b.dataset.act==='gosadd'?1:-1);renderDay();return}
+  if(b.dataset.act==='nextextip'){const n=exAt(+b.closest('.ex').dataset.i);exOff[n]=(exOff[n]||0)+1;renderDay();return}
   if(b.dataset.act==='noextip'){S.noExTip=1;save();renderDay();exTipUp();toast('Exercise tips hidden. Turn them back on in Settings.');return}
   if(b.dataset.act==='ptip'){const n=exAt(+b.closest('.ex').dataset.i);platOff[n]=(platOff[n]||0)+1;renderDay();return}
   if(b.dataset.act==='unfill'){const n=exAt(+b.closest('.ex').dataset.i),c=dayCfg(sel),AR=arrange();c.freeze={date:todayIso,min:c.min,list:AR.fill.filter(x=>x!==n)};save();renderDay();toast(`Removed ${dn(n)} for today. Nothing new gets added in its place.`);return}
