@@ -447,10 +447,9 @@ nav button[hidden]{display:none}
 .set .n{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s,transform .3s}.set .n.holding{opacity:.5;transform:scale(.9)}
 .set .orig{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.set .orig.holding{opacity:.55}
 .wbx{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .3s}.wbx.holding{opacity:.55}.wbx input{-webkit-touch-callout:none}
-/* press-and-hold hint: one tiny dot on anything that does something when held (set number, Baseline box, weight box) */
-.wbx,.set .orig,.set .n{position:relative}
-.wbx::after,.set .orig::after,.set .n::after{content:'';position:absolute;width:3px;height:3px;border-radius:50%;background:var(--mute);opacity:.6;pointer-events:none;left:7px;bottom:6px}
-.set .n::after{left:50%;bottom:-7px;transform:translateX(-50%)}
+.wbx{position:relative}
+.wpk{position:fixed;z-index:60;display:flex;flex-direction:column;min-width:210px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.45)}.wpk.nohit{pointer-events:none}
+.wpk button{border:0;background:transparent;color:var(--ink);font:600 15px "Plus Jakarta Sans",system-ui,sans-serif;text-align:left;padding:11px 12px;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}.wpk button.on{background:var(--line)}.wpk button.on::after{content:' ✓';color:var(--ok)}
 .lbl .txt{margin-top:4px;width:100%}
 .btn.aopt{display:block;text-align:left;white-space:normal;margin-bottom:10px;border-radius:20px;padding:14px 18px;line-height:1.35;height:auto}.btn.aopt small{display:block;margin-top:4px;font-size:13.5px}
 .mke{display:block;background:var(--card);border:1px solid #26262c;border-radius:16px;padding:10px 12px;cursor:text}.mke small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4291,18 +4290,8 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
     if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();const kn=S.plan[HX.forDay].ex[S.plan[HX.forDay].ex.length-1];closeHow();renderDays();if(goOn()&&HX.forDay===sel){focSet(kn)}renderDay();if(goOn()&&HX.forDay===sel)focGo(kn,true);toast(`Added ${nm}`)}});
 $('#howto').addEventListener('input',e=>{if(e.target.id==='swQ'){HX.q=e.target.value;const d=document.createElement('div');d.innerHTML=swapHtml(HX.name);const nr=d.querySelector('#swRes'),r=$('#swRes');if(r&&nr)r.innerHTML=nr.innerHTML;return}if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
 $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(hxTimer);e.target.blur();runBrowse()}});
-// press and hold an exercise name for its how-to
-{let t=null,sx=0,sy=0;const day=$('#day');
-  day.addEventListener('pointerdown',e=>{const h=e.target.closest('.ex h3');if(!h)return;sx=e.clientX;sy=e.clientY;h.classList.add('holding');
-    t=setTimeout(()=>{t=null;h.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);
-      // the finger is still down: ignore touches on the sheet until it lifts, so letting go doesn't tap whatever slid in underneath
-      const sh=$('#howto');sh.classList.add('nohit');held=true;openActions(h.dataset.n||h.textContent.trim())},450)});
-  let held=false;const release=()=>{if(!held)return;held=false;setTimeout(()=>$('#howto').classList.remove('nohit'),350)};
-  ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{if(held){if(ev==='touchend')e.preventDefault();release()}},{capture:true,passive:false}));
-  document.addEventListener('click',e=>{if($('#howto').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true);
-  const cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.ex h3.holding').forEach(x=>x.classList.remove('holding'))};
-  day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);day.addEventListener('pointerleave',cancel,true);
-  day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.ex h3'))e.preventDefault()})}
+// while a sheet opened by a hold is under the finger, ignore taps on it (Baseline-box hold)
+document.addEventListener('click',e=>{if($('#howto').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true);
 loadEx().catch(()=>{});
 // ---------- workout timer: starts the first time you tap into a set today; keeps running while the app is closed,
 // but if FORM is away more than 5 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
@@ -4344,26 +4333,39 @@ function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.set .orig'))e.preventDefault()})}
 
-// press and hold a set's weight box to cycle how it's tracked: lb → BW → + weight → assisted → lb. Keep holding to keep cycling.
-{let t=null,sx=0,sy=0,swallow=false,H=null;const day=$('#day'),stash=new Map(),
-  NM={lb:'regular weight (lb)',bw:'bodyweight (BW)',add:'BW + added weight',assist:'assisted (band or machine)'},
+// press and hold a set's weight box: a small menu lets you pick how it's tracked (lb, BW, BW + weight, assisted)
+{let t=null,sx=0,sy=0,swallow=false,H=null,P=null,H0={};const day=$('#day'),stash=new Map(),
+  NM={lb:'Weight (lb)',bw:'Bodyweight (BW)',add:'BW + added weight',assist:'Assisted (band or machine)'},
   modeOf=(ex,j)=>!bwOK(ex)?'lb':bwCell(ex,ex.sets[j],j)?'bw':bwSign(ex,j)<0?'assist':'add',
-  cycle=(n,j)=>{const ex=S.lib[n];if(!ex||!ex.sets[j]||ex.wu||ex.unit==='min')return null;const s=ex.sets[j],k=n+'#'+j,m=modeOf(ex,j);
+  setMode=(n,j,to)=>{const ex=S.lib[n];if(!ex||!ex.sets[j])return;const s=ex.sets[j],k=n+'#'+j,m=modeOf(ex,j);if(m===to)return;
     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();bwPick.delete(k);
-    if(m==='lb'){ex.bw=true;ex.bwSet=true;if(s.cw!==''){stash.set(k,s.cw);s.cw=0}bwAdd.delete(k)}
-    else if(m==='bw'){bwAdd.set(k,1);if(s.cw!==''&&+s.cw===0)s.cw=''}
-    else if(m==='add'){bwAdd.set(k,-1);if(s.cw!==''&&+s.cw>0)s.cw=-s.cw}
-    else{ex.bw=false;ex.bwSet=true;[...bwAdd.keys(),...bwPick].filter(x=>x.startsWith(n+'#')).forEach(x=>{bwAdd.delete(x);bwPick.delete(x)});
+    if(to==='lb'){ex.bw=false;ex.bwSet=true;[...bwAdd.keys(),...bwPick].filter(x=>x.startsWith(n+'#')).forEach(x=>{bwAdd.delete(x);bwPick.delete(x)});
       ex.sets.forEach(x=>{if(x.cw!==''&&+x.cw<0)x.cw=''});if(stash.has(k)){if(s.cw===''||+s.cw===0)s.cw=stash.get(k);stash.delete(k)}}
+    else{if(m==='lb'){ex.bw=true;ex.bwSet=true}
+      if(to==='bw'){bwAdd.delete(k);if(s.cw!==''&&+s.cw!==0){stash.set(k,s.cw);s.cw=0}else if(s.cw===''&&bwLast(ex,j)<0)s.cw=0}
+      else if(to==='add'){bwAdd.set(k,1);if(s.cw!==''&&+s.cw<=0)s.cw=''}
+      else{bwAdd.set(k,-1);if(s.cw!==''){if(+s.cw>0&&m!=='lb')s.cw=-s.cw;else if(+s.cw>=0){if(+s.cw>0)stash.set(k,s.cw);s.cw=''}}}}
     touchEx(n);if(S.visit&&S.visit.edited)S.visit.edited[n]=true;liveLog(n);save();renderDay();
-    const nm=modeOf(ex,j);toast(`Set ${j+1}: ${NM[nm]}${m==='lb'||nm==='lb'?' for this exercise':''}`);return nm},
-  cancel=()=>{if(t){clearTimeout(t);t=null}H=null;document.querySelectorAll('.wbx.holding').forEach(x=>x.classList.remove('holding'))},
-  step=()=>{if(!H)return;if(navigator.vibrate)navigator.vibrate(20);swallow=true;cycle(H.n,H.j);
-    const b=document.querySelector(`#day .ex[data-i="${H.i}"] [data-s="${H.j}"] .wbx`);if(b)b.classList.add('holding');H.c++;if(H.c<8)t=setTimeout(step,900);else cancel()};
+    // + weight / assisted: put the cursor in the box so you can type the number
+    if(to==='add'||to==='assist'){const i=day.querySelector(`.ex[data-i="${H0.i}"] [data-s="${j}"] [data-k=cw]`);if(i)i.focus()}},
+  close=()=>{if(P){P.remove();P=null}},
+  open=(o,h)=>{close();const ex=S.lib[h.n];if(!ex||ex.wu||ex.unit==='min')return;const m=modeOf(ex,h.j);H0=h;
+    P=document.createElement('div');P.t0=Date.now();P.className='wpk';P.setAttribute('role','menu');P.setAttribute('aria-label',`Set ${h.j+1}: track weight as`);
+    P.innerHTML=['lb','bw','add','assist'].map(x=>`<button type="button" role="menuitemradio" aria-checked="${x===m}" data-wm="${x}"${x===m?' class="on"':''}>${NM[x]}</button>`).join('');
+    document.body.appendChild(P);const r=o.getBoundingClientRect(),pw=P.offsetWidth,ph=P.offsetHeight,vw=innerWidth;
+    let top=r.top-ph-8;if(top<8)top=r.bottom+8;P.style.top=top+'px';P.style.left=Math.max(8,Math.min(vw-pw-8,r.left+r.width/2-pw/2))+'px';
+    P.classList.add('nohit');setTimeout(()=>P&&P.classList.remove('nohit'),350)},
+  cancel=()=>{if(t){clearTimeout(t);t=null}H=null;document.querySelectorAll('.wbx.holding').forEach(x=>x.classList.remove('holding'))};
+  document.addEventListener('click',e=>{if(!P)return;const b=e.target.closest&&e.target.closest('.wpk [data-wm]');
+    if(b){e.preventDefault();e.stopPropagation();const h=H0,to=b.dataset.wm;close();setMode(h.n,h.j,to);return}
+    if(!(e.target.closest&&e.target.closest('.wpk'))){if(Date.now()-P.t0>450)close();e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener('pointerdown',e=>{if(P&&Date.now()-P.t0>450&&!(e.target.closest&&e.target.closest('.wpk')))setTimeout(close,0)},true);
+  window.addEventListener('scroll',close,true);
   day.addEventListener('pointerdown',e=>{const o=e.target.closest('.wbx');if(!o||editing||(e.pointerType==='mouse'&&e.button!==0))return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;
-    cancel();sx=e.clientX;sy=e.clientY;H={i:el.dataset.i,n:exAt(+el.dataset.i),j:+row.dataset.s,c:0};o.classList.add('holding');t=setTimeout(step,550)});
+    cancel();sx=e.clientX;sy=e.clientY;const h={i:el.dataset.i,n:exAt(+el.dataset.i),j:+row.dataset.s};H=h;o.classList.add('holding');
+    t=setTimeout(()=>{t=null;o.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(20);swallow=true;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();open(o,h)},500)});
   ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,e=>{const was=swallow&&H;cancel();if(was){setTimeout(()=>swallow=false,400);if(ev==='touchend'&&e.cancelable)e.preventDefault();
-    // letting go lands on the freshly drawn box: don't let that open the keyboard
+    // letting go after the hold: don't let that open the keyboard
     const nb=()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('.wbx'))a.blur()};[0,60,250].forEach(d=>setTimeout(nb,d))}},{capture:true,passive:false}));
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});
   day.addEventListener('click',e=>{if(swallow&&e.target.closest('.set')){swallow=false;e.preventDefault();e.stopPropagation()}},true);
