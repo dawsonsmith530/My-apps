@@ -3179,7 +3179,6 @@ const FD={
   feta:{n:'Feta cheese',s:'feta',m:[264,14.2,4.1,21.3],t:['dairy'],lo:0,hi:60},
   crumbs:{n:'Seasoned breadcrumbs',s:'breadcrumbs',m:[383,14.1,68.5,5.5],t:['gluten'],lo:0,hi:60},
   chips:{n:'Mini chocolate chips',s:'chocolate chips',m:[480,4.2,63.9,30],t:['dairy'],lo:0,hi:30},
-  stchips:{n:'Dark chocolate chips, stevia sweetened',s:'stevia chocolate chips',m:[357,7.1,57.1,32.1],t:[],lo:0,hi:60},
   tomato:{n:'Tomatoes',s:'tomatoes',m:[18,0.9,3.9,0.2],t:[],veg:1},
   carrots:{n:'Carrots',s:'carrots',m:[41,0.9,9.6,0.2],t:[],veg:1},
   romaine:{n:'Romaine lettuce',s:'romaine',m:[17,1.2,3.3,0.3],t:[],veg:1},
@@ -3344,9 +3343,6 @@ const MB_R=[
  {ty:'s',n:'Peanut Butter Protein Balls',src:'Well Plated',url:'https://www.wellplated.com/peanut-butter-protein-balls/',st:4.79,v:119,t:'15 min',
   parts:[['f','pb'],['p','whey'],['c','oats'],['x','honey',8],['x','chia',2],['x','chips',4]],
   how:'Stir drippy peanut butter, vanilla protein powder, oats, honey, chia (plus flaxseed meal if you have it) and mini chocolate chips into a dough, adding a splash of water if it is dry. Roll into balls and chill. The full batch makes 16.'},
- {ty:'b',n:'Cottage Cheese Chocolate Chip Pancakes',src:'Apollo Health & Fitness',t:'About 30 min',img:'recipes/cottage-cheese-pancakes.jpg',
-  parts:[['p','cottage'],['c','flour'],['f','stchips'],['x','eggs',0.4],['x','maple',8]],
-  how:'Blend cottage cheese, eggs, vanilla and sugar-free maple syrup, then mix in the self-rising flour and chocolate chips. Cook spoonfuls in a nonstick pan over medium-low heat, about 2 to 3 minutes a side. The full batch makes 30.'},
 // bulk meal-prep recipes (December 2026): big batches that keep for the week. d = difficulty, from the site when it
 // gives one, otherwise our call.
  {ty:"m",n:"Classic Pot Roast",src:"Natasha's Kitchen",url:"https://natashaskitchen.com/pot-roast/",st:4.97,v:118,t:"4 hr",d:"Easy",mp:1,
@@ -3412,9 +3408,6 @@ const MB_R=[
 // full recipes kept in the app so they still work if a link goes away. Ingredient amounts are each source's full batch;
 // the steps are written in our own words.
 const MB_RX={
- 'Cottage Cheese Chocolate Chip Pancakes':{sv:30,
-  ing:['6 cups low-fat cottage cheese','12 whole eggs','3 tsp vanilla extract','12 tbsp sugar-free maple syrup','3¾ cups self-rising flour','180 g stevia-sweetened chocolate chips'],
-  steps:['Blend the cottage cheese, eggs, vanilla and sugar-free maple syrup until completely smooth.','Add the self-rising flour and blend or whisk until just combined. Stop once no dry streaks remain so the pancakes stay tender.','Stir in the chocolate chips by hand.','Heat a nonstick pan over medium-low heat and grease it lightly. Metal pancake rings give even, round pancakes.','Pour about ¼ cup of batter per pancake and cook until bubbles form and the edges look set, about 2 to 3 minutes.','Flip and cook 1 to 2 minutes more, until golden underneath and set in the middle. Serve warm.']},
  'Honey Garlic Chicken':{sv:4,
   ing:['1 lb (500 g) boneless skinless chicken breast (2 breasts)','Salt and pepper','¼ cup flour (cornstarch for gluten-free)','3½ tbsp unsalted butter (or 2½ tbsp olive oil)','2 garlic cloves, minced','1½ tbsp apple cider vinegar','1 tbsp light soy sauce','⅓ cup honey (or maple syrup)'],
   steps:['Cut each breast in half so you have 4 pieces. Season with salt and pepper, then dust all over with the flour and shake off the extra.','Melt most of the butter in a large skillet over medium-high heat. Cook the chicken until golden on both sides and cooked through (165°F inside).','Lower the heat a little. Add the rest of the butter and the garlic and stir for about 30 seconds until it smells good.','Pour in the vinegar, soy sauce and honey. Let it bubble, stirring now and then, until it thickens into a sticky glaze, about 1 to 2 minutes.','Turn the chicken in the sauce to coat it. Serve over rice with steamed broccoli, spooning the extra sauce on top.']},
@@ -3693,12 +3686,11 @@ function mbHtml(){const st=MB.step,nav=(next,lbl)=>`<div class="row" style="flex
     return h+`<label class="lbl" for="mbName">Plan name</label><input class="txt" id="mbName" data-mbf="name" maxlength="24" value="${esc(MB.name||mbDefName())}">`+nav('make','✓ Create my plan')}
   return''}
 const recTag=r=>`${r.mp?'🥘 Meal prep · ':''}${r.d?esc(r.d)+' · ':''}`;
-const recLine=r=>`${recTag(r)}${r.st?`★ ${r.st} · ${fmt(r.v)} ratings · `:''}${esc(r.src)} · ${esc(r.t)}`;
+const recLine=r=>`${recTag(r)}★ ${r.st} · ${fmt(r.v)} ratings · ${esc(r.src)} · ${esc(r.t)}`;
 const recFull=r=>Object.assign({},r,MB_R.find(x=>x.n===r.n)||{});
-const recHtml=r0=>{const r=recFull(r0);return`<details class="mbdet mrec"><summary><span>📖 ${esc(r.n)}</span> ${r.st?`<span class="recst">★ ${r.st}</span>`:''}</summary>
-  ${r.img?`<img src="${esc(r.img)}" alt="${esc(r.n)}" loading="lazy" style="display:block;width:100%;max-width:280px;border-radius:12px;margin:4px 0 10px">`:''}
+const recHtml=r0=>{const r=recFull(r0);return`<details class="mbdet mrec"><summary><span>📖 ${esc(r.n)}</span> <span class="recst">★ ${r.st}</span></summary>
   ${r.ing?`<h4>Ingredients</h4><p class="note" style="margin:0 0 4px">The full recipe as written, makes ${r.sv} serving${r.sv===1?'':'s'}. Your portions for this meal are in the list above.</p><ul class="recing">${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Steps</h4><ol class="recstep">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:`<p>${esc(r.how)}</p>`}
-  <p class="note" style="margin:0">${recTag(r)}${r.st?`★ ${r.st} from ${fmt(r.v)} ratings on ${esc(r.src)}`:`From ${esc(r.src)}`} · ${esc(r.t)}${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener">Original recipe</a>`:''}</p></details>`};
+  <p class="note" style="margin:0">${recTag(r)}★ ${r.st} from ${fmt(r.v)} ratings on ${esc(r.src)} · ${esc(r.t)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">Original recipe</a></p></details>`};
 const mbDefName=()=>(MB_GOAL[MB.goal]||['My'])[0].replace(/ and .*/,'')+' plan';
 // default picks: the mix of meals (one per slot) that best covers your vitamins, minerals and food groups, favoring foods you love
 const mbNutList=o=>o.items.map(x=>({x:{n:FD[x.k].n,cal:mbRate(x.k,0)*x.q,nk:NDB[x.k]?x.k:undefined},k:1}));
