@@ -356,6 +356,7 @@ label.f em.bst{position:absolute;right:6px;top:3px;font-size:10px;line-height:1;
 b.lk{color:var(--ok)}b.nx{color:#ff7a84}
 .mbtg{grid-template-columns:repeat(4,minmax(0,1fr))}.mbtg label{display:block;text-align:center;background:var(--bg);border-radius:12px;padding:8px 4px}.mbtg input{width:100%;border:0;background:transparent;color:var(--ink);font:800 20px "Plus Jakarta Sans",system-ui,sans-serif;text-align:center;outline:0}
 .mbwhy{margin:12px 2px 8px;padding-left:18px;color:var(--mute);font-size:14px;line-height:1.5}.mbwhy b{color:var(--ink)}
+.btl{display:flex;align-items:center;gap:10px;margin:2px 2px 10px;padding:10px 12px;border-radius:12px;background:#1f2a22;border:1px solid #4cc48344}.btl div{flex:1;min-width:0}.btl b{display:block;font-size:15px}.btl small{color:var(--mute)}.ico[data-act=btog]{opacity:.35;filter:grayscale(1)}.ico[data-act=btog][aria-pressed=true]{opacity:1;filter:none}.btset{display:block;margin:0 2px 8px;font-size:13px}.bstep{display:flex;align-items:center;gap:10px}.bstep input{flex:none;width:96px;text-align:center}.bstep .btn{flex:none}.bchips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
 .mrec{margin:2px 2px 8px}.mrec summary{display:flex;align-items:center;gap:8px}.mrec summary .recst{color:var(--warn);font-weight:700}.mrec h4{margin:10px 0 4px;font-size:14px}.recing,.recstep{margin:0 0 8px;padding-left:20px;font-size:13.5px;line-height:1.5}.recstep li{margin-bottom:6px}.mrec a{color:var(--ok);font-weight:600}.mbrate{color:var(--warn)!important;font-weight:600}
 .mbdet summary{cursor:pointer;color:var(--mute);font-size:13px;font-weight:600}.mbdet p{font-size:13px;line-height:1.5}
 .mbtot{position:sticky;top:44px;z-index:4;background:#141418;border:1px solid #2a2a31;border-radius:14px;padding:10px 12px;font-size:14px;color:var(--mute)}.mbtot b{color:var(--ink)}
@@ -2190,7 +2191,7 @@ function dayHtml(p){
   const proj=PJ.tot,gap={cal:g.cal-proj.cal,p:g.p-proj.p,c:g.c-proj.c,f:g.f-proj.f};
   const nAdj=Object.keys(live).length;
   // big re-portions (25%+ of the planned amount) get called out; small ones just quietly change the number
-  const big=allItems(p).filter(x=>live[x.id]!=null&&!r.eaten[x.id]&&!isAcc(x)&&Math.abs(live[x.id]-1)>=0.25).map(x=>`${esc(x.n.split(',')[0])} ${fmt(x.q)} → ${fmt(Math.round(x.q*live[x.id]))} ${esc(unitLabel(x.u,x.q*live[x.id]))}`);
+  const bIds=new Set(p.meals.filter(m=>m.bt).flatMap(m=>m.items.map(x=>x.id))),big=allItems(p).filter(x=>!bIds.has(x.id)&&live[x.id]!=null&&!r.eaten[x.id]&&!isAcc(x)&&Math.abs(live[x.id]-1)>=0.25).map(x=>`${esc(x.n.split(',')[0])} ${fmt(x.q)} → ${fmt(Math.round(x.q*live[x.id]))} ${esc(unitLabel(x.u,x.q*live[x.id]))}`);
   if(M.balance&&big.length)h+=`<div class="meal" style="padding:10px 14px;margin-bottom:10px;border-color:#f0b45e66"><p class="note" style="margin:0;color:var(--ink)"><b>Heads up: bigger portion change today.</b> To keep you on target: ${big.join(' · ')}.</p></div>`;
   h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 2px"><p class="note" style="margin:0">${M.balance?(nAdj?`⚖️ ${nAdj} unchecked portion${nAdj===1?'':'s'} adjusted so today still hits your macros.`:'⚖️ Portions auto-adjust when you log off-plan food.'):'Auto-adjust portions is off.'}</p><button class="btn sm" data-act="balance" aria-pressed="${M.balance}">${M.balance?'On':'Off'}</button></div>`;
   const DC=dayCost(p,r,F);h+=costHtml(p,r,F);
@@ -2200,7 +2201,7 @@ function dayHtml(p){
   if(rem.cal<60)h+=mascotCard(dayPick(LINES.fuel,mDate),'fuel');
   else if(ids.length&&(!M.balance||gap.cal>=60))h+=`<div class="meal"><div class="mh"><h3>💡 Ideas ${M.balance?`to close the ${fmt(Math.round(gap.cal))} cal gap`:"for what's left"}</h3></div>${ids.map(x=>`<div class="fi" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${esc(amt(x))} · ${macLine(x)}</small></div><button class="btn sm" data-act="addidea" data-n="${esc(x.n)}">Add</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These use typical label numbers, so check your packages.</p></div>`;
   h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items.filter(x=>!skipOf(r,x)).map(x=>mSwap(r,x)||{...x,k:1-skipPart(r,x)})),all=done&&m.items.every(x=>r.eaten[x.id]||skipOf(r,x));
-    return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${m.items.length?`${done}/${m.items.length} · ${fmt(t.cal)} cal${DC.by[m.id]&&DC.by[m.id].t>0?` · ${DC.by[m.id].miss?'~':''}${money(DC.by[m.id].t)}`:''}`:'No foods yet'}</span>${m.items.length&&!done?`<button class="btn sm" data-act="mealskip">${m.items.every(x=>skipOf(r,x))?'Undo skip':'Skip'}</button>`:''}${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>${m.rec?recHtml(m.rec):''}
+    return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${m.items.length?`${done}/${m.items.length} · ${fmt(t.cal)} cal${DC.by[m.id]&&DC.by[m.id].t>0?` · ${DC.by[m.id].miss?'~':''}${money(DC.by[m.id].t)}`:''}`:'No foods yet'}</span>${m.items.length&&!done?`<button class="btn sm" data-act="mealskip">${m.items.every(x=>skipOf(r,x))?'Undo skip':'Skip'}</button>`:''}${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>${m.bt&&+m.bt.n>0&&m.items.length?batchLine(p,m,F):''}${m.rec?recHtml(m.rec):''}${!m.bt&&m.rec&&m.rec.mp&&m.items.length?`<button class="lnk btset" data-act="batch">🥘 Cooking this as a batch? See how much to eat each day</button>`:''}
     ${m.items.map(x=>{if(skipOf(r,x)&&!r.eaten[x.id])return`<div class="fi skp" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="false" aria-label="Ate ${esc(x.n)} anyway">✓</button><div class="fn"><b style="text-decoration:line-through;opacity:.55">${esc((mSwap(r,x)||x).n)}</b><small class="swl">Didn't eat it · not counted <button class="lnk" data-act="unskip">Undo</button></small></div></div>`;const sw=mSwap(r,x);if(sw){const k=r.eaten[x.id];return`<div class="fi swp${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(sw.n)}">✓</button><div class="fn"><b>${esc(sw.n)}</b><small>${sw.amt?esc(sw.amt)+' · ':''}${macLine(sw)}</small><small class="swl">${sw.rot?`🐟 ${x.rot?x.rot.days.join(' & '):''} rotation · normally ${esc(x.n.split(',')[0])} <button class="lnk" data-act="unswap">Not today</button>`:`↺ Swapped for today · was ${esc(x.n)} <button class="lnk" data-act="unswap">Undo swap</button>`}</small></div>${k?'':`<button class="ico nob" data-act="noeat" aria-label="Didn't eat ${esc(sw.n)}">✕</button>`}<button class="ico swb" data-act="swapit" aria-label="Swap ${esc(x.n)} for today">⇄</button></div>`}
       const k=r.eaten[x.id],f=F(x.id),sx={cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f},am=f===1?esc(amt(x)):f===0?'skip today':esc(amt({...x,q:Math.round(x.q*f*10)/10}));
       return`<div class="fi${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${x.brand?`<small style="display:block">🛒 ${esc(x.brand)}</small>`:''}<small>${am}${x.st?` <span class="stw">${x.st}</span>`:''} · ${macLine(sx)}</small>${x.rot?`<small class="swl">🐟 ${esc(x.rot.food.n)} on ${x.rot.days.join(' & ')} <button class="lnk" data-act="rotoff">Stop rotating</button></small>`:''}${skipPart(r,x)>0?`<small class="swl">${fmt(Math.round(x.q*skipPart(r,x)*10)/10)} skipped today <button class="lnk" data-act="unskip">Bring it back</button></small>`:''}${x.sk&&STATE[x.sk]&&isWt(x)?`<span class="stt" role="group" aria-label="Weighed">${stNames(x.sk).map(k=>`<button data-act="state" data-st="${k}" aria-pressed="${x.st===k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</span>`:''}</div>${isCount(x)?`<button class="qtyb" data-act="qty" aria-label="How many ${esc(unitLabel(x.u,2))}: ${fmt(x.q)}"><small>Qty</small> ${fmt(x.q)}</button>`:''}${k?'':`<button class="ico nob" data-act="noeat" aria-label="Didn't eat ${esc(x.n)}">✕</button>`}<button class="ico swb" data-act="swapit" aria-label="Swap ${esc(x.n)} for today">⇄</button></div>`}).join('')}</div>`}).join('');
@@ -2256,28 +2257,66 @@ function accRule(x,I){if(!isWt(x))return null;const n=x.n,g=y=>(String(y.u).toLo
 function senseRound(x,q){if(!(q>0))return 0;if(!isWt(x))return Math.max(1,Math.round(q));const s=senseOf(x);let v=Math.round(q/s.step)*s.step;if(s.max)v=Math.min(v,Math.floor(s.max/s.step)*s.step);return Math.round(Math.max(s.min,v)*100)/100}
 // r.skip[id] = share of a food skipped today: 1 = all of it, 0.5 = 1 of 2 patties
 const skipPart=(r,x)=>{const v=r&&r.skip&&r.skip[x.id];return v?Math.min(1,+v||1):0},skipOf=(r,x)=>skipPart(r,x)>=1;
-function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)return out;const items=allItems(p),fac=r.fac||{},un=items.filter(x=>!r.eaten[x.id]&&+x.q>0&&!mSwap(r,x)&&!skipOf(r,x));
+// ---------- batch-cooked meals (m.bt = {n: portions the batch makes, g: cooked weight in grams, t: date it was cooked}) ----------
+// A finished dish can't be split into its ingredients, so the whole meal grows or shrinks together: one factor k for all of it,
+// sized so the day lands on its targets after everything else (eaten, extras, the other meals as planned). Calories weigh most.
+// It stays between half and one and a half portions, like any main food; what's left over is covered by the other meals' portions.
+const bFrac=v=>{if(!(v>0))return'none';for(let d=1;d<=Math.max(12,Math.ceil(2/v));d++){const n=Math.round(v*d);if(n>0&&Math.abs(n/d-v)<=v*0.03)return n===d?'all':`${n}/${d}`}return`${Math.round(v*100)}%`};
+function batchFac(p,r,goal){const out={},bm=p.meals.filter(m=>m.bt&&+m.bt.n>0);if(!bm.length)return out;const items=allItems(p),G=[goal.cal,goal.p,goal.c,goal.f].map(v=>Math.max(10,+v||0)),W=[9,1,1,2],K=['cal','p','c','f'];
+  bm.forEach(m=>{const U=m.items.filter(x=>!r.eaten[x.id]&&!skipOf(r,x)&&!mSwap(r,x)&&+x.q>0);if(!U.length)return;const ids=new Set(U.map(x=>x.id));
+    const B=addUp(U.map(x=>({...x,k:1-skipPart(r,x)}))),F=addUp([{...eatenTotals(p,r),k:1},...(r.extras||[]).filter(x=>x.planned&&!x.ate),
+      ...items.filter(x=>!ids.has(x.id)&&!r.eaten[x.id]&&!skipOf(r,x)).map(x=>{const sw=mSwap(r,x);return sw?{...sw,k:1}:{...x,k:(out[x.id]??1)*(1-skipPart(r,x))}})]);
+    let a=0,b=0;K.forEach((k,i)=>{a+=W[i]*B[k]*(G[i]-F[k])/G[i]**2;b+=W[i]*B[k]**2/G[i]**2});if(!(b>0))return;
+    const f=Math.min(1.5,Math.max(0.5,Math.round(a/b*20)/20));U.forEach(x=>out[x.id]=f)});
+  return out}
+// how much of the batch a day has: k portions (eaten and still to eat), by calories
+const batchDay=(m,F)=>{const L=m.items.filter(x=>+x.cal>0),c=L.reduce((a,x)=>a+(+x.cal),0);return c>0?L.reduce((a,x)=>a+(+x.cal)*F(x.id),0)/c:1};
+function batchLeft(m){const t=m.bt&&m.bt.t;if(!t)return null;let used=0;Object.entries(M.days||{}).forEach(([d,r])=>{if(d<t||!r||!r.eaten)return;const L=m.items.filter(x=>+x.cal>0),c=L.reduce((a,x)=>a+(+x.cal),0);if(!(c>0))return;
+  used+=L.reduce((a,x)=>a+(r.eaten[x.id]?(+x.cal)*r.eaten[x.id]*((r.fac||{})[x.id]??1):0),0)/c});return Math.max(0,+m.bt.n-used)}
+function batchLine(p,m,F){const r0=M.days[mDate];const k=batchDay(m,F),n=+m.bt.n,g=+m.bt.g>0?Math.round(+m.bt.g*k/n/5)*5:0,sh=k/n,t=addUp(m.items.map(x=>({...x,k:F(x.id)})));
+  const ate=m.items.every(x=>(r0&&r0.eaten[x.id])||skipOf(r0||{},x));return`<div class="btl"><div><b>🥘 ${ate?'Had':'Eat'} ${sh>=0.995?'the whole batch':`${bFrac(sh)==='all'?'all':bFrac(sh)} of the batch`}${g?` · ${fmt(g)} g`:''}</b><small>${fmt(Math.round(k*100)/100)} portion${Math.abs(k-1)<0.01?'':'s'} of ${fmt(n)} · ${macLine(t)}</small></div><button class="btn sm" data-act="batch">Batch</button></div>`}
+// how many of this plan's portions a batch makes: the shopping list buys this meal for p.shop.days days; the recipe as written
+// makes sv servings, and this plan's portion is (your protein ÷ the recipe's protein per serving) of one
+function batchGuess(p,m){const list=Math.max(1,+p.shop.days||7),R=m.rec&&MB_R.find(r=>r.n===m.rec.n);let rec=null;
+  if(R&&R.sv&&R.pg>0){const pk=(R.parts.find(([r])=>r==='p')||[])[1],px=pk&&FD[pk]&&m.items.find(x=>x.n===FD[pk].n);if(px&&+px.q>0)rec=Math.max(1,Math.round(R.sv*R.pg/(+px.q)*2)/2)}
+  return{list,rec,sv:R&&R.sv}}
+function batchHtml(){const p=curPlan(),m=p.meals.find(x=>x.id===SH.bm);if(!m){closeSheet();return''}const gs=batchGuess(p,m),n=Math.max(0.5,+SH.bn||1),g=+SH.bg>0?+SH.bg:0;
+  const r=M.days[mDate]||{eaten:{},extras:[]},gl=dayGoal(p,mDate).g,bt0=m.bt;m.bt={...(bt0||{}),n,g};const live=dayFactors(p,r,gl),fac=r.fac||{},F=id=>{const x=m.items.find(y=>y.id===id);if(!x||skipOf(r,x))return 0;return r.eaten[id]?r.eaten[id]*(fac[id]??1):(live[id]??1)*(1-skipPart(r,x))};
+  const k=batchDay(m,F),left=bt0?batchLeft(m):null;if(bt0)m.bt=bt0;else delete m.bt;
+  const chip=(v,l)=>`<button class="chip${Math.abs(v-n)<0.01?' on':''}" data-sh="bset" data-v="${v}">${l}</button>`;
+  return`<p class="note" style="margin:0 2px 12px">FORM works out how much of the finished dish to eat each day so your calories and macros land on target after your other meals. It updates as you log food.</p>
+  <span class="cap" style="margin:0 0 6px">Portions in your batch</span>
+  <div class="bstep"><button class="btn" data-sh="bm" aria-label="Fewer portions">−</button><input id="bN" class="txt" type="number" inputmode="decimal" step="0.5" min="0.5" value="${fmt(n)}" aria-label="Portions in the batch"><button class="btn" data-sh="bp" aria-label="More portions">+</button><span>portions</span></div>
+  <div class="bchips">${chip(gs.list,`Shopping list amounts · ${fmt(gs.list)}`)}${gs.rec&&Math.abs(gs.rec-gs.list)>0.01?chip(gs.rec,`Recipe as written · ${fmt(gs.rec)}`):''}</div>
+  <span class="cap" style="margin:16px 0 6px">Finished weight <span style="text-transform:none;font-weight:400">(optional)</span></span>
+  <div class="bstep"><input id="bG" class="txt" type="number" inputmode="decimal" placeholder="grams" value="${g||''}" aria-label="Cooked weight of the whole batch in grams" style="width:120px"><span class="note" style="margin:0">g, all of it cooked, without the pot</span></div>
+  <p class="note" id="bOut" style="margin:14px 2px 4px;color:var(--ink)">${batchOut(k,n,g)}</p>
+  ${left!=null?`<p class="note" style="margin:0 2px 4px">About ${fmt(Math.round(left*10)/10)} of ${fmt(+bt0.n)} portions left${+bt0.g>0?` (${fmt(Math.round(+bt0.g*left/+bt0.n/5)*5)} g)`:''}. <button class="lnk" data-sh="bnew">I cooked a new batch</button></p>`:''}
+  <button class="btn pri wide" data-sh="bsave" style="margin-top:10px">${bt0?'Save':'Portion this batch'}</button>
+  ${bt0?`<button class="btn wide" data-sh="boff" style="margin-top:8px">Stop batch portions</button>`:''}`}
+const batchOut=(k,n,g)=>{const sh=k/n;return`<b>${mDate===todayIso?'Today':'This day'}: ${sh>=0.995?'the whole batch':`${bFrac(sh)} of the batch`}${g?` · ${fmt(Math.round(g*sh/5)*5)} g`:''}</b> (${fmt(Math.round(k*100)/100)} portion${Math.abs(k-1)<0.01?'':'s'})`};
+function dayFactors(p,r,goal){const out={};if(r.hold)return out;const BK=batchFac(p,r,goal);if(!M.balance&&!r.adj)return BK;const items=allItems(p),fac=r.fac||{},un=items.filter(x=>!r.eaten[x.id]&&+x.q>0&&!mSwap(r,x)&&!skipOf(r,x));
   const eatenL=[{...eatenTotals(p,r),k:1},...(r.extras||[]).filter(x=>x.planned&&!x.ate).map(x=>({...x,k:1})),...items.filter(x=>!r.eaten[x.id]&&mSwap(r,x)&&!skipOf(r,x)).map(x=>({...mSwap(r,x),k:1}))],q={};un.forEach(x=>q[x.id]=+x.q);
-  const isG=x=>isWt(x)&&!isAcc(x)&&['c','f','p'].some(k=>scalable(x,k)),G=un.filter(isG);
+  const isG=x=>BK[x.id]==null&&isWt(x)&&!isAcc(x)&&['c','f','p'].some(k=>scalable(x,k)),G=un.filter(isG);
   // each unchecked accent follows the biggest unchecked main weighed food in its meal
   const follow={};p.meals.forEach(m=>{const base=m.items.filter(x=>G.includes(x)).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];if(!base)return;
-    m.items.forEach(x=>{if(isAcc(x)&&un.includes(x)&&isWt(x))(follow[base.id]=follow[base.id]||[]).push(x)})});
+    m.items.forEach(x=>{if(BK[x.id]==null&&isAcc(x)&&un.includes(x)&&isWt(x))(follow[base.id]=follow[base.id]||[]).push(x)})});
   const followers=new Set(Object.values(follow).flat());
   // a sauce/topping whose food was already eaten keeps the size that food was eaten at (sauce for the rice you actually had)
   const orphan={};p.meals.forEach(m=>{const base=m.items.filter(x=>r.eaten[x.id]&&isWt(x)&&!isAcc(x)).sort((a,b)=>(+b.cal||0)-(+a.cal||0))[0];if(!base)return;const f=(fac[base.id]??1);if(f===1)return;
-    m.items.forEach(x=>{if(isAcc(x)&&isWt(x)&&un.includes(x)&&!followers.has(x))orphan[x.id]=senseRound(x,x.q*f)/x.q})});
+    m.items.forEach(x=>{if(BK[x.id]==null&&isAcc(x)&&isWt(x)&&un.includes(x)&&!followers.has(x))orphan[x.id]=senseRound(x,x.q*f)/x.q})});
   const rate=(x,k)=>((+x[k]||0)+(follow[x.id]||[]).reduce((a,y)=>a+(+y[k]||0),0))/x.q;   // the main food carries its sauce/topping along
-  let fixedL=()=>[...eatenL,...un.filter(x=>!isG(x)&&!followers.has(x)).map(x=>({...x,k:(orphan[x.id]??1)*(1-skipPart(r,x))}))];
+  let fixedL=()=>[...eatenL,...un.filter(x=>!isG(x)&&!followers.has(x)).map(x=>({...x,k:(BK[x.id]??orphan[x.id]??1)*(1-skipPart(r,x))}))];
   const hi=x=>Math.min(x.q*1.5,senseMax(x)),lo=x=>Math.min(x.q*0.5,hi(x));
   // fat floor: if even the smallest weighed portions leave the day over on fat, drop whole units of counted, fat-heavy extras
   // (cheese slices, bacon strips, butter pats…) one at a time, fattiest first. Patties, chicken and other main proteins stay as set.
   const MAIN=/patt|burger|chicken|beef|steak|pork|turkey|salmon|tuna|fish|shrimp|\begg|tofu|protein/i,tr={};
   {const fl=()=>addUp([...fixedL().map(x=>tr[x.id]!=null?{...x,k:x.k*tr[x.id]}:x),...G.map(x=>({...x,k:0.5})),...[...followers].map(x=>({...x,k:0.5}))]).f;
-    const cands=un.filter(x=>!isWt(x)&&!G.includes(x)&&!followers.has(x)&&!MAIN.test(x.n)&&+x.q>=1&&+x.f>0&&(+x.f*9)>=(+x.cal||0)*0.45).sort((a,b)=>(+b.f/b.q)-(+a.f/a.q));
+    const cands=un.filter(x=>BK[x.id]==null&&!isWt(x)&&!G.includes(x)&&!followers.has(x)&&!MAIN.test(x.n)&&+x.q>=1&&+x.f>0&&(+x.f*9)>=(+x.cal||0)*0.45).sort((a,b)=>(+b.f/b.q)-(+a.f/a.q));
     for(const x of cands){while(fl()>goal.f+OTOL.f){const cur=(tr[x.id]??1)*x.q;if(cur<1)break;tr[x.id]=Math.max(0,cur-1)/x.q}if(fl()<=goal.f+OTOL.f)break}}
   const fixedL0=fixedL;fixedL=()=>fixedL0().map(x=>tr[x.id]!=null?{...x,k:x.k*tr[x.id]}:x);
   // already on target as planned (nothing eaten off-plan, or it all evens out)? Then leave the day exactly as planned.
-  {const t0=addUp([...fixedL(),...G.map(x=>({...x,k:1})),...[...followers].map(x=>({...x,k:1}))]);if(['cal','p','c','f'].every(k=>!offMac(k,t0[k],goal[k]))){Object.assign(out,orphan,tr);return out}}
+  {const t0=addUp([...fixedL(),...G.map(x=>({...x,k:1})),...[...followers].map(x=>({...x,k:1}))]);if(['cal','p','c','f'].every(k=>!offMac(k,t0[k],goal[k]))){Object.assign(out,orphan,tr,BK);return out}}
   let T=goal;const solve=()=>{if(!G.length)return;G.forEach(x=>q[x.id]=+x.q);const fixed=addUp(fixedL());
     const tot=k=>fixed[k]+G.reduce((a,x)=>a+rate(x,k)*q[x.id],0),groups=['c','f','p'].map(k=>[k,G.filter(x=>scalable(x,k))]).filter(([k,L])=>L.length);
     for(let it=0;it<30;it++)groups.forEach(([k,L])=>{const need=T[k]-tot(k);if(Math.abs(need)<0.05||(k==='p'&&need<0&&need>-60))return;const live=L.filter(x=>need>0?q[x.id]<hi(x):q[x.id]>lo(x));if(!live.length)return;
@@ -2295,7 +2334,7 @@ function dayFactors(p,r,goal){const out={};if((!M.balance&&!r.adj)||r.hold)retur
   // fat still over after all that (fixed foods like patties)? Take those extra calories out of carbs so calories still land on goal.
   {const fat=addUp([...fixedL(),...G.map(x=>({...x,k:q[x.id]/x.q})),...[...followers].map(x=>{const b=Object.keys(follow).find(id=>follow[id].includes(x));return{...x,k:b?q[b]/G.find(y=>y.id===b).q:1}})]).f,over=fat-goal.f;
     if(over>OTOL.f&&goal.c>0){T={...goal,c:Math.max(0,goal.c-over*9/4)};solve()}}
-  Object.assign(out,orphan,tr);
+  Object.assign(out,orphan,tr,BK);
   G.forEach(x=>{const f=q[x.id]/x.q;if(f!==1)out[x.id]=f;(follow[x.id]||[]).forEach(y=>{const v=senseRound(y,y.q*f);if(v!==+y.q)out[y.id]=v/y.q})});
   return out}
 function projDay(p,r,goal){const live=dayFactors(p,r,goal),ate=eatenTotals(p,r);
@@ -2573,6 +2612,7 @@ function shRender(){const b=$('#shBody');let h='';
     <button class="btn wide fitc" data-sh="fitN" style="margin-top:8px"><b>Keep ${fmt(SH.amt)} ${esc(u)}</b><small>${macLine(F.m)}</small><small>${row(F.m)}</small></button>
     <button class="btn wide" data-sh="fitA" style="margin-top:8px">Always fit swaps for me · don't ask again</button>
     <p class="note" style="margin:10px 2px 0">One food can't always match all three exactly.${M.balance?' Any small gap left is covered by your other portions.':''}</p>`}
+  else if(SH.view==='batch'){h=batchHtml()}
   else if(SH.view==='bal'){h=balHtml()}
   else if(SH.view==='mbstart'){h=mbStartHtml()}
   else if(SH.view==='mb'){h=mbHtml()}
@@ -2582,7 +2622,7 @@ function shRender(){const b=$('#shBody');let h='';
   if(SH.brandFor&&SH.view!=='scan')h=`<p class="note" style="margin:0 2px 12px;color:var(--ink)">📷 Pick or scan the brand you buy for <b>${esc(SH.brandFor.n.split(',')[0])}</b>. Its label macros replace the plan's, same amount.</p>`+h;
   if(SH.swapFor&&!['scan','qty','clean','fit'].includes(SH.view))h=`<div class="seg g2 swpmode" role="group" aria-label="How long to swap" style="margin:0 0 12px"><button data-sh="swpday" aria-pressed="${!SH.swapPerm}">Today only</button><button data-sh="swpperm" aria-pressed="${!!SH.swapPerm}">Permanently</button></div>${SH.swapPerm?'<p class="note" style="margin:-4px 2px 12px">Replaces it in this meal plan from now on, using the nutrition from the label or database for the amount you pick. Your shopping list updates too.</p>':''}${M.swapFit!=='ask'?'<p class="note" style="margin:-4px 2px 12px">Swaps are sized to fit your macros automatically. <button class="lnk" data-sh="fitAsk">Ask me each time</button></p>':''}`+h;
   // while typing in the food search, keep the search field itself and only swap the results under it (no jump or shake)
-  const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='bal'?'⚖️ Balance my plan':SH.view==='mbstart'?'New meal plan':SH.view==='mb'?['Your goal','About you','Eating style','Your foods','Your targets','Mix and match'][MB.step]:SH.view==='aswap'?'Fit the rest of today?':SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
+  const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='bal'?'⚖️ Balance my plan':SH.view==='batch'?'🥘 Portion your batch':SH.view==='mbstart'?'New meal plan':SH.view==='mb'?['Your goal','About you','Eating style','Your foods','Your targets','Mix and match'][MB.step]:SH.view==='aswap'?'Fit the rest of today?':SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'} for today`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
 const shMacEd=m=>[['cal','Cal',m.cal,''],['p','Protein',m.p,'g'],['c','Carbs',m.c,'g'],['f','Fat',m.f,'g']].map(([k,l,v,u])=>`<label class="mke"><small>${l}</small><span class="mkw"><input class="mk" data-mk="${k}" type="number" inputmode="decimal" step="any" value="${fmt(Math.round(v*(u?10:1))/(u?10:1))}" aria-label="${l}${u?' in grams':''}">${u?'<i>g</i>':''}</span></label>`).join('');
 const shMacHtml=m=>[['Cal',m.cal,''],['Protein',m.p,'g'],['Carbs',m.c,'g'],['Fat',m.f,'g']].map(([l,v,u])=>`<div><small>${l}</small><b>${fmt(Math.round(v*(u?10:1))/(u?10:1))}${u}</b></div>`).join('');
 // Walmart catalog (filled 200 a day by the server): exact products with today's price and label macros, shown above the food database.
@@ -2675,6 +2715,11 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
     if(a==='aswK2'&&o.sk){(r.skip=r.skip||{})[o.sk.id]=o.sk.fr;if(r.fac)delete r.fac[o.sk.id]}
     msave();closeSheet();renderMeals();toast(a==='aswK'?'Kept your portions':a==='aswS'?`Added ${o.sn.n} for today`:a==='aswK2'?'Updated today':'Portions adjusted for today');return}
   if(a==='skipit'){const r=rec(),x=allItems(curPlan()).find(y=>y.id===b.dataset.id);if(x){const fr=+b.dataset.fr||1;(r.skip=r.skip||{})[x.id]=fr;if(r.fac)delete r.fac[x.id];msave();closeSheet();renderMeals();toast(fr<1?`Having ${fmt(x.q-1)} ${unitLabel(x.u,x.q-1)} today`:`Skipping ${x.n.split(',')[0]} today`)}return}
+  if(a==='bm'||a==='bp'||a==='bset'){const n=+SH.bn||1;SH.bn=a==='bset'?+b.dataset.v:a==='bp'?Math.floor(n)+1:Math.max(0.5,n>1?Math.ceil(n)-1:n-0.5);const G=$('#bG');if(G)SH.bg=G.value;shRender();return}
+  if(a==='bsave'||a==='bnew'||a==='boff'){const m=curPlan().meals.find(x=>x.id===SH.bm);if(!m){closeSheet();return}const G=$('#bG');if(G)SH.bg=G.value;
+    if(a==='boff')delete m.bt;else m.bt={n:Math.max(0.5,+SH.bn||1),g:+SH.bg>0?Math.round(+SH.bg):0,t:a==='bnew'||!m.bt||!m.bt.t?todayIso:m.bt.t};
+    const r=M.days[todayIso];if(r&&r.fac)m.items.forEach(x=>{if(!r.eaten[x.id])delete r.fac[x.id]});
+    msave();closeSheet();renderMeals();toast(a==='boff'?`${m.n} is back to normal portions`:a==='bnew'?'New batch started. Portions left reset':'Batch saved. Each day shows how much to eat');return}
   if(a==='swpday'||a==='swpperm'){SH.swapPerm=a==='swpperm';shRender();return}
   if(a==='qm'||a==='qp'){const x=allItems(curPlan()).find(i=>i.id===SH.qid);const n=SH.qn??(+x.q||1);SH.qn=a==='qp'?Math.floor(n)+1:Math.max(0.5,n>1?Math.ceil(n)-1:n-0.5);shRender();return}
   if(a==='qgpp'){const x=allItems(curPlan()).find(i=>i.id===SH.qid);x.gpp=-1;shRender();return}
@@ -2691,6 +2736,8 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
 $('#sheet').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.mbf&&MB){const f=t.dataset.mbf;if(f.startsWith('tg.')){const k=f.slice(3);MB.tg[k]=+t.value||0;if(k!=='cal'){MB.tg.cal=Math.round((4*MB.tg.p+4*MB.tg.c+9*MB.tg.f)/10)*10;const c=$('#sheet [data-mbf="tg.cal"]');if(c)c.value=MB.tg.cal}MB.pick={}}else MB[f]=t.value;return}if(t.id==='shQ'){SH.q=t.value;SH.remote=[];SH.err='';clearTimeout(shTimer);
     const pos=t.selectionStart;shRender();const n=$('#shQ');n.focus();n.setSelectionRange(pos,pos);if(SH.q.trim().length>=3)shTimer=setTimeout(runSearch,900)}
+  if(t.id==='bN'||t.id==='bG'){if(t.id==='bN')SH.bn=+t.value||0;else SH.bg=t.value;const o=$('#bOut'),p=curPlan(),m=p.meals.find(x=>x.id===SH.bm);if(o&&m&&+SH.bn>0){const bt0=m.bt,r=M.days[mDate]||{eaten:{},extras:[]};m.bt={...(bt0||{}),n:+SH.bn};
+    const live=dayFactors(p,r,dayGoal(p,mDate).g),fac=r.fac||{},k=batchDay(m,id=>{const x=m.items.find(y=>y.id===id);if(!x||skipOf(r,x))return 0;return r.eaten[id]?r.eaten[id]*(fac[id]??1):(live[id]??1)*(1-skipPart(r,x))});if(bt0)m.bt=bt0;else delete m.bt;o.innerHTML=batchOut(k,+SH.bn,+SH.bg>0?+SH.bg:0)}return}
   if(t.id==='qN'||t.id==='qG'||t.id==='qGpp'){const x=allItems(curPlan()).find(i=>i.id===SH.qid);if(!x)return;const q0=+x.q||1;
     if(t.id==='qGpp'){if(+t.value>0)x.gpp=+t.value;return}
     const g=gppOf(x);if(t.id==='qN'){SH.qn=+t.value||0;const G=$('#qG');if(G&&g)G.value=Math.round(SH.qn*g)}else{SH.qn=g?Math.round((+t.value||0)/g*100)/100:SH.qn;const N=$('#qN');if(N)N.value=fmt(SH.qn)}
@@ -3048,7 +3095,7 @@ function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carb
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
     <div id="pTaste">${tasteHtml(p)}</div>
     <div class="row" style="justify-content:space-between"><span class="note" id="pTot">Plan adds up to ${macLine(t)}</span><button class="btn sm" data-act="usetotals">Use as goals</button></div><div id="pGap">${planGapHtml(p,t)}</div>`;
-  h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="delmeal" aria-label="Delete ${esc(m.n)}">×</button></div>
+  h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="btog" aria-pressed="${!!m.bt}" aria-label="${m.bt?'Stop batch portions for':'Batch-cook'} ${esc(m.n)}" title="Batch-cooked">🥘</button><button class="ico" data-act="delmeal" aria-label="Delete ${esc(m.n)}">×</button></div>
     ${m.items.map((x,ii)=>`<div class="efood" data-ii="${ii}"><div class="eg">
       <label class="w4"><small>Food</small><input data-ik="n" value="${esc(x.n)}" placeholder="e.g. Chicken breast"></label>
       <label class="w2"><small>Amount</small><input type="number" inputmode="decimal" step="any" data-ik="q" value="${esc(x.q)}"></label>
@@ -3863,6 +3910,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
     case'tog':{const id=row.dataset.id;if(r.skip&&+r.skip[id]>=1&&!r.eaten[id]){delete r.skip[id];if(r.gs)delete r.gs[id]}if(r.eaten[id]){delete r.eaten[id];if(r.fac)delete r.fac[id];if(r.snap)delete r.snap[id]}else{freeze(p,r,[id]);const x=allItems(p).find(y=>y.id===id),sp=x?skipPart(r,x):0;r.eaten[id]=sp>0&&sp<1?1-sp:1;if(x)(r.snap=r.snap||{})[id]=snapItem(x)}break}
     case'state':{const x=allItems(p).find(i=>i.id===row.dataset.id);if(x){setState(x,b.dataset.st);toast(`Weighing ${x.n.split(',')[0]} ${x.st}: ${fmt(x.q)} g`)}break}
     case'qty':{SH.qid=row.dataset.id;SH.qn=null;SH.qg=null;openSheet('qty');return}
+    case'batch':{const m=p.meals.find(x=>x.id===t.closest('[data-meal]').dataset.meal);if(!m)return;SH.bm=m.id;SH.bn=m.bt?+m.bt.n:batchGuess(p,m).list;SH.bg=m.bt&&+m.bt.g>0?+m.bt.g:'';openSheet('batch');return}
     case'qm':case'qp':{const x=allItems(p).find(i=>i.id===row.dataset.id);if(x){const q=+x.q||0,nq=a==='qp'?Math.floor(q)+1:(q>1?Math.ceil(q)-1:q);if(nq!==q){setQ(x,nq);toast(`${x.n.split(',')[0]}: ${fmt(nq)} ${unitLabel(x.u,nq)} · ${fmt(x.cal)} cal`)}}break}
     case'por':{const id=row.dataset.id,c=[1,1.5,2,0.5];r.eaten[id]=c[(c.indexOf(r.eaten[id])+1)%c.length];break}
     case'mealall':{const m=p.meals.find(x=>x.id===t.closest('[data-meal]').dataset.meal),all=m.items.every(x=>r.eaten[x.id]||skipOf(r,x));if(all)m.items.forEach(x=>{delete r.eaten[x.id];if(r.fac)delete r.fac[x.id];if(r.snap)delete r.snap[x.id]});else{const ids=m.items.filter(x=>!r.eaten[x.id]&&!skipOf(r,x)).map(x=>x.id);freeze(p,r,ids);r.snap=r.snap||{};ids.forEach(id=>{const x=m.items.find(y=>y.id===id),sp=x?skipPart(r,x):0;r.eaten[id]=sp>0&&sp<1?1-sp:1;if(x)r.snap[id]=snapItem(x)})}break}
@@ -3890,6 +3938,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
     case'newplan':{SH.view='mbstart';openSheet('mbstart');return}
     case'fitplan':{const ch=portionChanges(p,p.goal);scaleItems(p,ch);toast(ch.length?`Resized ${ch.length} foods to hit your goals`:'Already on target');break}
     case'usetotals':{const s=addUp(allItems(p));p.goal={cal:Math.round(s.cal),p:Math.round(s.p),c:Math.round(s.c),f:Math.round(s.f)};break}
+    case'btog':{const m=p.meals[+t.closest('[data-mi]').dataset.mi];if(m.bt){delete m.bt;toast(`${m.n}: normal portions`)}else{m.bt={n:batchGuess(p,m).list,g:0,t:todayIso};toast(`${m.n} is batch-cooked. The tracker shows how much to eat each day`)}break}
     case'delmeal':p.meals.splice(+t.closest('[data-mi]').dataset.mi,1);break;
     case'addmeal':p.meals.push({id:uid(),n:'New meal',items:[]});break;
     case'addfood':p.meals[+t.closest('[data-mi]').dataset.mi].items.push(it('',1,'',0,0,0,0));break;
