@@ -4382,7 +4382,7 @@ function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(
   day.addEventListener('pointerup',cancel);day.addEventListener('pointercancel',cancel);
   day.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel()});day.addEventListener('contextmenu',e=>{if(e.target.closest('.set .orig'))e.preventDefault()})}
 
-// press and hold a set's weight box: a small menu lets you pick how it's tracked (lb, BW, BW + weight, assisted)
+// press and hold a set's weight box: a small menu lets you pick how it's tracked (lb, BW, assisted)
 {let t=null,sx=0,sy=0,swallow=false,H=null,P=null,H0={};const day=$('#day'),stash=new Map(),
   NM={lb:'Weight (lb)',bw:'Bodyweight (BW)',add:'BW + added weight',assist:'Assisted (band or machine)'},
   modeOf=(ex,j)=>!bwOK(ex)?'lb':bwCell(ex,ex.sets[j],j)?'bw':bwSign(ex,j)<0?'assist':'add',
@@ -4400,7 +4400,7 @@ function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(
   close=()=>{if(P){P.remove();P=null}},
   open=(o,h)=>{close();const ex=S.lib[h.n];if(!ex||ex.wu||ex.unit==='min')return;const m=modeOf(ex,h.j);H0=h;
     P=document.createElement('div');P.t0=Date.now();P.className='wpk';P.setAttribute('role','menu');P.setAttribute('aria-label',`Set ${h.j+1}: track weight as`);
-    P.innerHTML=['lb','bw','add','assist'].map(x=>`<button type="button" role="menuitemradio" aria-checked="${x===m}" data-wm="${x}"${x===m?' class="on"':''}>${NM[x]}</button>`).join('');
+    P.innerHTML=['lb','bw','assist'].map(x=>`<button type="button" role="menuitemradio" aria-checked="${x===m}" data-wm="${x}"${x===m?' class="on"':''}>${NM[x]}</button>`).join('');
     document.body.appendChild(P);const r=o.getBoundingClientRect(),pw=P.offsetWidth,ph=P.offsetHeight,vw=innerWidth;
     let top=r.top-ph-8;if(top<8)top=r.bottom+8;P.style.top=top+'px';P.style.left=Math.max(8,Math.min(vw-pw-8,r.left+r.width/2-pw/2))+'px';
     P.classList.add('nohit');setTimeout(()=>P&&P.classList.remove('nohit'),350)},
