@@ -276,6 +276,31 @@ async function catGeneric(env) {
 // from samsclub.com on 2026-12-07 (price, package size in the plan's unit, label macros). Added once to the shared Sam's library
 // (sclib) without overwriting anything already there. Heavy whipping cream is left out until its size is confirmed.
 const SC_SEED = {"rolled oats": {"id": "Quaker-Old-Fashioned-Oats-160-oz/3000041000", "pn": "Quaker Old Fashioned Oats, 160 oz.", "pr": 7.98, "per": 4536, "u": "g", "mac": {"s": 40, "u": "g", "cal": 150, "p": 5, "c": 27, "f": 3}, "qty": 1}, "frozen mixed fruit": {"id": "Member-s-Mark-Mixed-Fruit-Frozen-1-lb-5-pk/13599671704", "pn": "Member's Mark Mixed Fruit, Frozen, 1 lb., 5 pk.", "pr": 12.92, "per": 2268, "u": "g", "mac": {"s": 123, "u": "g", "cal": 60, "p": 0.5, "c": 14, "f": 0}, "qty": 1}, "grandma sycamore's home-maid white bread": {"id": "Grandma-Sycamore-s-Home-Maid-Bread-24-oz-2-pk/13580867850", "pn": "Grandma Sycamore's Home-Maid Bread, 24 oz., 2 pk.", "pr": 5.18, "per": 38, "u": "slice", "mac": {"s": 1, "u": "slice", "cal": 90, "p": 3, "c": 19, "f": 0}, "qty": 1}, "honey": {"id": "Member-s-Mark-Wildflower-Pure-Premium-Honey-48-oz/15006863838", "pn": "Member's Mark Wildflower Pure Premium Honey, 48 oz.", "pr": 8.78, "per": 1361, "u": "g", "mac": {"s": 21, "u": "g", "cal": 60, "p": 0, "c": 17, "f": 0}, "qty": 1}, "banana": {"id": "Bananas-3-lbs/18638953319", "pn": "Bananas, 3 lbs.", "pr": 1.47, "per": 11, "u": "medium", "mac": {"s": 1, "u": "medium", "cal": 105, "p": 1.3, "c": 27, "f": 0.4}, "qty": 1}, "cheese": {"id": "Member-s-Mark-Mild-Cheddar-Shredded-Cheese-5-lbs/13612615277", "pn": "Member's Mark Mild Cheddar Shredded Cheese 5 lbs.", "pr": 11.98, "per": 2268, "u": "g", "mac": {"s": 28, "u": "g", "cal": 110, "p": 6, "c": 2, "f": 9}, "qty": 1}, "tomato ketchup": {"id": "Heinz-Original-Tomato-Ketchup-44-oz-3-pk/137350", "pn": "Heinz Original Tomato Ketchup, 44 oz., 3 pk.", "pr": 10.98, "per": 3742, "u": "g", "mac": {"s": 17, "u": "g", "cal": 20, "p": 0, "c": 5, "f": 0}, "qty": 1}, "yellow mustard": {"id": "French-s-100-Natural-Classic-Yellow-Mustard-30-oz-2-pk/4150081071", "pn": "French's Classic Yellow Mustard, 30 oz., 2 pk.", "pr": 5.48, "per": 1701, "u": "g", "mac": {"s": 5, "u": "g", "cal": 0, "p": 0, "c": 0, "f": 0}, "qty": 1}, "fairlife nutrition plan chocolate protein shake": {"id": "Fairlife-Nutrition-Plan-30g-Protein-Shake-Chocolate-11-5-fl-oz-12-pk/81162002218", "pn": "Fairlife Nutrition Plan 30g Protein Shake, Chocolate, 11.5 fl. oz., 12 pk.", "pr": 26.78, "per": 12, "u": "bottle", "mac": {"s": 1, "u": "bottle", "cal": 150, "p": 30, "c": 4, "f": 2.5}, "qty": 1}, "butter": {"id": "Member-s-Mark-Salted-Sweet-Cream-Butter-Sticks-4-oz-16-ct/15365221245", "pn": "Member's Mark Salted Sweet Cream Butter Sticks, 4 oz., 16 ct.", "pr": 9.74, "per": 1814, "u": "g", "mac": {"s": 14, "u": "g", "cal": 100, "p": 0, "c": 0, "f": 11}, "qty": 1}, "chicken breast, boneless & skinless": {"id": "Member-s-Mark-Boneless-and-Skinless-Chicken-Breasts-Frozen-10-lbs/13896820369", "pn": "Member's Mark Boneless and Skinless Chicken Breasts, Frozen, 10 lbs.", "pr": 24.97, "per": 4536, "u": "g", "mac": {"s": 112, "u": "g", "cal": 110, "p": 23, "c": 0, "f": 2.5}, "qty": 1}, "long-grain white rice": {"id": "Member-s-Mark-Long-Grain-White-Rice-25-lbs/7874220242", "pn": "Member's Mark Long Grain White Rice, 25 lbs.", "pr": 11.98, "per": 11340, "u": "g", "mac": {"s": 45, "u": "g", "cal": 160, "p": 3, "c": 36, "f": 0}, "qty": 1}, "kinder's bbq sauce": {"id": "Kinder-s-Hickory-Brown-Sugar-BBQ-Sauce-27-oz/13605502906", "pn": "Kinder's Hickory Brown Sugar BBQ Sauce, 27 oz.", "pr": 5.64, "per": 765, "u": "g", "mac": {"s": 34, "u": "g", "cal": 70, "p": 0, "c": 16, "f": 0}, "qty": 1}};
+// Walmart library foods Dawson asked for by name; looked up once through the Walmart API (price, size) with label macros by
+// barcode, then kept current by the daily refresh. 2026-12-12: Herdez Salsa Verde Mild, 16 oz glass jar (walmart.com/ip/10292961;
+// the 7 oz can and 68 oz jug also exist). Sam's Club shows no Herdez Salsa Verde listing, so there is no Sam's link.
+const WM_SEED = { 'herdez salsa verde': '10292961' };
+async function seedWm(env) {
+  if (await env.FORM_KV.get('wmSeed1') || !env.WALMART_CONSUMER_ID) return 0;
+  const r = await fetch(WM_API + 'items?ids=' + Object.values(WM_SEED).join(','), { headers: await wmHeaders(env) });
+  if (!r.ok) return 0;
+  const got = {}; for (const it of ((await r.json()).items || [])) { const w = wmItem(it); if (w.pr > 0) got[w.id] = w; }
+  const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}, out = {};
+  for (const [k, id] of Object.entries(WM_SEED)) {
+    const w = got[id]; if (!w || lib[k]) { out[k] = w ? 'kept' : 'not found'; continue; }
+    const m = w.upc ? (await fdcByUpc(env, w.upc).catch(() => null)) || (await offByUpc(w.upc).catch(() => null)) : null;
+    lib[k] = { id, qty: 1, pn: w.pn, pr: w.pr, reg: w.reg, prAt: Date.now(), ...(w.per > 0 ? { per: w.per, u: w.u === 'mL' ? 'ml' : w.u } : {}),
+      ...(m ? { mac: { s: 100, u: m.u === 'mL' ? 'ml' : 'g', cal: m.cal, p: m.p, c: m.c, f: m.f } } : {}) };
+    out[k] = m ? 'added' : 'added, no label macros';
+    // also put it in the catalog so it shows in the app's food search (and so the result can be checked in D1)
+    if (env.CATALOG) await env.CATALOG.prepare('INSERT OR IGNORE INTO wmcat (id,name,brand,upc,pr,reg,per,u,wt,ppl,cat,q,rank,cal,p,c,f,msrc,oos,prAt,added) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, w.pn, w.brand, w.upc, w.pr, w.reg, w.per || null, w.u || null, 0, null, (w.category || '').replace(/^Home Page\//, ''), 'asked:' + k, 0,
+        m ? m.cal : null, m ? m.p : null, m ? m.c : null, m ? m.f : null, m ? m.src : null, w.available ? 0 : 1, Date.now(), Date.now()).run().catch(() => {});
+  }
+  await env.FORM_KV.put('wmlib', JSON.stringify(lib));
+  await env.FORM_KV.put('wmSeed1', JSON.stringify({ at: Date.now(), out }));
+  return out;
+}
 async function seedSc(env) {
   if (await env.FORM_KV.get('scSeed1')) return 0;
   const lib = (await env.FORM_KV.get('sclib', 'json')) || {};
@@ -509,7 +534,7 @@ export default {
   // daily price refresh (cron set in wrangler.jsonc)
   async scheduled(event, env, ctx) {
     if (event.cron === '17 11 * * *') ctx.waitUntil(refreshWmPrices(env));
-    else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => catStep(env)).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
+    else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => seedWm(env)).catch(() => {}).then(() => catStep(env)).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
   },
   async fetch(req, env) {
     const url = new URL(req.url);
