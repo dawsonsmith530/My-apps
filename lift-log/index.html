@@ -484,6 +484,28 @@ html.gotyping nav,html.gotyping .gofoot{display:none}
 .gores{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:500 15px system-ui,sans-serif;padding:12px 6px;cursor:pointer}
 .gores:first-child{border-top:0}.gores.new{color:var(--ok);font-weight:700}.gores small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}
 .gofoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}.gofoot .btn.pri{min-width:132px}
+/* social media recipes */
+.seg5 button{font-size:12.5px!important;padding:0 2px!important;letter-spacing:-.1px}
+.srtop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 4px}.srtop h3{margin:0;font-size:18px}
+.sracts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.sracts .btn{flex:1;min-width:0;white-space:nowrap;padding:0 10px}
+.srsort{margin:0 0 10px}.srsort button{font-size:14px!important;min-height:36px!important;padding:0 14px!important}
+.srcard{background:var(--card);border-radius:16px;margin:0 0 10px;overflow:hidden}
+.srhd{display:flex;gap:12px;align-items:center;width:100%;padding:10px;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.srhd img,.srph{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:var(--bg)}.srph{display:flex;align-items:center;justify-content:center;font-size:26px}
+.srhd b{display:block;font-size:15.5px;line-height:1.25}.srhd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.srmini{color:var(--warn);font-size:13px;font-weight:700;margin-top:3px;display:block}.srmini.no{color:var(--mute);font-weight:600}
+.srbody{padding:0 14px 14px}.srbody h4{margin:12px 0 4px;font-size:14px}
+.srbig{width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block;margin:0 0 10px;background:var(--bg)}
+.srrate{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.srrate span{font-size:13px;color:var(--mute);font-weight:600;margin-right:6px}
+.srrate button{border:0;background:transparent;font-size:30px;line-height:1;min-width:40px;min-height:44px;color:var(--line);cursor:pointer;padding:0}.srrate button.on{color:var(--warn)}
+.srwarn{background:var(--bg);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.45}
+.srcap{white-space:pre-wrap;font-size:13px;line-height:1.5;color:var(--mute);margin:6px 0 0}
+.srbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.srbtns .btn,.srbtns a.btn{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.srta{width:100%;min-height:120px;box-sizing:border-box;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:15px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;padding:10px 12px}
+.srsteps{margin:6px 0 0;padding-left:20px;font-size:14.5px;line-height:1.55}.srsteps li{margin-bottom:8px}
+.srurl{word-break:break-all;font:13px ui-monospace,Menlo,monospace;background:var(--card);border-radius:10px;padding:10px;margin:6px 0}
+.srfile{display:flex;align-items:center;gap:10px;margin:6px 0}.srfile input{position:absolute;opacity:0;width:1px;height:1px}
+.srthumbs{display:flex;gap:6px;flex-wrap:wrap}.srthumbs img{width:54px;height:54px;object-fit:cover;border-radius:8px}
 </style>
 </head>
 <body>
@@ -4022,11 +4044,119 @@ function rotApply(p,r,date){const wd=DAYS[new Date(date+'T12:00').getDay()];allI
   const f=x.rot.food;(r.swap=r.swap||{})[x.id]={n:f.n,amt:`${fmt(f.q)} ${f.u}`,cal:f.cal,p:f.p,c:f.c,f:f.f,nk:f.nk,rot:1}})}
 function renderMeals(){const p=curPlan();sugDot();
   let h=`<div class="pchips" role="group" aria-label="Meal plan">${M.plans.map(x=>`<button data-plan="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}<button data-act="newplan">+ New plan</button></div>`;
-  h+=`<div class="seg"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping</button><button data-sub="nut" aria-pressed="${!mEdit&&mSub==='nut'}">Nutrients</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
+  h+=`<div class="seg seg5"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping</button><button data-sub="nut" aria-pressed="${!mEdit&&mSub==='nut'}">Nutrients</button><button data-sub="rec" aria-pressed="${!mEdit&&mSub==='rec'}">Recipes</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
   if(!mEdit&&mSub==='day'){if(!allItems(p).length)h+=`<div class="ctip" style="flex-wrap:wrap"><img src="${poseSrc('fuel')}" alt=""><p><b>Let's set up your meals.</b> Answer a few quick questions and FORM builds a plan that hits your calories and protein, with a shopping list. Or add your own foods.</p><button class="btn pri wide" data-act="mbgo">✨ Build my meal plan</button></div>`;
     else h+=ctipHtml('meals','fuel','<b>Tap a food when you eat it.</b> Ate something else? Use Log food or Scan barcode and the rest of your day re-portions to keep you on target.')}
-  $('#meals').innerHTML=h+(mEdit?editHtml(p):mSub==='shop'?shopHtml(p):mSub==='nut'?nutHtml(p):dayHtml(p));
+  $('#meals').innerHTML=h+(mEdit?editHtml(p):mSub==='shop'?shopHtml(p):mSub==='nut'?nutHtml(p):mSub==='rec'?srHtml():dayHtml(p));
 }
+// ---------- Social media recipes: recipes saved from Instagram / Facebook posts (Share › Save to FORM, or paste a link), kept as written with
+// the post's photo, in their own list that you rate yourself. Stored on the account (sr:<user>), cached here in form-srec.
+let SR={list:[]};try{SR=JSON.parse(localStorage.getItem('form-srec'))||SR}catch(e){}
+let srOpen=null,srSort='new',srLoaded=0,srEdit=null,srDel=null;const SRA={mode:'add',id:null,shots:[],photo:'',busy:false,key:null};
+const srSave=()=>{try{localStorage.setItem('form-srec',JSON.stringify(SR))}catch(e){}};
+async function srLoad(force){try{if(!AC||!AC.token)return}catch(e){return}if(!force&&Date.now()-srLoaded<20000)return;srLoaded=Date.now();
+  try{const d=await api('srec');const before=JSON.stringify(SR.list);SR.list=d.list||[];srSave();if(JSON.stringify(SR.list)!==before&&mSub==='rec'&&!mEdit&&!srEdit)renderMeals()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mSub==='rec')srLoad(true)});
+const srIcon=p=>p==='Instagram'?'📸':p==='Facebook'?'👍':p==='TikTok'?'🎵':'🔗';
+const srStars=(n,id)=>`<div class="srrate" role="group" aria-label="Your rating"><span>Your rating</span>${[1,2,3,4,5].map(i=>`<button data-srstar="${i}" data-id="${id}" class="${i<=n?'on':''}" aria-label="${i} star${i>1?'s':''}" aria-pressed="${i<=n}">★</button>`).join('')}</div>`;
+const srMini=n=>n?`<span class="srmini">${'★'.repeat(n)}${'☆'.repeat(5-n)}</span>`:`<span class="srmini no">Not rated yet</span>`;
+function srCard(it){const op=srOpen===it.id,by=[it.by?(/^[\w.]+$/.test(it.by)?'@':'')+it.by:'',it.plat].filter(Boolean).join(' · ');
+  let h=`<div class="srcard" data-srid="${it.id}"><button class="srhd" data-sr="open" aria-expanded="${op}">${it.img?`<img src="${esc(it.img)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=srph>${srIcon(it.plat)}</span>'">`:`<span class="srph">${srIcon(it.plat)}</span>`}
+    <span style="flex:1;min-width:0"><b>${esc(it.n)}</b><small>${esc(by||'Saved recipe')}</small>${srMini(it.my)}</span><span class="hmar" aria-hidden="true">${op?'⌄':'›'}</span></button>`;
+  if(!op)return h+'</div>';
+  h+=`<div class="srbody">`;
+  if(srEdit===it.id){h+=`<label class="lbl">Name<input class="txt" id="srN" value="${esc(it.n)}"></label>
+    <label class="lbl">Ingredients, one per line<textarea class="srta" id="srI">${esc((it.ing||[]).join('\n'))}</textarea></label>
+    <label class="lbl">Steps, one per line<textarea class="srta" id="srS">${esc((it.steps||[]).join('\n'))}</textarea></label>
+    <label class="lbl">Creator's notes<textarea class="srta" id="srO" style="min-height:70px">${esc(it.notes||'')}</textarea></label>
+    <div class="qrow"><label class="lbl" style="flex:1">Serves<input class="txt" id="srV" inputmode="decimal" value="${it.sv||''}"></label><label class="lbl" style="flex:1">Time<input class="txt" id="srT" value="${esc(it.t||'')}"></label></div>
+    <div class="srbtns"><button class="btn" data-sr="cancel">Cancel</button><button class="btn pri" data-sr="save">Save</button></div></div></div>`;return h}
+  if(it.img)h+=`<img class="srbig" src="${esc(it.img)}" alt="${esc(it.n)}" onerror="this.remove()">`;
+  h+=srStars(it.my||0,it.id);
+  const meta=[it.sv?`Serves ${fmt(it.sv)}`:'',it.t||''].filter(Boolean).join(' · ');if(meta)h+=`<p class="note" style="margin:6px 0 0">${esc(meta)}</p>`;
+  if(it.mac){const [k,p,c,f]=it.mac;h+=`<p class="note" style="margin:4px 0 0">Per serving, as the post says: ${[k!=null?Math.round(k)+' cal':'',p!=null?Math.round(p)+' g protein':'',c!=null?Math.round(c)+' g carbs':'',f!=null?Math.round(f)+' g fat':''].filter(Boolean).join(' · ')}</p>`}
+  if(it.need)h+=`<div class="srwarn"><b>The recipe text didn't come through.</b> ${esc(it.plat||'The site')} hides some posts' captions from other apps. Open the post, tap <b>more</b> on the caption, then screenshot it (or copy the text) and add it here.<div class="srbtns"><button class="btn sm pri" data-sr="fix">📷 Add screenshots or text</button></div></div>`;
+  if((it.ing||[]).length)h+=`<h4>Ingredients</h4><ul class="recing" style="font-size:14.5px">${it.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  if((it.steps||[]).length)h+=`<h4>Steps</h4><ol class="srsteps">${it.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;
+  if(it.notes)h+=`<h4>Notes</h4><p class="srcap" style="color:var(--ink);font-size:14px">${esc(it.notes)}</p>`;
+  h+=`<h4>Your notes</h4><textarea class="srta" style="min-height:64px" data-srnote="${it.id}" placeholder="How it turned out, what you'd change…">${esc(it.mynote||'')}</textarea>`;
+  if(it.cap)h+=`<details class="mbdet" style="margin-top:10px"><summary>The post's caption</summary><p class="srcap">${esc(it.cap)}</p></details>`;
+  h+=`<div class="srbtns">${it.url?`<a class="btn sm" href="${esc(it.url)}" target="_blank" rel="noopener">Open post ↗</a>`:''}<button class="btn sm" data-sr="edit">✏️ Edit</button>${it.need?'':'<button class="btn sm" data-sr="fix">↻ Re-read</button>'}<button class="btn sm" data-sr="photo">🖼 Photo</button><button class="btn sm" data-sr="del" style="${srDel===it.id?'color:#ff7a84;border-color:#ff7a84':''}">${srDel===it.id?'Tap again to delete':'Delete'}</button></div>`;
+  return h+`</div></div>`}
+function srHtml(){srLoad();const L=SR.list.slice();
+  if(srSort==='top')L.sort((a,b)=>(b.my||0)-(a.my||0)||b.at-a.at);else if(srSort==='un')L.splice(0,L.length,...L.filter(x=>!x.my));
+  let h=`<div class="srtop"><h3>📱 Social media recipes</h3><span class="note" style="margin:0">${SR.list.length||''}</span></div>
+    <div class="sracts"><button class="btn pri" data-sr="add">＋ Add from a link</button><button class="btn" data-sr="share">📲 Set up Share</button></div>`;
+  if(!SR.list.length)return h+`<div class="ctip" style="flex-wrap:wrap"><img src="${poseSrc('fuel')}" alt=""><p><b>Save recipes you find on Instagram or Facebook.</b> Tap Share on the post and pick <b>Save to FORM</b> (set it up once with the button above), or copy the post's link and tap Add from a link. FORM keeps the recipe as written, with its photo, and you rate it after you make it.</p></div>`;
+  h+=`<div class="pchips srsort" role="group" aria-label="Sort">${[['new','Newest'],['top','Your top rated'],['un','Not rated']].map(([k,l])=>`<button data-srsort="${k}" aria-pressed="${srSort===k}">${l}</button>`).join('')}</div>`;
+  if(!L.length)h+=`<p class="note">Everything here has a rating.</p>`;
+  return h+L.map(srCard).join('')}
+const srFind=id=>SR.list.find(x=>x.id===id);
+async function srPut(id,body,quiet){const it=srFind(id);if(!it)return;Object.assign(it,body);srSave();
+  try{const d=await api('srec/'+id,{method:'PUT',body:JSON.stringify(body)});Object.assign(it,d.item);srSave();if(!quiet)renderMeals()}catch(e){toast(e.message||'Couldn’t save. Try again.')}}
+$('#meals').addEventListener('click',e=>{const t=e.target,st=t.closest('[data-srstar]');
+  if(st){const it=srFind(st.dataset.id),n=+st.dataset.srstar;if(!it)return;const v=it.my===n?0:n;srPut(it.id,{my:v},true);renderMeals();toast(v?`Rated ${it.n}: ${'★'.repeat(v)}`:'Rating cleared');return}
+  const so=t.closest('[data-srsort]');if(so){srSort=so.dataset.srsort;renderMeals();return}
+  const b=t.closest('[data-sr]');if(!b)return;const a=b.dataset.sr,card=t.closest('[data-srid]'),id=card&&card.dataset.srid,it=id&&srFind(id);
+  if(a!=='del')srDel=null;
+  if(a==='open'){srOpen=srOpen===id?null:id;srEdit=null;renderMeals();if(srOpen)setTimeout(()=>{const c=document.querySelector(`[data-srid="${id}"]`);c&&c.scrollIntoView({block:'start',behavior:'smooth'})},30);return}
+  if(a==='add'){srSheet('add');return}
+  if(a==='share'){srSheet('share');return}
+  if(!it)return;
+  if(a==='fix'){srSheet('fix',id);return}
+  if(a==='edit'){srEdit=id;renderMeals();return}
+  if(a==='cancel'){srEdit=null;renderMeals();return}
+  if(a==='save'){const ln=v=>v.split('\n').map(s=>s.trim()).filter(Boolean);srEdit=null;
+    srPut(id,{n:$('#srN').value.trim()||it.n,ing:ln($('#srI').value),steps:ln($('#srS').value),notes:$('#srO').value.trim(),sv:+$('#srV').value||0,t:$('#srT').value.trim()});renderMeals();toast('Recipe saved');return}
+  if(a==='photo'){srPick(false,async files=>{if(!files[0])return;toast('Saving photo…');const photo=await srShrink(files[0],1400);await srPut(id,{photo});toast('Photo updated')});return}
+  if(a==='del'){if(srDel!==id){srDel=id;renderMeals();return}srDel=null;SR.list=SR.list.filter(x=>x.id!==id);srSave();srOpen=null;renderMeals();
+    api('srec/'+id,{method:'DELETE'}).then(()=>toast('Recipe deleted'),er=>{toast(er.message||'Couldn’t delete');srLoad(true)});return}});
+$('#meals').addEventListener('change',e=>{const n=e.target.closest('[data-srnote]');if(n)srPut(n.dataset.srnote,{mynote:n.value.trim()},true)});
+function srPick(multi,cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multi;i.style.display='none';document.body.appendChild(i);
+  i.addEventListener('change',()=>{cb([...i.files]);i.remove()});i.click()}
+async function srShrink(file,max){const bmp=await createImageBitmap(file),k=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
+document.body.insertAdjacentHTML('beforeend',`<div id="srs" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="srsT"><div class="mh"><h3 id="srsT">Add a recipe</h3><button class="ico" data-srs="close" aria-label="Close">×</button></div><div id="srsB"></div></div></div>`);
+function srSheet(mode,id){Object.assign(SRA,{mode,id:id||null,shots:[],photo:'',busy:false});$('#srs').hidden=false;document.body.style.overflow='hidden';srsRender();
+  if(mode==='share'&&!SRA.key)api('srec/key').then(d=>{SRA.key=d;srsRender()},e=>{SRA.key={err:e.message};srsRender()})}
+const srsClose=()=>{$('#srs').hidden=true;document.body.style.overflow=''};
+function srsRender(){const B=$('#srsB'),m=SRA.mode;
+  if(m==='share'){$('#srsT').textContent='Save from the Share button';const k=SRA.key;
+    B.innerHTML=`<p class="note" style="margin:4px 2px 10px">iPhone only lets App Store apps appear in the Share menu, so FORM uses a small Shortcut instead. You set it up once, then on any Instagram or Facebook post you tap <b>Share › Save to FORM</b> and the recipe lands here.</p>
+      <p class="lbl">1. Copy your personal link</p>${k&&k.url?`<div class="srurl">${esc(k.url)}</div><button class="btn wide pri" data-srs="copy">Copy link</button>`:k&&k.err?`<p class="note">${esc(k.err)}</p>`:`<p class="note">Getting your link…</p>`}
+      <p class="lbl">2. Make the Shortcut</p><ol class="srsteps">
+        <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+        <li>Tap the name at the top, rename it <b>Save to FORM</b>. In the same menu tap <b>ⓘ Details</b> and turn on <b>Show in Share Sheet</b>, then Done.</li>
+        <li>Search the actions for <b>Get Contents of URL</b> and tap it. Tap the blue <b>URL</b> and paste your link.</li>
+        <li>Tap the <b>›</b> arrow on that action. Set <b>Method</b> to <b>POST</b> and <b>Request Body</b> to <b>JSON</b>. Tap <b>Add new field › Text</b>. Key: <b>url</b>. Value: tap it and pick <b>Shortcut Input</b>.</li>
+        <li>Search for <b>Show Notification</b> and add it. Tap its text and pick <b>Contents of URL</b>, so you see what was saved.</li>
+        <li>Tap <b>Done</b>.</li></ol>
+      <p class="lbl">3. Use it</p><ol class="srsteps"><li><b>Instagram:</b> tap the paper plane, then <b>Share to…</b> (scroll the bottom row), then <b>Save to FORM</b>.</li><li><b>Facebook:</b> tap <b>Share</b>, then <b>More</b> (or Share to…), then <b>Save to FORM</b>.</li><li>The first time, tap <b>Always Allow</b> when it asks to connect.</li></ol>
+      <p class="note" style="margin:10px 2px">Keep your link private: anyone with it can add recipes to your list. <button class="btn sm" data-srs="newkey" style="margin-top:6px">Make a new link</button> (the old one stops working)</p>
+      <p class="note" style="margin:10px 2px">No Shortcut? In Instagram or Facebook tap Share › <b>Copy link</b>, then here tap <b>Add from a link</b>.</p>`;return}
+  const it=SRA.id&&srFind(SRA.id);$('#srsT').textContent=m==='fix'?'Add the recipe text':'Add from a link';
+  B.innerHTML=`${m==='fix'?`<p class="note" style="margin:4px 2px 10px">For <b>${esc(it?it.n:'')}</b>. Open the post, tap <b>more</b> so the whole caption shows, then screenshot it (2 or 3 screenshots is fine). Or copy the caption and paste it below.</p>`:
+      `<p class="note" style="margin:4px 2px 10px">Copy the post's link (Share › Copy link) and paste it here. FORM reads the caption and photo.</p>
+      <label class="lbl">Link<div class="qrow"><input class="txt" id="srsU" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/…" autocomplete="off" style="text-align:left"><button class="btn sm" data-srs="paste">Paste</button></div></label>`}
+    <label class="lbl">${m==='fix'?'Caption text':'Caption text (optional, if the link alone doesn’t work)'}<textarea class="srta" id="srsX" placeholder="Paste the recipe here"></textarea></label>
+    <div class="srfile"><button class="btn sm" data-srs="shots">📷 ${SRA.shots.length?'Change':'Add'} screenshots</button><div class="srthumbs">${SRA.shots.map(s=>`<img src="${s}" alt="">`).join('')}</div></div>
+    ${m==='add'?`<div class="srfile"><button class="btn sm" data-srs="photo">🖼 ${SRA.photo?'Change':'Choose'} the recipe photo</button><div class="srthumbs">${SRA.photo?`<img src="${SRA.photo}" alt="">`:''}</div></div><p class="note" style="margin:0 2px">Optional. FORM uses the post's own photo when it can get it.</p>`:''}
+    <button class="btn wide pri" data-srs="go" style="margin-top:12px" ${SRA.busy?'disabled':''}>${SRA.busy?'Reading the recipe… (up to 30 s)':m==='fix'?'Read the recipe':'Save recipe'}</button>`}
+$('#srs').addEventListener('click',async e=>{const b=e.target.closest('[data-srs]');if(!b){if(e.target.id==='srs')srsClose();return}const a=b.dataset.srs;
+  if(a==='close'){srsClose();return}
+  if(a==='copy'){navigator.clipboard.writeText(SRA.key.url).then(()=>toast('Link copied. Paste it in the Shortcut.'),()=>toast('Press and hold the link to copy it'));return}
+  if(a==='newkey'){try{SRA.key=await api('srec/key',{method:'POST'});srsRender();toast('New link made. Update it in your Shortcut.')}catch(er){toast(er.message)}return}
+  if(a==='paste'){try{const t=await navigator.clipboard.readText();if(t)$('#srsU').value=t.trim()}catch(er){toast('Press and hold in the box, then Paste')}return}
+  if(a==='shots'){const keep={u:$('#srsU')&&$('#srsU').value,x:$('#srsX').value};srPick(true,async f=>{SRA.shots=await Promise.all(f.slice(0,4).map(x=>srShrink(x,1600)));srsRender();if($('#srsU'))$('#srsU').value=keep.u;$('#srsX').value=keep.x});return}
+  if(a==='photo'){const keep={u:$('#srsU').value,x:$('#srsX').value};srPick(false,async f=>{if(f[0])SRA.photo=await srShrink(f[0],1400);srsRender();$('#srsU').value=keep.u;$('#srsX').value=keep.x});return}
+  if(a==='go'){const url=$('#srsU')?$('#srsU').value.trim():'',text=$('#srsX').value.trim();
+    if(!url&&!text&&!SRA.shots.length){toast(SRA.mode==='fix'?'Add screenshots or paste the caption':'Paste the post’s link');return}
+    const body={url:url||(SRA.mode==='fix'&&srFind(SRA.id)?srFind(SRA.id).url:''),text,shots:SRA.shots.length?SRA.shots:undefined,photo:SRA.photo||undefined,id:SRA.mode==='fix'?SRA.id:undefined};
+    const keep={u:url,x:text};SRA.busy=true;srsRender();if($('#srsU'))$('#srsU').value=keep.u;$('#srsX').value=keep.x;
+    try{const d=await api('srec/import',{method:'POST',body:JSON.stringify(body)}),it=d.item;
+      const i=SR.list.findIndex(x=>x.id===it.id);if(i>=0)SR.list[i]=it;else SR.list.unshift(it);srSave();srOpen=it.id;srEdit=null;srsClose();
+      if(mSub!=='rec'||mEdit){mSub='rec';mEdit=false}renderMeals();toast(it.need?'Saved. The recipe text didn’t come through: add screenshots of the caption.':`Saved ${it.n}: ${it.ing.length} ingredients`)}
+    catch(er){SRA.busy=false;srsRender();if($('#srsU'))$('#srsU').value=keep.u;$('#srsX').value=keep.x;toast(er.message||'Couldn’t read that. Try screenshots.')}}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=mbgo]');if(b){mbStart();openSheet('mb')}});
 $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey&&!t.closest('[data-gk]')){goalFlush(p);if(!t.closest('[data-act]')){renderMeals();return}}
   const pb=t.closest('[data-plan]');if(pb){M.active=pb.dataset.plan;if(M.days[mDate])M.days[mDate].plan=M.active;delArm=false;msave();renderMeals();return}
