@@ -3726,23 +3726,30 @@ function mswHtml(){const S0=SH.msw,p=curPlan(),m=p.meals.find(x=>x.id===S0.mid);
   const row=o=>{const t=addUp(o.items),nm=o.items.filter(x=>+x.q>0).slice(0,5).map(x=>{const n=x.n.split(',')[0].replace(/\s*\(.*$/,'').toLowerCase(),u=isWt(x)?x.u:unitLabel(x.u,x.q);return isWt(x)||!n.includes(String(x.u).toLowerCase())?`${fmt(x.q)} ${u} ${n}`:`${fmt(x.q)} ${n}`});
     return`<button class="mbmeal" data-sh="mswpick" data-i="${ix(o)}"><b>${esc(o.n)}</b>${o.r?`<small class="mbrate">${recLine(o.r)}</small>`:o.from?`<small class="mbrate">From ${esc(o.from)}</small>`:''}<small>${esc(nm.join(' · '))}${o.items.length>5?` +${o.items.length-5} more`:''}</small><small>${macLine({cal:Math.round(t.cal),p:Math.round(t.p),c:Math.round(t.c),f:Math.round(t.f)})}</small></button>`};
   const grp=(k,lbl,L)=>{if(!L.length)return'';const n=S0.more[k]?L.length:Math.min(L.length,k==='mine'?6:5);return`<span class="cap" style="margin:14px 0 6px">${lbl}</span>${L.slice(0,n).map(row).join('')}${L.length>n?`<button class="btn sm wide" data-sh="mswmore" data-k="${k}">Show ${L.length-n} more</button>`:''}`};
-  return`<p class="note" style="margin:0 2px 10px">Replacing <b style="color:var(--ink)">${esc(mswName(m))}</b>. Pick any meal: FORM sizes it and re-portions your other meals so the day still hits ${fmt(G.cal)} cal · ${fmt(G.p)}P ${fmt(G.c)}C ${fmt(G.f)}F. This changes ${esc(p.name)} from now on, and you can undo it.</p>
+  return`<p class="note" style="margin:0 2px 10px">Replacing <b style="color:var(--ink)">${esc(mswName(m))}</b>. Pick any meal: FORM sizes it and adjusts the rest of your day so it still hits ${fmt(G.cal)} cal · ${fmt(G.p)}P ${fmt(G.c)}C ${fmt(G.f)}F. Recipes are only scaled as a whole, so their ingredients stay in proportion. This changes ${esc(p.name)} from now on, and you can undo it.</p>
   <div class="seg" role="group" aria-label="Meal type" style="margin:0 0 4px">${[['b','Breakfast'],['m','Lunch & dinner'],['s','Snack']].map(([v,l])=>`<button data-sh="mswty" data-v="${v}" aria-pressed="${S0.ty===v}">${l}</button>`).join('')}</div>`
     +grp('mine','Your meals',O.mine)+grp('rec','Rated recipes',O.recs)+grp('idea','Quick ideas',O.ideas)+(O.all.length?'':'<p class="note">No meals to pick from for this type yet.</p>')}
-// Fits the whole plan to its goals after a meal swap: every food but seasonings can move within a sensible range (sauces and toppings
-// less, and the new meal less than the others), calories weigh most, then amounts are rounded to real sizes and nudged until they land.
-function mswFit(p,m,G,dry){const K=['cal','p','c','f'],GV=K.map(k=>Math.max(10,+G[k]||0)),W=[9,3,1,3],all=allItems(p).filter(x=>+x.q>0),V=[];
-  all.forEach(x=>{const q0=+x.q,per=K.map(k=>(+x[k]||0)/q0);if((+x.cal||0)<25)return;const ac=isAcc(x),up=ac?1.3:3,dn=ac?0.5:0.4;let lo,hi,st;
+// Fits the whole plan to its goals after a meal swap. A recipe meal (or a batch-cooked one) only grows or shrinks as a whole, every
+// ingredient by the same share, so the recipe itself never changes: you just eat a bit more or less of it. Foods in the other meals move
+// one by one within a sensible range (sauces and toppings less). Recipes and the new meal move less than the rest, calories weigh most,
+// then amounts are rounded to real sizes and nudged until they land.
+const mswLock=m=>!!(m.rec||m.bt);
+const mswRound=(x,q)=>{if(!isWt(x))return Math.max(0.5,Math.round(q*2)/2);const u=String(x.u||'').toLowerCase();if(u!=='g'&&u!=='ml')return Math.max(0.1,Math.round(q*10)/10);return q>=60?Math.round(q/5)*5:q>=10?Math.round(q):Math.max(0.5,Math.round(q*2)/2)};
+function mswFit(p,m,G,dry){const K=['cal','p','c','f'],GV=K.map(k=>Math.max(10,+G[k]||0)),W=[9,3,1,3],all=allItems(p).filter(x=>+x.q>0),V=[],inV=new Set();
+  p.meals.forEach(ml=>{if(!mswLock(ml))return;const L=ml.items.filter(x=>+x.q>0&&!x.side);if(!L.length)return;const per=K.map(k=>L.reduce((a,x)=>a+(+x[k]||0),0));if(per[0]<25)return;
+    L.forEach(x=>inV.add(x));V.push({grp:L,meal:ml,q0:1,q:1,per,lo:0.7,hi:1.4,st:0.05,lam:ml===m?0.04:0.02})});
+  all.forEach(x=>{if(inV.has(x))return;const q0=+x.q,per=K.map(k=>(+x[k]||0)/q0);if((+x.cal||0)<25)return;const ac=isAcc(x),up=ac?1.3:3,dn=ac?0.5:0.4;let lo,hi,st;
     if(isWt(x)){const s=senseOf(x);st=s.step||5;lo=Math.min(q0,Math.max(s.min||st,q0*dn));hi=Math.max(q0,Math.min(senseMax(x),q0*up))}else{st=q0%1?0.5:1;lo=Math.min(q0,Math.max(st,Math.floor(q0*0.5/st)*st));hi=Math.max(q0,Math.ceil(q0*up/st)*st)}
-    V.push({x,q0,q:q0,per,lo,hi,st,lam:(m.items.includes(x)?0.02:0.01)*(ac?4:1)})});
-  const fixed=K.map((k,i)=>all.filter(x=>!V.some(v=>v.x===x)).reduce((a,x)=>a+(+x[k]||0),0)),tot=()=>K.map((k,i)=>fixed[i]+V.reduce((a,v)=>a+v.per[i]*v.q,0));
+    inV.add(x);V.push({x,q0,q:q0,per,lo,hi,st,lam:(m.items.includes(x)?0.02:0.01)*(ac?4:1)})});
+  const fixed=K.map((k,i)=>all.filter(x=>!inV.has(x)).reduce((a,x)=>a+(+x[k]||0),0)),tot=()=>K.map((k,i)=>fixed[i]+V.reduce((a,v)=>a+v.per[i]*v.q,0));
   const wt=(i,v)=>i===1&&v>GV[1]?0.3:W[i],err=t=>t.reduce((a,v,i)=>a+wt(i,v)*((v-GV[i])/GV[i])**2,0)+V.reduce((a,v)=>a+v.lam*((v.q-v.q0)/v.q0)**2,0);
   for(let it=0;it<300;it++){const t=tot();V.forEach(v=>{let g=v.lam*2*(v.q-v.q0)/v.q0**2,h=v.lam*2/v.q0**2;v.per.forEach((a,i)=>{const w=wt(i,t[i]);g+=2*w*a*(t[i]-GV[i])/GV[i]**2;h+=2*w*a*a/GV[i]**2});
     const nq=Math.min(v.hi,Math.max(v.lo,v.q-g/h)),dq=nq-v.q;if(dq){v.per.forEach((a,i)=>t[i]+=a*dq);v.q=nq}})}
   V.forEach(v=>{v.q=Math.abs(v.q-v.q0)<v.st/2?v.q0:Math.min(v.hi,Math.max(v.lo,Math.round(v.q/v.st)*v.st))});
   for(let pass=0;pass<120;pass++){const e0=err(tot());let best=null,be=e0;V.forEach(v=>[-1,1].forEach(sg=>{const nq=v.q+sg*v.st;if(nq<v.lo-1e-9||nq>v.hi+1e-9)return;const o=v.q;v.q=nq;const e=err(tot());v.q=o;if(e<be-1e-12){be=e;best=[v,nq]}}));if(!best)break;best[0].q=best[1]}
-  const t=tot(),out=V.filter(v=>Math.abs(v.q-v.q0)>1e-9).map(v=>({id:v.x.id,n:v.x.n,u:v.x.u,from:v.q0,to:Math.round(v.q*100)/100}));
-  if(!dry)out.forEach(c=>{const x=all.find(y=>y.id===c.id);setQ(x,c.to)});out.tot={cal:t[0],p:t[1],c:t[2],f:t[3]};return out}
+  const t=tot(),out=[];V.filter(v=>Math.abs(v.q-v.q0)>1e-9).forEach(v=>{if(v.grp){const f=Math.round(v.q*100)/100;out.push({id:v.grp[0].id,grp:true,n:mswName(v.meal),u:'×',from:1,to:f});if(!dry)v.grp.forEach(x=>setQ(x,mswRound(x,+x.q*f)))}
+    else{const c={id:v.x.id,n:v.x.n,u:v.x.u,from:v.q0,to:Math.round(v.q*100)/100};out.push(c);if(!dry)setQ(v.x,c.to)}});
+  out.tot={cal:t[0],p:t[1],c:t[2],f:t[3]};return out}
 function mswApply(i){const S0=SH.msw,o=S0&&S0.L&&S0.L[i],p=curPlan(),m=o&&p.meals.find(x=>x.id===S0.mid);if(!m)return;
   const before=JSON.parse(JSON.stringify(p.meals)),was=mswName(m),t0=addUp(allItems(p)),oldIds=m.items.map(x=>x.id);
   m.items=o.items.map(x=>({...JSON.parse(JSON.stringify(x)),id:uid()}));delete m.bt;if(o.rec)m.rec={...o.rec};else delete m.rec;
@@ -3750,25 +3757,25 @@ function mswApply(i){const S0=SH.msw,o=S0&&S0.L&&S0.L[i],p=curPlan(),m=o&&p.meal
   const G={cal:+p.goal.cal||0,p:+p.goal.p||0,c:+p.goal.c||0,f:+p.goal.f||0},K=['cal','p','c','f'];
   const sc=t=>K.reduce((a,k)=>{if(!(G[k]>0))return a;const d=(t[k]-G[k])/Math.max(G[k],20);return a+(k==='cal'?40:1)*d*d},0);
   let ch=[],whole=false;const sides=[];
-  if(G.cal>0||G.p>0){// size the plan's main foods together so the day lands on the goals (the new meal moves least); if the even-share resize lands closer, use that
+  if(G.cal>0||G.p>0){// size the plan's foods together so the day lands on the goals (recipes only as a whole); with no recipes in the plan, the even-share resize is used if it lands closer
     const nOff=t=>K.filter(k=>offMac(k,t[k],G[k])).length,dA=mswFit(p,m,G,true),dB=refitPlan(p,G,{dry:true}),tA=dA.tot,tB=dB.tot||addUp(allItems(p));
-    whole=nOff(tB)<nOff(tA)||(nOff(tB)===nOff(tA)&&sc(tB)<sc(tA)*0.7);ch=whole?refitPlan(p,G):mswFit(p,m,G);
+    whole=!p.meals.some(mswLock)&&(nOff(tB)<nOff(tA)||(nOff(tB)===nOff(tA)&&sc(tB)<sc(tA)*0.7));ch=whole?refitPlan(p,G):mswFit(p,m,G);
     // still short on protein, carbs or fat with sensible portions? Add a simple side that supplies it (like the meal builder does), then fit again
     for(let round=0;round<2;round++){const t=addUp(allItems(p)),short=['p','c','f'].filter(k=>G[k]>0&&t[k]<G[k]&&offMac(k,t[k],G[k]));if(!short.length)break;let added=false;
       short.forEach(k=>{const have=new Set(allItems(p).map(x=>String(x.n).toLowerCase())),key=MB_TOP[k].find(q=>FD[q]&&!have.has(FD[q].n.toLowerCase()));if(!key)return;const d=FD[key],j={p:1,c:2,f:3}[k];
-        const snackish=MB_TOPAM.has(key),host=(snackish?[m,...p.meals.filter(x=>mswTy(x)!=='m')]:[m,...p.meals.filter(x=>mswTy(x)==='m')]).find(x=>x.items.length&&(snackish?mswTy(x)!=='m':mswTy(x)==='m'))||m;
+        const snackish=MB_TOPAM.has(key),cand=(snackish?[m,...p.meals.filter(x=>mswTy(x)!=='m')]:[m,...p.meals.filter(x=>mswTy(x)==='m')]).filter(x=>x.items.length&&(snackish?mswTy(x)!=='m':mswTy(x)==='m')),host=cand.find(x=>!mswLock(x))||cand[0]||m;
         const tt=addUp(allItems(p));let q=(G[k]-tt[k])/mbRate(key,j);q=Math.min(d.hi,Math.max(d.u?(d.half?0.5:1):Math.max(10,d.lo||0),d.u?Math.round(q*(d.half?2:1))/(d.half?2:1):Math.round(q/5)*5));
-        const x=mbToItems([{k:key,q}])[0];host.items.push(x);sides.push({n:x.n,meal:host.n,amt:amt(x)});added=true});
+        const x=mbToItems([{k:key,q}])[0];x.side=1;host.items.push(x);sides.push({n:x.n,meal:host.n,amt:amt(x)});added=true});
       if(!added)break;const c2=mswFit(p,m,G),seen=new Map(ch.map(c=>[c.id,c]));c2.forEach(c=>{const o=seen.get(c.id);if(o)o.to=c.to;else ch.push(c)})}}
   const mealOf={};p.meals.forEach(x=>x.items.forEach(y=>mealOf[y.id]=x));
   M.cleanUndo={pid:p.id,meals:before};msave();renderMeals();
-  SH.mswd={pid:p.id,before,was,now:o.n,meal:m.n,t0,t1:addUp(allItems(p)),G,ch:ch.filter(c=>mealOf[c.id]&&mealOf[c.id]!==m).map(c=>{const y=allItems(p).find(z=>z.id===c.id),dc=y&&+y.q>0?Math.abs((+y.cal||0)*(1-c.from/c.to)):99;return{...c,meal:mealOf[c.id].n,tiny:dc<10}}),whole,sides};SH.view='mswd';shRender();$('#sheet .sbox').scrollTop=0}
+  SH.mswd={pid:p.id,before,was,now:o.n,meal:m.n,t0,t1:addUp(allItems(p)),G,ch:ch.filter(c=>mealOf[c.id]&&mealOf[c.id]!==m).map(c=>{const y=allItems(p).find(z=>z.id===c.id),dc=y&&+y.q>0?Math.abs((+y.cal||0)*(1-c.from/c.to)):99;return{...c,meal:mealOf[c.id].n,tiny:!c.grp&&dc<10}}),whole,sides};SH.view='mswd';shRender();$('#sheet .sbox').scrollTop=0}
 function mswDoneHtml(){const d=SH.mswd,K=['cal','p','c','f'],L={cal:'cal',p:'P',c:'C',f:'F'},on=K.every(k=>!offMac(k,d.t1[k],d.G[k]));
   const nm=c=>c.n.split(',')[0].replace(/\s*\(.*$/,''),line=t=>K.map(k=>`<b>${fmt(Math.round(t[k]))}</b>${k==='cal'?' / '+fmt(d.G.cal)+' cal':'/'+fmt(d.G[k])+L[k]}`).join(' · ');
   return`<p style="margin:0 2px 10px">✓ <b>${esc(d.meal.replace(/^\S+\s/,''))}</b> is now <b>${esc(d.now)}</b> (was ${esc(d.was)}).</p>
   <div class="mbtot"><span class="cap" style="margin:0 0 4px">${on?'Your day still lands on your goals':'Your day now adds up to'}</span>${line(d.t1)}</div>
   ${on?'':`<p class="note" style="margin:6px 2px 0">This is as close as sensible portions get with this meal. The tracker keeps balancing what you haven't eaten each day.</p>`}
-  ${(()=>{const big=d.ch.filter(c=>!c.tiny),sm=d.ch.length-big.length;return big.length?`<span class="cap" style="margin:14px 0 6px">${d.whole?'Portions re-sized to fit':'Your other meals were re-portioned'}</span><ul class="mbwhy">${big.slice(0,12).map(c=>`<li>${esc(nm(c))}: ${fmt(c.from)} → <b>${fmt(c.to)}</b> ${esc(unitLabel(c.u,c.to))} <small style="color:var(--mute)">· ${esc(c.meal.replace(/^\S+\s/,''))}</small></li>`).join('')}${big.length>12?`<li>+${big.length-12} more</li>`:''}${sm?`<li style="color:var(--mute)">+${sm} small seasoning and topping tweak${sm===1?'':'s'}</li>`:''}</ul>`:`<p class="note" style="margin:8px 2px 0">No other portions needed to change.</p>`})()}
+  ${(()=>{const big=d.ch.filter(c=>!c.tiny),sm=d.ch.length-big.length;return big.length?`<span class="cap" style="margin:14px 0 6px">${d.whole?'Portions re-sized to fit':'Your other meals were re-portioned'}</span><ul class="mbwhy">${big.slice(0,12).map(c=>c.grp?`<li>${esc(c.n)}: <b>${c.to>1?'+':'−'}${Math.round(Math.abs(c.to-1)*100)}%</b>, every ingredient, so the recipe stays the same <small style="color:var(--mute)">· ${esc(c.meal.replace(/^\S+\s/,''))}</small></li>`:`<li>${esc(nm(c))}: ${fmt(c.from)} → <b>${fmt(c.to)}</b> ${esc(unitLabel(c.u,c.to))} <small style="color:var(--mute)">· ${esc(c.meal.replace(/^\S+\s/,''))}</small></li>`).join('')}${big.length>12?`<li>+${big.length-12} more</li>`:''}${sm?`<li style="color:var(--mute)">+${sm} small seasoning and topping tweak${sm===1?'':'s'}</li>`:''}</ul>`:`<p class="note" style="margin:8px 2px 0">No other portions needed to change.</p>`})()}
   ${d.sides.length?`<span class="cap" style="margin:14px 0 6px">Added to close the gap</span><ul class="mbwhy">${d.sides.map(x=>`<li>${esc(x.n.split(',')[0])}: <b>${esc(x.amt)}</b> <small style="color:var(--mute)">· ${esc(x.meal.replace(/^\S+\s/,''))}</small></li>`).join('')}</ul>`:''}
   <p class="note" style="margin:8px 2px 0">Your shopping list updates too.</p>
   <div class="row" style="flex-wrap:nowrap;margin-top:14px"><button class="btn" style="flex:none" data-sh="mswundo">Undo swap</button><button class="btn pri" style="flex:1" data-sh="close">Done</button></div>`}
