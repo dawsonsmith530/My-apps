@@ -327,6 +327,169 @@ async function catPrices(env) {
   }
   return n;
 }
+// ---------- Social media recipes: import a recipe from an Instagram / Facebook post (or any recipe page) as written, with its photo.
+// sr:<user> = that person's list, si:<id> = a saved photo (served at /api/simg/<id>), sk:<key> = share key -> user (for the iPhone Shortcut), skf:<user> = their key.
+const SR_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+const BR_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const unent = s => String(s || '').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+  .replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+const htmlText = s => unent(String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const metaTag = (h, p) => { const m = h.match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]*>`, 'i')); if (!m) return ''; const c = m[0].match(/content=["']([^"']*)["']/i); return c ? unent(c[1]) : ''; };
+const jstr = s => { try { return JSON.parse('"' + s + '"'); } catch (e) { return ''; } };
+const firstUrl = t => { const m = String(t || '').match(/https?:\/\/[^\s<>"']+/); return m ? m[0].replace(/[).,]+$/, '') : ''; };
+const platOf = u => /instagram\.com|instagr\.am/i.test(u) ? 'Instagram' : /facebook\.com|fb\.watch|fb\.com/i.test(u) ? 'Facebook' : /tiktok\.com/i.test(u) ? 'TikTok' : (() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
+async function getHtml(u, ua) {
+  const r = await fetch(u, { headers: { 'user-agent': ua, 'accept': 'text/html,application/xhtml+xml', 'accept-language': 'en-US,en;q=0.9' }, redirect: 'follow' });
+  return { ok: r.ok, url: r.url || u, html: r.ok ? (await r.text()).slice(0, 3e6) : '' };
+}
+// longest caption-like string in the page's embedded JSON
+function jsonCaption(h) {
+  let best = '';
+  for (const re of [/"edge_media_to_caption":\{"edges":\[\{"node":\{"text":"((?:[^"\\]|\\.)*)"/g, /"caption":\{[^{}]*?"text":"((?:[^"\\]|\\.)*)"/g, /"message":\{"text":"((?:[^"\\]|\\.)*)"/g, /"(?:accessibility_caption|description)":"((?:[^"\\]|\\.){80,})"/g]) {
+    let m; while ((m = re.exec(h))) { const s = jstr(m[1]); if (s.length > best.length) best = s; }
+    if (best.length > 80) break;
+  }
+  return best;
+}
+// "123 likes, 4 comments - user on March 1, 2025: "caption"." -> caption
+const ogCaption = d => { const m = d.match(/^[\s\S]*?\bon [A-Z][a-z]+ \d{1,2}, \d{4}:\s*["“]([\s\S]*)["”]\.?\s*$/); return (m ? m[1] : d).replace(/(?:\.\.\.|…)\s*(?:see )?more\s*$/i, '…').trim(); };
+function ldRecipe(h) {
+  const blocks = [...h.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+  const find = o => { if (!o || typeof o !== 'object') return null; if (Array.isArray(o)) { for (const x of o) { const r = find(x); if (r) return r; } return null; }
+    const t = o['@type']; if (t === 'Recipe' || (Array.isArray(t) && t.includes('Recipe'))) return o; return find(o['@graph']); };
+  for (const b of blocks) { try { const r = find(JSON.parse(b)); if (r) return r; } catch (e) {} }
+  return null;
+}
+const isoMin = d => { const m = String(d || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?/); if (!m) return ''; const t = (+m[1] || 0) * 60 + (+m[2] || 0); return t ? (t >= 60 ? `${Math.floor(t / 60)} hr${t % 60 ? ' ' + (t % 60) + ' min' : ''}` : t + ' min') : ''; };
+// read the post: caption, photo and author. Instagram's embed page carries the full caption; Facebook shares the post's preview (og) tags with link crawlers.
+async function readPost(u) {
+  const out = { url: u, plat: platOf(u), cap: '', img: '', by: '', title: '' };
+  const ig = u.match(/instagram\.com\/(?:[^/]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+  if (ig) {
+    out.url = `https://www.instagram.com/${ig[1] === 'reels' ? 'reel' : ig[1].toLowerCase()}/${ig[2]}/`;
+    try {
+      const e = await getHtml(`https://www.instagram.com/p/${ig[2]}/embed/captioned/`, BR_UA);
+      const c = e.html.match(/<div class="Caption">([\s\S]*?)<div class="CaptionComments">/);
+      if (c) { const by = c[1].match(/class="CaptionUsername"[^>]*>([^<]+)</); if (by) out.by = unent(by[1]).trim(); out.cap = htmlText(c[1].replace(/<a class="CaptionUsername"[\s\S]*?<\/a>/, '')); }
+      if (!out.cap) out.cap = jsonCaption(e.html);
+      const im = e.html.match(/<img[^>]+class="EmbeddedMediaImage"[^>]+src="([^"]+)"/) || e.html.match(/"display_url":"((?:[^"\\]|\\.)*)"/);
+      if (im) out.img = im[0].startsWith('<img') ? unent(im[1]) : jstr(im[1]);
+      if (!out.by) { const by = e.html.match(/class="UsernameText"[^>]*>([^<]+)</); if (by) out.by = unent(by[1]).trim(); }
+    } catch (e) {}
+  }
+  if (!out.cap || !out.img) {
+    for (const ua of [SR_UA, BR_UA]) {
+      try {
+        const p = await getHtml(out.url, ua); if (!p.html) continue;
+        if (!ig) out.url = p.url;
+        const ld = ldRecipe(p.html);
+        if (ld) { out.ld = ld; out.title = out.title || unent(ld.name || ''); const im = Array.isArray(ld.image) ? ld.image[0] : ld.image; out.img = out.img || (typeof im === 'string' ? im : im && im.url) || ''; const a = Array.isArray(ld.author) ? ld.author[0] : ld.author; out.by = out.by || (a && (a.name || a)) || ''; }
+        const jc = jsonCaption(p.html), od = ogCaption(metaTag(p.html, 'og:description') || metaTag(p.html, 'description'));
+        const cap = jc.length > od.length ? jc : od; if (cap.length > out.cap.length) out.cap = cap;
+        out.img = out.img || metaTag(p.html, 'og:image');
+        out.title = out.title || metaTag(p.html, 'og:title');
+        if (out.cap && out.img) break;
+      } catch (e) {}
+    }
+  }
+  if (!out.by && out.plat === 'Instagram') { const m = out.title.match(/^(.+?) on Instagram/); if (m) out.by = m[1]; }
+  if (!out.by && out.plat === 'Facebook') { const m = out.title.match(/^(.+?) \| /) || out.title.match(/^(?:Reel|Video) by (.+)$/i); if (m) out.by = m[1]; }
+  return out;
+}
+async function aiJson(env, models, messages, max) {
+  for (const model of models) {
+    try {
+      const r = await env.AI.run(model, { messages, max_tokens: max, temperature: 0 });
+      const t = r && (r.response ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
+      if (t && typeof t === 'object') return t;
+      if (typeof t === 'string') { const m = t.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); }
+    } catch (e) {}
+  }
+  return null;
+}
+// read caption text off screenshots of the post (the user expands "more" and screenshots it)
+async function shotsText(env, shots) {
+  const ask = 'These are screenshots of a recipe post on social media. Copy the recipe text exactly as written: title, ingredients with amounts, steps, servings and any macros. Reply with JSON only: {"text":string}. Keep the original wording and line breaks. Leave out likes, comments, buttons and the app interface.';
+  const content = [{ type: 'text', text: ask }, ...shots.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+  const o = await aiJson(env, ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct'], [{ role: 'user', content }], 1800);
+  return o && typeof o.text === 'string' ? o.text.trim() : '';
+}
+// split a caption into a recipe. Wording is copied, never rewritten or made up.
+const SR_ING = /^\s*(?:[-•*▪️◦✔️✅🔸🔹►▶︎·]+\s*)?(?:\d+(?:[.,/]\d+)?|[½⅓⅔¼¾⅛]|a |an |one |two |half )\s*(?:[½⅓⅔¼¾⅛])?\s*(?:-\s*\d+\s*)?(?:cups?|c\b|tbsps?|tablespoons?|tsps?|teaspoons?|g\b|grams?|kg|oz|ounces?|lbs?|pounds?|ml|l\b|scoops?|cans?|cloves?|large|medium|small|slices?|pinch|dash|packets?|sticks?|whole|eggs?|bananas?)?/i;
+function heurRecipe(cap) {
+  const L = cap.split(/\n+/).map(s => s.trim()).filter(Boolean), ing = [], steps = []; let mode = '';
+  for (const s of L) {
+    if (/^(?:🛒\s*)?ingredients?\b\s*:?\s*$/i.test(s.replace(/[^\w\s:]/g, '').trim())) { mode = 'i'; continue; }
+    if (/^(?:directions|instructions|method|steps|how to make( it)?)\b\s*:?\s*$/i.test(s.replace(/[^\w\s:]/g, '').trim())) { mode = 's'; continue; }
+    if (/^#\w/.test(s)) continue;
+    if (/^\s*(?:step\s*)?\d+[.)]\s+\S/i.test(s) && mode !== 'i') { steps.push(s.replace(/^\s*(?:step\s*)?\d+[.)]\s+/i, '')); mode = 's'; continue; }
+    if (mode === 's') { steps.push(s.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '')); continue; }
+    if (mode === 'i' || SR_ING.test(s) && s.length < 90 && /\d|½|¼|¾|⅓/.test(s)) { ing.push(s.replace(/^\s*[-•*▪◦]\s*/, '')); if (!mode) mode = 'i'; continue; }
+  }
+  return { n: '', ing, steps };
+}
+async function structRecipe(env, cap, hint) {
+  const ask = `Below is a recipe post from social media. Pull out the recipe EXACTLY as written. Copy the creator's own words for every ingredient and step. Do not rewrite, summarize, add, convert or invent anything; leave fields empty or null when the post doesn't say. Reply with JSON only:
+{"title":string,"servings":number|null,"time":string|null,"ingredients":[string],"steps":[string],"notes":string|null,"per_serving":{"calories":number|null,"protein_g":number|null,"carbs_g":number|null,"fat_g":number|null}}
+title: the dish name as the post gives it (no emojis, no hashtags). ingredients: one per line with its amount, as written. steps: in order, as written, without the leading number. notes: tips, swaps or storage text the creator wrote that isn't an ingredient or a step. per_serving: only if the post states macros (if it gives totals for the whole recipe and a serving count, use the per-serving numbers it gives; otherwise null). Leave out hashtags, calls to follow, comment or save.
+${hint ? 'Page title: ' + hint + '\n' : ''}POST:
+${cap.slice(0, 7000)}`;
+  const o = await aiJson(env, ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-4-scout-17b-16e-instruct'], [{ role: 'user', content: ask }], 2500);
+  const arr = a => Array.isArray(a) ? a.map(x => String(x || '').trim()).filter(Boolean).slice(0, 80).map(x => x.slice(0, 400)) : [];
+  const num = (x, hi) => x == null || x === '' || isNaN(+x) ? null : Math.max(0, Math.min(hi, +x));
+  const h = heurRecipe(cap);
+  if (!o) return { ...h, ai: false };
+  const ps = o.per_serving || {}, mac = [num(ps.calories, 5000), num(ps.protein_g, 500), num(ps.carbs_g, 1000), num(ps.fat_g, 500)];
+  // keep the AI's split only where its lines really come from the post (copied, not rewritten), and it didn't drop lines the simple split found
+  const nz = x => x.toLowerCase().replace(/[^a-z0-9]+/g, ''), nc = nz(cap), real = a => !a.length || a.filter(x => nc.includes(nz(x).slice(0, 40))).length >= a.length * 0.7;
+  let ing = arr(o.ingredients), steps = arr(o.steps);
+  if (!real(ing) || h.ing.length > ing.length + 1) ing = h.ing.length ? h.ing : real(ing) ? ing : [];
+  if (!real(steps) || h.steps.length > steps.length + 1) steps = h.steps.length ? h.steps : real(steps) ? steps : [];
+  return { n: String(o.title || '').replace(/#\w+/g, '').trim().slice(0, 120), sv: num(o.servings, 100), t: o.time ? String(o.time).slice(0, 40) : '', ing: ing.length ? ing : h.ing, steps: steps.length ? steps : h.steps,
+    notes: o.notes ? String(o.notes).slice(0, 1500) : '', mac: mac[0] != null || mac[1] != null ? mac : null, ai: true };
+}
+async function saveImg(env, id, src) {
+  try {
+    let type = 'image/jpeg', buf;
+    if (src.startsWith('data:image/')) { const m = src.match(/^data:(image\/[a-z+.-]+);base64,(.*)$/); if (!m) return ''; type = m[1]; buf = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)).buffer; }
+    else { const r = await fetch(src, { headers: { 'user-agent': BR_UA, 'accept': 'image/*' } }); if (!r.ok) return ''; type = (r.headers.get('content-type') || type).split(';')[0]; if (!type.startsWith('image/')) return ''; buf = await r.arrayBuffer(); }
+    if (!buf.byteLength || buf.byteLength > 8e6) return '';
+    await env.FORM_KV.put('si:' + id, buf, { metadata: { type } });
+    return '/api/simg/' + id;
+  } catch (e) { return ''; }
+}
+// build one recipe from a link and/or pasted caption and/or screenshots (+ optional photo)
+async function srImport(env, { url: u0, text, shots, photo }) {
+  const url = firstUrl(u0) || firstUrl(text);
+  let cap = '';
+  if (text) { cap = String(text).trim(); if (url && cap.replace(url, '').trim().length < 40) cap = ''; else if (url) cap = cap.replace(url, '').trim(); }
+  const post = url ? await readPost(url) : { url: '', plat: '', cap: '', img: '', by: '', title: '' };
+  if (Array.isArray(shots) && shots.length && env.AI) { const t = await shotsText(env, shots.slice(0, 4)); if (t.length > cap.length) cap = t; }
+  if (!cap) cap = post.cap;
+  const id = rand(9);
+  let r = { n: '', ing: [], steps: [] };
+  if (post.ld) {
+    const ld = post.ld, steps = [];
+    const walk = x => { if (!x) return; if (typeof x === 'string') steps.push(htmlText(x)); else if (Array.isArray(x)) x.forEach(walk); else if (x.itemListElement) walk(x.itemListElement); else if (x.text) steps.push(htmlText(x.text)); };
+    walk(ld.recipeInstructions);
+    const y = String(Array.isArray(ld.recipeYield) ? ld.recipeYield[0] : ld.recipeYield || '').match(/\d+/);
+    r = { n: unent(ld.name || ''), sv: y ? +y[0] : null, t: isoMin(ld.totalTime || ld.cookTime), ing: (ld.recipeIngredient || []).map(x => htmlText(x)), steps, notes: '', mac: null };
+    const nu = ld.nutrition; if (nu) { const g = v => { const m = String(v || '').match(/[\d.]+/); return m ? +m[0] : null; }; const mac = [g(nu.calories), g(nu.proteinContent), g(nu.carbohydrateContent), g(nu.fatContent)]; if (mac[0] != null) r.mac = mac; }
+  } else if (cap) r = env.AI ? await structRecipe(env, cap, post.title) : heurRecipe(cap);
+  const img = photo ? await saveImg(env, id, photo) : post.img ? await saveImg(env, id, post.img) : '';
+  const name = r.n || (cap.split('\n').find(s => s.replace(/[^\w]/g, '').length > 3) || '').replace(/#\w+/g, '').replace(/[^\p{L}\p{N}\s'&,-]/gu, '').trim().slice(0, 80) || 'Recipe from ' + (post.plat || 'a link');
+  return { id, n: name, by: String(post.by || '').slice(0, 60), plat: post.plat || '', url: post.url || url || '', img, cap: cap.slice(0, 8000),
+    sv: r.sv || null, t: r.t || '', ing: r.ing || [], steps: r.steps || [], notes: r.notes || '', mac: r.mac || null, my: 0, at: Date.now(), need: !(r.ing && r.ing.length) };
+}
+const srList = async (env, user) => (await env.FORM_KV.get('sr:' + user, 'json')) || [];
+const srPut = (env, user, list) => env.FORM_KV.put('sr:' + user, JSON.stringify(list.slice(0, 500)));
+async function readBody(req) {
+  const ct = req.headers.get('content-type') || '', txt = await req.text();
+  if (/json/.test(ct) || /^\s*\{/.test(txt)) { try { const o = JSON.parse(txt); return typeof o === 'string' ? { url: o } : o; } catch (e) {} }
+  if (/form-urlencoded/.test(ct)) { const p = new URLSearchParams(txt); return { url: p.get('url') || p.get('u') || '', text: p.get('text') || '' }; }
+  return { url: txt, text: txt };
+}
+
 const same = (a, b) => { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
 export default {
@@ -551,6 +714,68 @@ export default {
           await env.FORM_KV.delete(key);
           return json({ ok: true });
         }
+      }
+      // ---------- social media recipes
+      const sim = url.pathname.match(/^\/api\/simg\/([A-Za-z0-9_-]{6,20})$/);
+      if (sim && req.method === 'GET') {
+        const { value, metadata } = await env.FORM_KV.getWithMetadata('si:' + sim[1], 'arrayBuffer');
+        if (!value) return new Response('Not found', { status: 404 });
+        return new Response(value, { headers: { 'content-type': (metadata && metadata.type) || 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' } });
+      }
+      // the iPhone Shortcut in the Share menu posts the shared link here with the person's share key; the reply is shown as the Shortcut's notification
+      const shm = url.pathname.match(/^\/api\/share\/([A-Za-z0-9_-]{16,40})$/);
+      if (shm && req.method === 'POST') {
+        const txt = (s, st = 200) => new Response(s, { status: st, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+        const user = await env.FORM_KV.get('sk:' + shm[1]);
+        if (!user) return txt('This FORM share key is old. Open FORM › Meals › Recipes and set up the Share button again.', 403);
+        const b = await readBody(req);
+        if (!firstUrl(b.url) && !firstUrl(b.text) && !(b.text && b.text.length > 40)) return txt("Nothing to save. Share a post's link to FORM.", 400);
+        const it = await srImport(env, { url: b.url, text: b.text && b.text !== b.url ? b.text : '' });
+        const list = await srList(env, user); list.unshift(it); await srPut(env, user, list);
+        return txt(it.need ? `Saved the link to FORM. Open Recipes to add the recipe text (the post's caption couldn't be read).` : `Saved to FORM: ${it.n} (${it.ing.length} ingredients${it.img ? ', with photo' : ''})`);
+      }
+      if (url.pathname === '/api/srec' || url.pathname.startsWith('/api/srec/')) {
+        const user = await checkToken(env, req);
+        if (!user) return json({ error: 'Please sign in again' }, 401);
+        const sub = url.pathname.slice('/api/srec'.length).replace(/^\//, '');
+        if (sub === '' && req.method === 'GET') return json({ list: await srList(env, user) });
+        if (sub === 'key') {
+          let k = await env.FORM_KV.get('skf:' + user);
+          if (!k || req.method === 'POST') { if (k) await env.FORM_KV.delete('sk:' + k); k = rand(18); await env.FORM_KV.put('sk:' + k, user); await env.FORM_KV.put('skf:' + user, k); }
+          return json({ key: k, url: `${url.origin}/api/share/${k}` });
+        }
+        if (sub === 'import' && req.method === 'POST') {
+          const b = await req.json();
+          if (b.shots && (!Array.isArray(b.shots) || b.shots.some(s => typeof s !== 'string' || !s.startsWith('data:image/') || s.length > 5e6))) return json({ error: 'Bad screenshot' }, 400);
+          if (b.photo && (typeof b.photo !== 'string' || !b.photo.startsWith('data:image/') || b.photo.length > 6e6)) return json({ error: 'Bad photo' }, 400);
+          const it = await srImport(env, { url: b.url, text: b.text, shots: b.shots, photo: b.photo });
+          const list = await srList(env, user);
+          if (b.id) { const i = list.findIndex(x => x.id === b.id); if (i < 0) return json({ error: 'Not found' }, 404); const old = list[i];
+            // re-read into an existing card: keep its id, rating, link and photo unless the new read found better
+            list[i] = { ...it, id: old.id, my: old.my, at: old.at, url: it.url || old.url, plat: it.plat || old.plat, by: it.by || old.by, img: it.img || old.img, n: it.need && old.n ? old.n : it.n }; await srPut(env, user, list); return json({ item: list[i] }); }
+          list.unshift(it); await srPut(env, user, list); return json({ item: it });
+        }
+        const one = sub.match(/^([A-Za-z0-9_-]{6,20})$/);
+        if (one) {
+          const list = await srList(env, user), i = list.findIndex(x => x.id === one[1]);
+          if (i < 0) return json({ error: 'Not found' }, 404);
+          if (req.method === 'DELETE') { list.splice(i, 1); await srPut(env, user, list); await env.FORM_KV.delete('si:' + one[1]).catch(() => {}); return json({ ok: true }); }
+          if (req.method === 'PUT') {
+            const b = await req.json(), it = list[i], s = (v, l) => String(v || '').slice(0, l), a = v => Array.isArray(v) ? v.map(x => s(x, 400).trim()).filter(Boolean).slice(0, 80) : undefined;
+            if (b.my != null) it.my = Math.max(0, Math.min(5, Math.round(+b.my) || 0));
+            if (b.n != null) it.n = s(b.n, 120) || it.n;
+            if (b.by != null) it.by = s(b.by, 60);
+            if (b.ing) it.ing = a(b.ing); if (b.steps) it.steps = a(b.steps);
+            if (b.notes != null) it.notes = s(b.notes, 1500);
+            if (b.sv != null) it.sv = +b.sv > 0 ? Math.min(100, +b.sv) : null;
+            if (b.t != null) it.t = s(b.t, 40);
+            if (b.mynote != null) it.mynote = s(b.mynote, 1000);
+            if (b.photo && typeof b.photo === 'string' && b.photo.startsWith('data:image/') && b.photo.length < 6e6) it.img = (await saveImg(env, it.id + Date.now().toString(36).slice(-3), b.photo)) || it.img;
+            it.need = !(it.ing && it.ing.length);
+            await srPut(env, user, list); return json({ item: it });
+          }
+        }
+        return json({ error: 'Not found' }, 404);
       }
       if (url.pathname === '/api/history') {
         // earlier saved copies of your own data: GET lists them, GET ?t=<updated> returns one
