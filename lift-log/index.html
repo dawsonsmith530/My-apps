@@ -3535,6 +3535,50 @@ const MB_RX={
   ing:["2 lb (1 kg) boneless skinless chicken thighs", "Marinade: 1 large garlic clove (or 2 small), minced", "Marinade: 1 tbsp ground coriander", "Marinade: 1 tbsp ground cumin", "Marinade: 1 tbsp ground cardamom", "Marinade: 1 tsp cayenne (½ tsp for less heat)", "Marinade: 2 tsp smoked paprika", "Marinade: 2 tsp salt, plus black pepper", "Marinade: 2 tbsp lemon juice", "Marinade: 3 tbsp olive oil", "Yogurt sauce (RecipeTin Eats): 1 cup plain full-fat yogurt, ¼ tsp finely grated garlic, 1 tbsp lemon juice, 1 tbsp extra-virgin olive oil, ¼ tsp salt, pinch of pepper", "To serve: 4–5 flatbreads (pita or Lebanese bread), sliced lettuce, tomato slices, 1 red onion thinly sliced", "Optional: shredded cheese, hot sauce"],
   steps:["Put the marinade ingredients in a large zip-top bag, add the chicken, seal and massage to coat. Marinate at least 3 hours, ideally 24.", "Stir the yogurt sauce ingredients together and chill for at least 20 minutes. Thin with a spoonful of water or oil if you want to drizzle it. It keeps 3 days.", "Heat 1 tbsp oil in a large nonstick skillet over medium-high heat (or oil a grill on medium-high).", "Cook the chicken 4 to 5 minutes until charred underneath, then turn and cook 3 to 4 minutes more. To bake instead, roast at 425°F for 20 to 25 minutes until browned.", "Cover loosely with foil and rest 5 minutes, then slice.", "Serve with flatbreads, lettuce, tomato, onion and the yogurt sauce. For meal prep, keep the sliced chicken, sauce and salad in separate containers."]}};
 MB_R.forEach(r=>Object.assign(r,MB_RX[r.n]||{}));
+// per serving macros (kcal, protein g, carbs g, fat g) worked out from each recipe's ingredient amounts, using USDA-based values (see notes)
+const MB_PS={
+ "20 Minute Honey Garlic Shrimp":[212,24.2,24.5,2.9],
+ "Baked Chicken Parmesan":[251,30.8,9.5,9.1],
+ "Baked Salmon with Garlic & Dijon":[423,35.1,2.5,29.7],
+ "Beef Barbacoa":[187,28.2,1.3,6.9],
+ "Beef Chili":[286,26.3,13.9,13.8],
+ "Beef Stew":[456,35.5,24.0,19.2],
+ "Beef Tenderloin with Red Wine Sauce":[641,50.6,9.2,39.4],
+ "Beef and Broccoli":[391,29.3,21.1,22.1],
+ "Braised Brisket with Onions":[519,72.4,15.6,17.0],
+ "Breakfast Burritos":[540,23.4,38.9,32.9],
+ "Butter Chicken":[572,39.1,12.9,40.7],
+ "Carnitas":[350,38.0,3.9,19.3],
+ "Chicken Burrito Bowl":[591,50.5,68.7,13.0],
+ "Chicken Enchiladas":[497,33.6,35.8,24.0],
+ "Chicken Fajitas":[793,51.1,72.4,33.1],
+ "Chicken Shawarma":[535,41.2,36.2,24.9],
+ "Chicken Tikka Masala":[501,29.7,14.7,36.6],
+ "Classic Pot Roast":[488,65.0,9.0,17.4],
+ "Easy Lasagna":[377,28.9,24.7,17.0],
+ "Fluffy Cottage Cheese Pancakes":[339,22.5,42.7,7.9],
+ "Greek Sheet Pan Chicken":[356,25.1,8.0,24.9],
+ "Healthy Tuna Salad":[103,20.6,2.6,0.9],
+ "Healthy Turkey Chili":[274,26.4,18.0,11.8],
+ "Honey Garlic Chicken":[358,29.5,29.8,13.5],
+ "Juicy Baked Chicken Breast":[248,38.5,0.9,9.0],
+ "Korean Ground Beef Bowl":[412,26.8,43.0,14.0],
+ "Make-Ahead Breakfast Casserole":[258,16.5,10.5,16.5],
+ "Peanut Butter Banana Smoothie":[472,27.7,50.9,20.5],
+ "Peanut Butter Protein Balls":[116,5.5,8.2,7.6],
+ "Pork Tenderloin with Honey Garlic Sauce":[367,41.1,29.3,10.4],
+ "Prime Rib":[367,37.8,0.6,22.8],
+ "Protein Overnight Oats":[378,36.4,39.3,8.8],
+ "Roast Chicken":[525,45.7,9.6,29.7],
+ "Shepherd's Pie":[567,30.4,50.6,25.8],
+ "Shrimp Tacos":[446,37.5,33.8,19.5],
+ "Slow Roast Leg of Lamb":[368,45.3,9.1,15.6],
+ "Spaghetti Bolognese":[558,29.7,68.2,16.1],
+ "Spinach Egg Bites":[109,8.7,2.7,6.8],
+ "The Best Meatloaf":[310,25.3,17.0,15.4],
+ "Turkey, Spinach & Cheese Meatballs":[493,47.1,17.2,26.1],
+};
+MB_R.forEach(r=>{if(MB_PS[r.n])r.ps=MB_PS[r.n]});
 // The rest of each recipe's ingredients, at the recipe's full-batch amounts (in each food's unit: tsp, clove, lemon… or grams).
 // [cooked grams (or pieces) of the main protein per recipe serving, ingredients]. The builder divides by the servings and scales by
 // how much protein your portion has next to the recipe's, so the meal and shopping list carry everything the recipe uses.
@@ -3694,7 +3738,19 @@ function mbHtml(){const st=MB.step,nav=(next,lbl)=>`<div class="row" style="flex
 const recTag=r=>`${r.mp?'🥘 Meal prep · ':''}${r.d?esc(r.d)+' · ':''}`;
 const recLine=r=>`${recTag(r)}★ ${r.st} · ${fmt(r.v)} ratings · ${esc(r.src)} · ${esc(r.t)}`;
 const recFull=r=>Object.assign({},r,MB_R.find(x=>x.n===r.n)||{});
+// your daily targets for the portions shown on each recipe card (same formula as the meal builder)
+function recTargets(){const pr=S.profile||{},b=[...(S.bw||[])].sort((x,y)=>x.date<y.date?-1:1),w=!S.sample&&b.length?+b[b.length-1].w:+pr.weight||'';
+  return macroTargets({w,ft:pr.ft||'',inch:pr.inch||'',age:pr.age||'',sex:pr.sex||'m',act:(MB&&MB.act)||'1.55',goal:PGOAL[pr.goal]||'',pace:'steady'})}
+// whole servings only: the count that lands closest to a meal's share of calories, protein, carbs and fat (FORM's splits: breakfast 25%, lunch 30%, dinner 30%, snack 15%)
+function recPortions(r){if(!r.ps)return'';
+  if(!(+(S.profile||{}).weight))return`<p class="note" style="margin:0 0 8px">Add your weight, height, age and sex in your profile to see how many servings fit your targets.</p>`;
+  const T=recTargets(),[k,pr,cb,fb]=r.ps,slots=r.ty==='b'?[['Breakfast',0.25]]:r.ty==='s'?[['Snack',0.15]]:[['Lunch',0.3],['Dinner',0.3]];
+  const rows=slots.map(([lab,sh])=>{const tc=T.cal*sh,tp=T.p*sh,tcb=T.c*sh,tf=T.f*sh;let best=null;
+    for(let n=1;n<=12;n++){const err=[(n*k-tc)/tc,(n*pr-tp)/tp,(n*cb-tcb)/tcb,(n*fb-tf)/tf].reduce((x,e)=>x+e*e,0);if(!best||err<best.err)best={n,err}}
+    return`<li>${lab} (${Math.round(sh*100)}% of your day): <b>${best.n} serving${best.n===1?'':'s'}</b> · about ${Math.round(best.n*k)} cal, ${Math.round(best.n*pr)} g protein, ${Math.round(best.n*cb)} g carbs, ${Math.round(best.n*fb)} g fat</li>`}).join('');
+  return`<div class="recport"><p class="note" style="margin:0 0 4px">Per serving: ${Math.round(k)} cal · ${Math.round(pr)} g protein · ${Math.round(cb)} g carbs · ${Math.round(fb)} g fat</p><ul class="recing">${rows}</ul></div>`};
 const recHtml=r0=>{const r=recFull(r0);return`<details class="mbdet mrec"><summary><span>📖 ${esc(r.n)}</span> <span class="recst">★ ${r.st}</span></summary>
+  ${recPortions(r)}
   ${r.ing?`<h4>Ingredients</h4><p class="note" style="margin:0 0 4px">The full recipe as written, makes ${r.sv} serving${r.sv===1?'':'s'}. Your portions for this meal are in the list above.</p><ul class="recing">${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Steps</h4><ol class="recstep">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:`<p>${esc(r.how)}</p>`}
   <p class="note" style="margin:0">${recTag(r)}★ ${r.st} from ${fmt(r.v)} ratings on ${esc(r.src)} · ${esc(r.t)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">Original recipe</a></p></details>`};
 const mbDefName=()=>(MB_GOAL[MB.goal]||['My'])[0].replace(/ and .*/,'')+' plan';
