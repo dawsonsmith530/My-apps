@@ -446,19 +446,23 @@ async function altStep(env) {
   // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
   if (!st || st.v !== 3) st = { v: 3, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
-  if (st.done && Date.now() - st.at < 7 * 864e5) return { waiting: 'weekly' }; // re-check sizes once a week
-  if (st.done) { st.i = 0; st.done = 0; st.pass++; }
+  if (st.done && Date.now() - st.at >= 7 * 864e5) { st.i = 0; st.done = 0; st.pass++; } // re-check every food once a week
   const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
-  const keys = Object.keys(lib0).sort((a, b) => ((altCls(lib0[a] && lib0[a].u) === 'g' || altCls(lib0[a] && lib0[a].u) === 'ml') - (altCls(lib0[b] && lib0[b].u) === 'g' || altCls(lib0[b] && lib0[b].u) === 'ml')) || a.localeCompare(b));
+  // between weekly passes, foods added since (no altlog row yet) get their sizes within a minute or two
+  let fresh = null;
+  if (st.done) { const seen = new Set((await env.CATALOG.prepare('SELECT k FROM altlog').all()).results.map(x => x.k));
+    fresh = Object.keys(lib0).filter(k => !seen.has(k)).slice(0, ALT_PER_RUN); if (!fresh.length) return { waiting: 'weekly' }; }
+  const keys = fresh || Object.keys(lib0).sort((a, b) => ((altCls(lib0[a] && lib0[a].u) === 'g' || altCls(lib0[a] && lib0[a].u) === 'ml') - (altCls(lib0[b] && lib0[b].u) === 'g' || altCls(lib0[b] && lib0[b].u) === 'ml')) || a.localeCompare(b));
   const changes = {}, out = [], logs = [];
   for (let n = 0; n < ALT_PER_RUN; n++) {
-    if (st.i >= keys.length) { st.done = 1; st.at = Date.now(); break; }
-    const k = keys[st.i], v = lib0[k], cls = altCls(v && v.u);
-    if (!v || !/^\d{5,14}$/.test(String(v.id)) || !(+v.per > 0) || v.wt) { st.i++; continue; }
+    if (fresh ? n >= fresh.length : st.i >= keys.length) { if (!fresh) { st.done = 1; st.at = Date.now(); } break; }
+    const k = fresh ? fresh[n] : keys[st.i], v = lib0[k], cls = altCls(v && v.u);
+    // foods that can't have sizes still get a log row, so they aren't picked up again as new
+    if (!v || !/^\d{5,14}$/.test(String(v.id)) || !(+v.per > 0) || v.wt) { if (!fresh) st.i++; logs.push(env.CATALOG.prepare('INSERT OR REPLACE INTO altlog (k,u,main,sizes,n,at) VALUES (?,?,?,?,?,?)').bind(k, String(v && v.u || ''), v && v.wt ? 'sold by weight' : 'no package size', '', -1, Date.now())); continue; }
     const q = k.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&numItems=25&responseGroup=full`, { headers: await wmHeaders(env) });
     if (!r.ok) break; // same food again next minute
-    st.i++;
+    if (!fresh) st.i++;
     const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
     const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
         && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
