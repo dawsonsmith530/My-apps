@@ -434,7 +434,7 @@ async function catWhey(env) {
 // food's name in the title, and no form word like powder/sauce/frozen/organic that the saved product doesn't have), sold in the same unit.
 // They go in the food's alt list (up to 6, cheapest per size); the shopping list then buys the mix with the lowest total for the amount needed.
 // Progress is kept in D1 (jobstate), and the food library is only written when a food's sizes change.
-const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|jumbo|extra[- ]large|medium|small|boiled|liquid|whites?|yolks?|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety)\b/g;
+const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|jumbo|extra[- ]large|medium|small|boiled|liquid|whites?|yolks?|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety|black|pink|himalayan|sea|coarse|grinder|dark|avocado|olive|potted|plant|bulbs?|heads?|yellow|burrito|fajita|street|super size|king size|no sugar added|simply)\b/g;
 const altWords = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(?:es|s)$/, ''));
 // unit families: grams, millilitres, slices, or a count (eggs, rolls, patties...)
 const altCls = u => { u = String(u || '').toLowerCase(); return u === 'g' ? 'g' : u === 'ml' ? 'ml' : /slice/.test(u) ? 'slice' : 'ct'; };
@@ -444,7 +444,7 @@ async function altStep(env) {
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
   let st = row ? JSON.parse(row.v) : null;
   // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
-  if (!st || st.v !== 4) st = { v: 4, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight
+  if (!st || st.v !== 5) st = { v: 5, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight; v5: more form words (black sesame, pink salt, garlic bulb, potted herb, tortilla sizes)
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at >= 7 * 864e5) { st.i = 0; st.done = 0; st.pass++; } // re-check every food once a week
   const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
