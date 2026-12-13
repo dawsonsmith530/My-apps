@@ -369,6 +369,63 @@ async function catStep(env, force) {
   await env.FORM_KV.put('wmcatState', JSON.stringify(st));
   return { q, added: add.length, today: st.count, aisle: st.qi, start: st.start, pass: st.pass };
 }
+// ---------- Whey protein powders (Dawson, 2026-12-13: "add any whey proteins from Walmart", every size and flavor as its own entry with its
+// own label macros). Protein powder isn't in Walmart's Food category, so the aisle import never reaches it. This sweep searches the
+// queries below (generic + the main brands), keeps whey protein POWDER tubs/bags only (no bars, shakes, drinks, single-serve packets or
+// "(N pack)" bundles), Walmart-sold first when the same product also has a third-party listing, and adds up to WHEY_PER_RUN a run.
+// It runs only in 15-minute runs where the daily 200-food import is already done, so the two never crowd one run's request limit.
+const WHEY_Q = ['whey protein powder', 'whey protein isolate powder', 'Optimum Nutrition Gold Standard 100% Whey', 'Optimum Nutrition Gold Standard Isolate',
+  'Thorne Whey Protein Isolate', 'Nutricost Whey Protein', 'Dymatize ISO100', 'Dymatize Elite 100% Whey', 'Isopure Whey Protein Isolate', 'Body Fortress Whey Protein',
+  'Six Star Whey Protein', 'MuscleTech Nitro-Tech Whey', 'Rule 1 Whey', 'Ghost Whey Protein', 'Pure Protein Whey Powder', 'Premier Protein Powder Whey',
+  'Muscle Milk Whey Protein Powder', 'Garden of Life Grass Fed Whey', 'Naked Whey Protein', 'Quest Protein Powder', 'BSN Syntha-6', 'Cellucor Whey Protein',
+  'EAS 100% Whey Protein', 'Equate Whey Protein Powder', 'Orgain Grass Fed Whey Protein', 'Ascent Whey Protein', 'Transparent Labs Whey', 'Kaged Whey Protein',
+  'Clean Simple Eats Whey', 'Bare Performance Nutrition Whey', 'Gold Standard Whey 5 lb', 'whey protein 5 lb', 'grass fed whey protein'];
+const WHEY_PER_RUN = 8, WHEY_PAGES = 4;
+const WHEY_NOT = /\b(bars?|shakes?|drinks?|ready[- ]to[- ]drink|rtd|beverage|bottles?|cans?|cookies?|chips|crisps|puffs|pancakes?|cereal|water|gummies|capsules|tablets|creamer|ice cream|packets?|sticks?|single[- ]serve|samples?|travel|on[- ]the[- ]go|bundle|variety|shaker|bottle|vegan|plant[- ]based|pea protein|collagen|for (?:dogs|cats))\b|pack of|\(\s*\d+\s*(?:pack|pk|ct|count)\s*\)|^\s*\d+\s*x\b|\b\d+\s*x\s*\|/i;
+// labels read from Dawson's screenshots (2026-12-13), used only for these exact products (same formula in every size of that flavor)
+const WHEY_LABEL = [
+  { re: /thorne/i, fl: /chocolate/i, iso: true, s: 30.2, cal: 100, p: 21, c: 4, f: 1 },
+  { re: /optimum nutrition|\bon\b/i, fl: /double rich chocolate/i, gs: true, s: 31, cal: 120, p: 24, c: 3, f: 1.5 },
+  { re: /nutricost/i, fl: /milk chocolate/i, iso: true, s: 38, cal: 140, p: 30, c: 2, f: 1 },
+];
+const wheyKey = n => String(n || '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
+function wheyLabel(name) {
+  for (const L of WHEY_LABEL) if (L.re.test(name) && L.fl.test(name) && (L.iso ? /isolate/i.test(name) : /gold standard 100% whey/i.test(name) && !/isolate/i.test(name)))
+    return { cal: +(L.cal * 100 / L.s).toFixed(1), p: +(L.p * 100 / L.s).toFixed(1), c: +(L.c * 100 / L.s).toFixed(1), f: +(L.f * 100 / L.s).toFixed(1), src: 'label' };
+  return null;
+}
+// "24g Protein" / "21 grams of Easy-to-Digest Whey Protein" in a title is per scoop, not the tub size
+const wheySz = n => String(n || '').replace(/\d+(?:\.\d+)?\s*(?:g|grams?)\b\s*(?:of\s+)?(?:[\w-]+\s+){0,3}?protein/ig, ' ');
+async function catWhey(env) {
+  if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return { skipped: 'not set up' };
+  const st = (await env.FORM_KV.get('wheyState', 'json')) || { qi: 0, start: 0, added: 0 };
+  if (st.qi >= WHEY_Q.length) return { done: true, ...st };
+  const q = WHEY_Q[st.qi];
+  const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&numItems=25&start=${st.start + 1}&responseGroup=full`, { headers: await wmHeaders(env) });
+  if (!r.ok) return { error: 'Walmart ' + r.status, q };
+  const raw = (await r.json()).items || [];
+  // whey protein powder in a tub or bag (at least ~200 g), sold in grams; Walmart-sold listings first so they win a same-name tie
+  const items = raw.filter(it => it.itemId && +it.salePrice > 0 && it.availableOnline !== false && /\bwhey\b/i.test(it.name || '') && /protein/i.test(it.name || '') && !WHEY_NOT.test(it.name || ''))
+    .map(it => ({ it, w: { ...wmItem({ ...it, name: wheySz(it.name) }), pn: it.name } })).filter(x => x.w.u === 'g' && x.w.per >= 200)
+    .sort((a, b) => (a.it.marketplace ? 1 : 0) - (b.it.marketplace ? 1 : 0));
+  const ids = items.map(x => x.w.id);
+  const have = new Set(ids.length ? (await env.CATALOG.prepare(`SELECT id FROM wmcat WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map(x => x.id) : []);
+  const names = new Set((await env.CATALOG.prepare("SELECT name FROM wmcat WHERE q LIKE 'whey:%'").all()).results.map(x => wheyKey(x.name)));
+  const fresh = items.filter(x => !have.has(x.w.id) && !names.has(wheyKey(x.w.pn)));
+  const add = [], now = Date.now();
+  for (const { it, w } of fresh.slice(0, WHEY_PER_RUN)) {
+    if (names.has(wheyKey(w.pn))) continue; names.add(wheyKey(w.pn));
+    const m = wheyLabel(w.pn) || (w.upc ? (await fdcByUpc(env, w.upc).catch(() => null)) || (await offByUpc(w.upc, true).catch(() => null)) : null);
+    add.push(env.CATALOG.prepare('INSERT OR IGNORE INTO wmcat (id,name,brand,upc,pr,reg,per,u,wt,ppl,cat,q,rank,cal,p,c,f,msrc,oos,prAt,added) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(w.id, w.pn, w.brand, w.upc, w.pr, w.reg, w.per, 'g', 0, null, (it.categoryPath || '').replace(/^Home Page\//, ''), 'whey:' + q, 0,
+        m ? m.cal : null, m ? m.p : null, m ? m.c : null, m ? m.f : null, m ? m.src : null, w.available ? 0 : 1, now, now));
+  }
+  if (add.length) await env.CATALOG.batch(add);
+  st.added += add.length;
+  if (fresh.length <= WHEY_PER_RUN) { if (raw.length < 25 || st.start >= (WHEY_PAGES - 1) * 25) { st.qi++; st.start = 0; } else st.start += 25; }
+  await env.FORM_KV.put('wheyState', JSON.stringify(st));
+  return { q, added: add.length, total: st.added, qi: st.qi, start: st.start };
+}
 // keep catalog prices current: 2 x 20 of the oldest prices per run (~3,800 a day)
 async function catPrices(env) {
   if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return 0;
@@ -556,7 +613,7 @@ export default {
   // daily price refresh (cron set in wrangler.jsonc)
   async scheduled(event, env, ctx) {
     if (event.cron === '17 11 * * *') ctx.waitUntil(refreshWmPrices(env));
-    else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => seedWm(env)).catch(() => {}).then(() => catStep(env)).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
+    else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => seedWm(env)).catch(() => {}).then(() => catStep(env)).then(r => r && r.done ? catWhey(env) : 0).catch(() => {}).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
   },
   async fetch(req, env) {
     const url = new URL(req.url);
