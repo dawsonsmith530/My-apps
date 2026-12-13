@@ -374,7 +374,7 @@ async function catStep(env, force) {
 // own label macros). Protein powder isn't in Walmart's Food category, so the aisle import never reaches it. This sweep searches the
 // queries below (generic + the main brands), keeps whey protein POWDER tubs/bags only (no bars, shakes, drinks, single-serve packets or
 // "(N pack)" bundles), Walmart-sold first when the same product also has a third-party listing, and adds up to WHEY_PER_RUN a run.
-// It runs only in 15-minute runs where the daily 200-food import is already done, so the two never crowd one run's request limit.
+// It has its own once-a-minute cron run, separate from the 15-minute import, so the two never crowd one run's request limit.
 const WHEY_Q = ['whey protein powder', 'whey protein isolate powder', 'Optimum Nutrition Gold Standard 100% Whey', 'Optimum Nutrition Gold Standard Isolate',
   'Thorne Whey Protein Isolate', 'Nutricost Whey Protein', 'Dymatize ISO100', 'Dymatize Elite 100% Whey', 'Isopure Whey Protein Isolate', 'Body Fortress Whey Protein',
   'Six Star Whey Protein', 'MuscleTech Nitro-Tech Whey', 'Rule 1 Whey', 'Ghost Whey Protein', 'Pure Protein Whey Powder', 'Premier Protein Powder Whey',
@@ -616,7 +616,9 @@ export default {
   // daily price refresh (cron set in wrangler.jsonc)
   async scheduled(event, env, ctx) {
     if (event.cron === '17 11 * * *') ctx.waitUntil(refreshWmPrices(env));
-    else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => seedWm(env)).catch(() => {}).then(() => catStep(env)).then(r => r && r.done ? catWhey(env) : 0).catch(() => {}).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
+    // whey powders (Dawson 2026-12-13: "do them now"): their own run every minute until the sweep is done, then it's a single KV read
+    else if (event.cron === '* * * * *') ctx.waitUntil(catWhey(env).catch(() => {}));
+    else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => seedWm(env)).catch(() => {}).then(() => catStep(env)).catch(() => {}).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
   },
   async fetch(req, env) {
     const url = new URL(req.url);
