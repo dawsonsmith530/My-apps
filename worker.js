@@ -439,12 +439,14 @@ const altWords = t => String(t || '').toLowerCase().replace(/&/g, ' and ').repla
 // unit families: grams, millilitres, slices, or a count (eggs, rolls, patties...)
 const altCls = u => { u = String(u || '').toLowerCase(); return u === 'g' ? 'g' : u === 'ml' ? 'ml' : /slice/.test(u) ? 'slice' : 'ct'; };
 const ALT_PER_RUN = 5;
+// single produce the search doesn't return: always looked up by id as well (lemon: Walmart lists the single one as "Fresh Bulk Yellow Lemons")
+const ALT_PIN = { lemon: ['41752773'] };
 async function altStep(env) {
   if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return { skipped: 'not set up' };
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
   let st = row ? JSON.parse(row.v) : null;
   // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
-  if (!st || st.v !== 5) st = { v: 5, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight; v5: more form words (black sesame, pink salt, garlic bulb, potted herb, tortilla sizes)
+  if (!st || st.v !== 6) st = { v: 6, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight; v5: more form words (black sesame, pink salt, garlic bulb, potted herb, tortilla sizes); v6: single lemons ("Fresh Bulk" = 1 piece, pinned id)
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at >= 7 * 864e5) { st.i = 0; st.done = 0; st.pass++; } // re-check every food once a week
   const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
@@ -467,13 +469,17 @@ async function altStep(env) {
     const mz = cls === 'ct' && !/\b(each|about\s+\d+)\b/i.test(String(v.pn || '')) ? wmPack(String(v.pn || '').replace(/\([^)]*[≈~][^)]*\)/g, ' '), '') : null;
     const conv = mz && /^(g|mL)$/.test(mz.u) && mz.per > 0 ? { u: mz.u, f: +v.per / mz.per } : null;
     const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
-    const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
+    let items = (await r.json()).items || [];
+    const pin = (ALT_PIN[k] || []).filter(id => !items.some(it => String(it.itemId) === id));
+    if (pin.length) { const pr = await fetch(WM_API + `items?ids=${pin.join(',')}`, { headers: await wmHeaders(env) }).catch(() => null);
+      if (pr && pr.ok) items = items.concat((await pr.json()).items || []); }
+    const cands = items.filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
         && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
-      .filter(it => { const tw = new Set(altWords(it.name)); return need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f)); })
+      .filter(it => { const tw = new Set(altWords(it.name)); return (ALT_PIN[k] || []).includes(String(it.itemId)) || (need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f))); })
       .map(it => { const w = wmItem(it);
         // produce sold singly ("Fresh Lemon, Each") is 1 piece; a bag that says "(about 10 lemons)" is that many pieces
         if (cls === 'ct') { const ab = String(it.name || '').match(/\babout\s+(\d+)\b/i);
-          if (ab) { w.per = +ab[1]; w.u = 'ct'; w.wt = 0; } else if (/\beach\b/i.test(it.name || '') && !(w.per > 0 && w.u === 'ct')) { w.per = 1; w.u = 'ct'; w.wt = 0; }
+          if (ab) { w.per = +ab[1]; w.u = 'ct'; w.wt = 0; } else if ((/\beach\b/i.test(it.name || '') || /^\s*fresh\b.*\bbulk\b/i.test(it.name || '')) && !(w.per > 0 && w.u === 'ct')) { w.per = 1; w.u = 'ct'; w.wt = 0; }
           // foods measured in tsp, tbsp, scoops, bottles, containers...: the saved package's weight or volume (12 oz = 68 tsp) converts
           // another size of the same product line (a 6 oz jar = 34 tsp)
           // (same brand only: scoops and servings differ by brand)
