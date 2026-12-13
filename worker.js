@@ -379,7 +379,9 @@ const WHEY_Q = ['whey protein powder', 'whey protein isolate powder', 'Optimum N
   'Six Star Whey Protein', 'MuscleTech Nitro-Tech Whey', 'Rule 1 Whey', 'Ghost Whey Protein', 'Pure Protein Whey Powder', 'Premier Protein Powder Whey',
   'Muscle Milk Whey Protein Powder', 'Garden of Life Grass Fed Whey', 'Naked Whey Protein', 'Quest Protein Powder', 'BSN Syntha-6', 'Cellucor Whey Protein',
   'EAS 100% Whey Protein', 'Equate Whey Protein Powder', 'Orgain Grass Fed Whey Protein', 'Ascent Whey Protein', 'Transparent Labs Whey', 'Kaged Whey Protein',
-  'Clean Simple Eats Whey', 'Bare Performance Nutrition Whey', 'Gold Standard Whey 5 lb', 'whey protein 5 lb', 'grass fed whey protein'];
+  'Clean Simple Eats Whey', 'Bare Performance Nutrition Whey', 'Gold Standard Whey 5 lb', 'whey protein 5 lb', 'grass fed whey protein',
+  // added 2026-12-13 at Dawson's ask (append only: the sweep's position is an index into this list)
+  'Levels Grass Fed Whey Protein', 'Levels 100% Grass Fed Whey', 'Naked Nutrition Naked Whey'];
 const WHEY_PER_RUN = 8, WHEY_PAGES = 4;
 const WHEY_NOT = /\b(bars?|shakes?|drinks?|ready[- ]to[- ]drink|rtd|beverage|bottles?|cans?|cookies?|chips|crisps|puffs|pancakes?|cereal|water|gummies|capsules|tablets|creamer|ice cream|packets?|sticks?|single[- ]serve|samples?|travel|on[- ]the[- ]go|bundle|variety|shaker|bottle|vegan|plant[- ]based|pea protein|collagen|for (?:dogs|cats))\b|pack of|\(\s*\d+\s*(?:pack|pk|ct|count)\s*\)|^\s*\d+\s*x\b|\b\d+\s*x\s*\|/i;
 // labels read from Dawson's screenshots (2026-12-13), used only for these exact products (same formula in every size of that flavor)
