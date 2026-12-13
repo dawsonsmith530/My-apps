@@ -156,7 +156,7 @@ async function offByUpc(upc, strict) {
 async function refreshWmPrices(env) {
   if (!env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return { error: 'Walmart API keys are not set up yet' };
   const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
-  const ids = [...new Set(Object.values(lib0).map(v => v && v.id).filter(id => /^\d{5,14}$/.test(id)))];
+  const ids = [...new Set(Object.values(lib0).flatMap(v => v ? [v.id, ...(Array.isArray(v.alt) ? v.alt.map(a => a && a.id) : [])] : []).filter(id => /^\d{5,14}$/.test(id)))];
   const got = {}; let calls = 0, failed = 0;
   for (let i = 0; i < ids.length; i += 20) {
     if (calls) await new Promise(r => setTimeout(r, 1000)); // gentle pace
@@ -189,7 +189,8 @@ async function refreshWmPrices(env) {
   }
   // re-read just before writing so edits made during the refresh aren't lost
   const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}, now = Date.now(); let updated = 0;
-  for (const v of Object.values(lib)) {
+  // the main product and any other package sizes (alt) of each food
+  for (const v of Object.values(lib).flatMap(v => v ? [v, ...(Array.isArray(v.alt) ? v.alt : [])] : [])) {
     const w = v && got[v.id];
     if (!w) continue;
     v.pr = Math.round(w.pr * 100) / 100; v.reg = Math.round((w.reg || w.pr) * 100) / 100; v.prAt = now;
@@ -428,6 +429,42 @@ async function catWhey(env) {
   await env.FORM_KV.put('wheyState', JSON.stringify(st));
   return { q, added: add.length, total: st.added, qi: st.qi, start: st.start };
 }
+// ---------- Other package sizes for every linked food (Dawson 2026-12-13: "give me the cheapest option BASED on how much I need").
+// One food a minute: search Walmart's Food aisle for the food's name and keep other Walmart-sold sizes of the SAME food (every word of the
+// food's name in the title, and no form word like powder/sauce/frozen/organic that the saved product doesn't have), sold in the same unit.
+// They go in the food's alt list (up to 6, cheapest per size); the shopping list then buys the mix with the lowest total for the amount needed.
+// Progress is kept in D1 (jobstate), and the food library is only written when a food's sizes change.
+const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety)\b/g;
+const altWords = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(?:es|s)$/, ''));
+async function altStep(env) {
+  if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return { skipped: 'not set up' };
+  const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
+  const st = row ? JSON.parse(row.v) : { i: 0, pass: 0, at: 0, done: 0 };
+  const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
+  if (st.done && Date.now() - st.at < 7 * 864e5) return { waiting: 'weekly' }; // re-check sizes once a week
+  if (st.done) { st.i = 0; st.done = 0; st.pass++; }
+  const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {}, keys = Object.keys(lib0).sort();
+  if (st.i >= keys.length) { st.done = 1; st.at = Date.now(); await save(); return { done: true }; }
+  const k = keys[st.i++], v = lib0[k];
+  const u = String(v && v.u || '').toLowerCase();
+  if (!v || !/^\d{5,14}$/.test(String(v.id)) || !(+v.per > 0) || !/^(g|ml)$/.test(u) || v.wt) { await save(); return { k, skipped: 'not a g/mL package' }; }
+  const q = k.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&numItems=25&responseGroup=full`, { headers: await wmHeaders(env) });
+  if (!r.ok) return { error: 'Walmart ' + r.status }; // same food again next minute
+  const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
+  const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
+      && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
+    .filter(it => { const tw = new Set(altWords(it.name)); return need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f)); })
+    .map(wmItem).filter(w => w.pr > 0 && w.per > 0 && !w.wt && String(w.u || '').toLowerCase() === u);
+  // the cheapest listing of each size (sizes within 3% count as the same), smallest sizes first, up to 6
+  const bySize = [];
+  for (const w of cands.sort((a, b) => a.pr - b.pr)) if (!bySize.some(x => Math.abs(x.per - w.per) <= 0.03 * Math.max(x.per, w.per))) bySize.push(w);
+  const now = Date.now(), alt = bySize.sort((a, b) => a.per - b.per).slice(0, 6).map(w => ({ id: w.id, per: w.per, u: v.u, pr: Math.round(w.pr * 100) / 100, reg: Math.round((w.reg || w.pr) * 100) / 100, prAt: now, pn: w.pn }));
+  const old = JSON.stringify((v.alt || []).map(a => a.id).sort()), neu = JSON.stringify(alt.map(a => a.id).sort());
+  if (old !== neu) { const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}; if (lib[k]) { if (alt.length) lib[k].alt = alt; else delete lib[k].alt; await env.FORM_KV.put('wmlib', JSON.stringify(lib)); } }
+  await save();
+  return { k, alt: alt.map(a => `${a.pn} $${a.pr}`), i: st.i, of: keys.length };
+}
 // keep catalog prices current: 2 x 20 of the oldest prices per run (~3,800 a day)
 async function catPrices(env) {
   if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return 0;
@@ -616,7 +653,7 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === '17 11 * * *') ctx.waitUntil(refreshWmPrices(env));
     // whey powders (Dawson 2026-12-13: "do them now"): their own run every minute until the sweep is done, then it's a single KV read
-    else if (event.cron === '* * * * *') ctx.waitUntil(catWhey(env).catch(() => {}));
+    else if (event.cron === '* * * * *') ctx.waitUntil(catWhey(env).catch(() => {}).then(() => altStep(env)).catch(() => {}));
     else ctx.waitUntil(seedSc(env).catch(() => {}).then(() => seedWm(env)).catch(() => {}).then(() => catStep(env)).catch(() => {}).then(() => catGeneric(env)).then(() => catPrices(env)).catch(() => {})); // every 15 min: food catalog
   },
   async fetch(req, env) {
@@ -672,7 +709,12 @@ export default {
           if (!n) return json({ error: 'Bad item' }, 400);
           if (b.id && (sc ? /^(?:[\w%.,'()-]{1,200}\/)?\d{5,14}$/ : /^\d{5,14}$/).test(String(b.id))) { lib[n] = { id: String(b.id), qty: Math.max(1, Math.min(50, parseInt(b.qty) || 1)) }; const per = parseFloat(b.per); if (per > 0 && per <= 100000) { lib[n].per = per; lib[n].u = String(b.u || '').slice(0, 16); }
             const pr = parseFloat(b.pr); if (pr > 0 && pr <= 10000) lib[n].pr = Math.round(pr * 100) / 100;
-            const m = b.mac, mn = x => Math.max(0, Math.min(5000, +x || 0)); if (m && +m.s > 0 && +m.s <= 100000) lib[n].mac = { s: +m.s, u: String(m.u || '').slice(0, 16), cal: mn(m.cal), p: mn(m.p), c: mn(m.c), f: mn(m.f) };if (b.pn) lib[n].pn = String(b.pn).slice(0, 160); }
+            const m = b.mac, mn = x => Math.max(0, Math.min(5000, +x || 0)); if (m && +m.s > 0 && +m.s <= 100000) lib[n].mac = { s: +m.s, u: String(m.u || '').slice(0, 16), cal: mn(m.cal), p: mn(m.p), c: mn(m.c), f: mn(m.f) };if (b.pn) lib[n].pn = String(b.pn).slice(0, 160);
+            // other package sizes of the same food (e.g. a single lemon next to the 20-bag): the shopping list buys the cheapest mix that covers the amount needed
+            if (Array.isArray(b.alt)) { const idOk = sc ? /^(?:[\w%.,'()-]{1,200}\/)?\d{5,14}$/ : /^\d{5,14}$/;
+              const alt = b.alt.slice(0, 6).map(a => a && idOk.test(String(a.id)) && String(a.id) !== lib[n].id && +a.per > 0 && +a.per <= 100000 && +a.pr > 0 && +a.pr <= 10000
+                ? { id: String(a.id), per: +a.per, u: String(a.u || '').slice(0, 16), pr: Math.round(+a.pr * 100) / 100, ...(a.pn ? { pn: String(a.pn).slice(0, 160) } : {}) } : null).filter(Boolean);
+              if (alt.length) lib[n].alt = alt; } }
           else delete lib[n];
           await env.FORM_KV.put(libKey, JSON.stringify(lib));
           return json({ ok: true });
