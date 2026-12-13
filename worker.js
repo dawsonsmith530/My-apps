@@ -444,7 +444,7 @@ async function altStep(env) {
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
   let st = row ? JSON.parse(row.v) : null;
   // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
-  if (!st || st.v !== 2) st = { v: 2, i: 0, pass: 0, at: 0, done: 0 };
+  if (!st || st.v !== 3) st = { v: 3, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at < 7 * 864e5) return { waiting: 'weekly' }; // re-check sizes once a week
   if (st.done) { st.i = 0; st.done = 0; st.pass++; }
@@ -463,7 +463,12 @@ async function altStep(env) {
     const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
         && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
       .filter(it => { const tw = new Set(altWords(it.name)); return need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f)); })
-      .map(wmItem).filter(w => w.pr > 0 && w.per > 0 && !w.wt && altCls(w.u === 'slices' ? 'slice' : w.u) === cls);
+      .map(it => { const w = wmItem(it);
+        // produce sold singly ("Fresh Lemon, Each") is 1 piece; a bag that says "(about 10 lemons)" is that many pieces
+        if (cls === 'ct') { const ab = String(it.name || '').match(/\babout\s+(\d+)\b/i);
+          if (ab) { w.per = +ab[1]; w.u = 'ct'; w.wt = 0; } else if (/\beach\b/i.test(it.name || '') && !(w.per > 0 && w.u === 'ct')) { w.per = 1; w.u = 'ct'; w.wt = 0; } }
+        return w; })
+      .filter(w => w.pr > 0 && w.per > 0 && !w.wt && altCls(w.u === 'slices' ? 'slice' : w.u) === cls);
     // the cheapest listing of each size (sizes within 3% count as the same), smallest sizes first, up to 6
     const bySize = [];
     for (const w of cands.sort((a, b) => a.pr - b.pr)) if (!bySize.some(x => Math.abs(x.per - w.per) <= 0.03 * Math.max(x.per, w.per))) bySize.push(w);
