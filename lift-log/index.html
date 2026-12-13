@@ -553,7 +553,7 @@ html.gotyping nav,html.gotyping .gofoot{display:none}
     <button class="btn wide" id="setEdit">Edit workouts</button>
     <button class="btn wide" id="setTour">How to use FORM</button>
     <button class="btn wide" id="setCoach" hidden></button><button class="btn wide" id="setGym" hidden>Show the Gym pass tab</button><button class="btn wide" id="setBig" aria-pressed="false">Larger text: Off</button>
-    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button><button class="btn wide" id="setExTip" aria-pressed="true" style="margin-top:8px">Exercise tips: On</button><button class="btn wide" id="setTimer" aria-pressed="true" style="margin-top:8px">Workout timer: On</button>
+    <button class="btn wide" id="setPlat" aria-pressed="true">Plateau tips: On</button><button class="btn wide" id="setExTip" aria-pressed="true" style="margin-top:8px">Exercise tips: On</button><button class="btn wide" id="setGrams" aria-pressed="true" style="margin-top:8px">Grams next to cups: On</button><button class="btn wide" id="setTimer" aria-pressed="true" style="margin-top:8px">Workout timer: On</button>
     <button class="btn wide" id="setTips">Show tips again</button>
     <span class="cap" style="margin:16px 0 6px">Account</span><div id="acctBox"></div>
     <span class="cap" style="margin:16px 0 6px">Backup</span>
@@ -1855,7 +1855,13 @@ const fmt=n=>(Math.round((+n||0)*10)/10).toLocaleString();
 const it=(n,q,u,cal,p,c,f)=>({id:uid(),n,q,u,cal,p,c,f});
 const NOPL=['g','oz','ml','lb','kg','tbsp','tsp','medium','large','small'];
 const unitLabel=(u,q)=>!u?'':(q!==1&&!NOPL.includes(u)?(/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':/(ch|sh|s|x)$/.test(u)?u+'es':u+'s'):u);
-const amt=x=>`${fmt(x.q)} ${unitLabel(x.u,+x.q)}`.trim();
+// grams next to measured amounts (cups, tbsp, tsp) and batter weight for pancakes. Settings → Grams next to cups turns it off.
+const CUP_G=[[/cottage/i,226],[/yogurt/i,245],[/cream/i,238],[/honey/i,340],[/maple/i,322],[/peanut butter/i,258],[/brown sugar/i,213],[/butter/i,227],[/sugar/i,200],[/\boats?\b|oatmeal/i,80],[/flour/i,120],[/rice/i,185],[/cheese/i,113],[/milk/i,245],[/\boil\b/i,218],[/water/i,237]];   // approximate grams in 1 US cup
+const CUP_UNIT={cup:1,cups:1,tbsp:1/16,tsp:1/48};   // tbsp = cup/16, tsp = cup/48
+const BATTER_G=60;   // ¼ cup of pancake batter, roughly (the recipe's own portion)
+const amt=x=>{const base=`${fmt(x.q)} ${unitLabel(x.u,+x.q)}`.trim();if(S.noGrams)return base;const q=+x.q||0,u=String(x.u||'').toLowerCase(),per=CUP_UNIT[u];
+  if(!(q>0))return base;if(/pancake/i.test(x.n)&&!per)return `${base} (≈${Math.round(q*BATTER_G)} g batter)`;
+  if(!per)return base;const r=CUP_G.find(([re])=>re.test(x.n));return r?`${base} (${Math.round(r[1]*per*q)} g)`:base};
 // count foods (patties, slices, buns…) can be stepped up/down; macros stay per piece
 const WTU=['g','oz','ml','lb','kg','tbsp','tsp','cup','cups'];
 const isCount=x=>!(x.sk&&isWt(x))&&!WTU.includes(String(x.u||'').toLowerCase());
@@ -5348,6 +5354,8 @@ const timerUp=()=>{const b=$('#setTimer');if(b){b.textContent=`Workout timer: ${
 $('#setTimer').addEventListener('click',()=>{S.noTimer=!S.noTimer;save();timerUp();tickTimer();toast(S.noTimer?'Workout timer off':'Workout timer on')});
 const exTipUp=()=>{const b=$('#setExTip');if(b){b.textContent=`Exercise tips: ${S.noExTip?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noExTip)}};exTipUp();
 $('#setExTip').addEventListener('click',()=>{S.noExTip=!S.noExTip;save();exTipUp();renderDay();toast(S.noExTip?'Exercise tips off':'Exercise tips on')});
+const gramUp=()=>{const b=$('#setGrams');if(b){b.textContent=`Grams next to cups: ${S.noGrams?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noGrams)}};gramUp();
+$('#setGrams').addEventListener('click',()=>{S.noGrams=!S.noGrams;save();gramUp();renderDay();toast(S.noGrams?'Grams hidden':'Grams shown')});
 const platUp=()=>{const b=$('#setPlat');if(b){b.textContent=`Plateau tips: ${S.noPlat?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noPlat)}};platUp();
 $('#setPlat').addEventListener('click',()=>{S.noPlat=!S.noPlat;save();platUp();renderDay();toast(S.noPlat?'Plateau tips off':'Plateau tips on')});
 $('#setEdit').addEventListener('click',()=>{closeSet();HX.view='editday';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender()});
