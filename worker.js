@@ -444,7 +444,7 @@ async function altStep(env) {
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
   let st = row ? JSON.parse(row.v) : null;
   // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
-  if (!st || st.v !== 3) st = { v: 3, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces
+  if (!st || st.v !== 4) st = { v: 4, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at >= 7 * 864e5) { st.i = 0; st.done = 0; st.pass++; } // re-check every food once a week
   const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
@@ -463,6 +463,9 @@ async function altStep(env) {
     const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&numItems=25&responseGroup=full`, { headers: await wmHeaders(env) });
     if (!r.ok) break; // same food again next minute
     if (!fresh) st.i++;
+    // how many of this food's units are in one gram/mL of its saved package (from the package size in its name), for non-count units
+    const mz = cls === 'ct' && !/\b(each|about\s+\d+)\b/i.test(String(v.pn || '')) ? wmPack(String(v.pn || '').replace(/\([^)]*[≈~][^)]*\)/g, ' '), '') : null;
+    const conv = mz && /^(g|mL)$/.test(mz.u) && mz.per > 0 ? { u: mz.u, f: +v.per / mz.per } : null;
     const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
     const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
         && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
@@ -470,7 +473,11 @@ async function altStep(env) {
       .map(it => { const w = wmItem(it);
         // produce sold singly ("Fresh Lemon, Each") is 1 piece; a bag that says "(about 10 lemons)" is that many pieces
         if (cls === 'ct') { const ab = String(it.name || '').match(/\babout\s+(\d+)\b/i);
-          if (ab) { w.per = +ab[1]; w.u = 'ct'; w.wt = 0; } else if (/\beach\b/i.test(it.name || '') && !(w.per > 0 && w.u === 'ct')) { w.per = 1; w.u = 'ct'; w.wt = 0; } }
+          if (ab) { w.per = +ab[1]; w.u = 'ct'; w.wt = 0; } else if (/\beach\b/i.test(it.name || '') && !(w.per > 0 && w.u === 'ct')) { w.per = 1; w.u = 'ct'; w.wt = 0; }
+          // foods measured in tsp, tbsp, scoops, bottles, containers...: the saved package's weight or volume (12 oz = 68 tsp) converts
+          // another size of the same product line (a 6 oz jar = 34 tsp)
+          // (same brand only: scoops and servings differ by brand)
+          else if (conv && w.per > 0 && w.u === conv.u && altWords(it.name)[0] === altWords(v.pn)[0]) { w.per = Math.round(w.per * conv.f * 10) / 10; w.u = 'ct'; } }
         return w; })
       .filter(w => w.pr > 0 && w.per > 0 && !w.wt && altCls(w.u === 'slices' ? 'slice' : w.u) === cls);
     // the cheapest listing of each size (sizes within 3% count as the same), smallest sizes first, up to 6
