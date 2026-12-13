@@ -3061,7 +3061,9 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
   const how=`To link an item: tap 🔍, pick the product, tap Share → Copy Link, come back and tap 🔗 → Paste. Each food is linked once, for every plan, and shared with family accounts. ${unl===1?'1 item still needs':unl+' items still need'} a link.`;
   let act;
   if(!linked.length)act=`<button class="btn wide" disabled>Link items to fill your cart</button>`;
-  else if(!sams)act=`<a class="btn pri wide" href="https://affil.walmart.com/cart/addToCart?items=${encodeURIComponent(linked.map(l=>l.id+'|'+l.qty).join(','))}" target="_blank" rel="noopener">Add ${linked.length} item${linked.length===1?'':'s'} to Walmart cart</a>`;
+  else if(!sams)act=`<a class="btn pri wide" href="https://affil.walmart.com/cart/addToCart?items=${encodeURIComponent(linked.map(l=>l.id+'|'+l.qty).join(','))}" target="_blank" rel="noopener">Add ${linked.length} item${linked.length===1?'':'s'} to Walmart cart</a>`
+    // Walmart's cart link silently skips some items (seen with eggs and fresh meat, which are pickup/delivery only), so every item also gets its own product page link
+    +`<details style="margin:8px 0 0"><summary class="note" style="cursor:pointer">Something missing from the cart? Add it here</summary><p class="note" style="margin:4px 0">Walmart's cart button can skip fresh items like eggs and meat without saying so. Tap one to open it on Walmart, set the amount and tap Add to cart.</p>${linked.map(l=>`<a class="btn sm wide" style="margin:4px 0" href="${esc(st.url(l.id))}" target="_blank" rel="noopener">${esc(l.n.split(',')[0])} ×${l.qty}</a>`).join('')}</details>`;
   else{const sent=s.sent||{},left=linked.filter(l=>!sent[l.k]),nx=left[0],i=linked.length-left.length+1;
     act=nx?`<a class="btn pri wide" data-act="scnext" data-k="${esc(nx.k)}" href="${esc(st.url(nx.id))}" target="_blank" rel="noopener">Add ${esc(nx.n.split(',')[0])} ×${nx.qty} to cart (${i} of ${linked.length})</a>`
       :`<p class="note" style="margin:0 0 6px;color:var(--ok)">All ${linked.length} items sent to your Sam's Club cart.</p>`;
