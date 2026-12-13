@@ -434,36 +434,51 @@ async function catWhey(env) {
 // food's name in the title, and no form word like powder/sauce/frozen/organic that the saved product doesn't have), sold in the same unit.
 // They go in the food's alt list (up to 6, cheapest per size); the shopping list then buys the mix with the lowest total for the amount needed.
 // Progress is kept in D1 (jobstate), and the food library is only written when a food's sizes change.
-const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety)\b/g;
+const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|jumbo|extra[- ]large|medium|small|boiled|liquid|whites?|yolks?|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety)\b/g;
 const altWords = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(?:es|s)$/, ''));
+// unit families: grams, millilitres, slices, or a count (eggs, rolls, patties...)
+const altCls = u => { u = String(u || '').toLowerCase(); return u === 'g' ? 'g' : u === 'ml' ? 'ml' : /slice/.test(u) ? 'slice' : 'ct'; };
+const ALT_PER_RUN = 5;
 async function altStep(env) {
   if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return { skipped: 'not set up' };
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
-  const st = row ? JSON.parse(row.v) : { i: 0, pass: 0, at: 0, done: 0 };
+  let st = row ? JSON.parse(row.v) : null;
+  if (!st || st.v !== 2) st = { v: 2, i: 0, pass: 0, at: 0, done: 0 }; // v2 (2026-12-13): counts too, 5 a minute, counted foods first
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at < 7 * 864e5) return { waiting: 'weekly' }; // re-check sizes once a week
   if (st.done) { st.i = 0; st.done = 0; st.pass++; }
-  const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {}, keys = Object.keys(lib0).sort();
-  if (st.i >= keys.length) { st.done = 1; st.at = Date.now(); await save(); return { done: true }; }
-  const k = keys[st.i++], v = lib0[k];
-  const u = String(v && v.u || '').toLowerCase();
-  if (!v || !/^\d{5,14}$/.test(String(v.id)) || !(+v.per > 0) || !/^(g|ml)$/.test(u) || v.wt) { await save(); return { k, skipped: 'not a g/mL package' }; }
-  const q = k.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&numItems=25&responseGroup=full`, { headers: await wmHeaders(env) });
-  if (!r.ok) return { error: 'Walmart ' + r.status }; // same food again next minute
-  const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
-  const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
-      && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
-    .filter(it => { const tw = new Set(altWords(it.name)); return need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f)); })
-    .map(wmItem).filter(w => w.pr > 0 && w.per > 0 && !w.wt && String(w.u || '').toLowerCase() === u);
-  // the cheapest listing of each size (sizes within 3% count as the same), smallest sizes first, up to 6
-  const bySize = [];
-  for (const w of cands.sort((a, b) => a.pr - b.pr)) if (!bySize.some(x => Math.abs(x.per - w.per) <= 0.03 * Math.max(x.per, w.per))) bySize.push(w);
-  const now = Date.now(), alt = bySize.sort((a, b) => a.per - b.per).slice(0, 6).map(w => ({ id: w.id, per: w.per, u: v.u, pr: Math.round(w.pr * 100) / 100, reg: Math.round((w.reg || w.pr) * 100) / 100, prAt: now, pn: w.pn }));
-  const old = JSON.stringify((v.alt || []).map(a => a.id).sort()), neu = JSON.stringify(alt.map(a => a.id).sort());
-  if (old !== neu) { const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}; if (lib[k]) { if (alt.length) lib[k].alt = alt; else delete lib[k].alt; await env.FORM_KV.put('wmlib', JSON.stringify(lib)); } }
+  const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
+  const keys = Object.keys(lib0).sort((a, b) => ((altCls(lib0[a] && lib0[a].u) === 'g' || altCls(lib0[a] && lib0[a].u) === 'ml') - (altCls(lib0[b] && lib0[b].u) === 'g' || altCls(lib0[b] && lib0[b].u) === 'ml')) || a.localeCompare(b));
+  const changes = {}, out = [], logs = [];
+  for (let n = 0; n < ALT_PER_RUN; n++) {
+    if (st.i >= keys.length) { st.done = 1; st.at = Date.now(); break; }
+    const k = keys[st.i], v = lib0[k], cls = altCls(v && v.u);
+    if (!v || !/^\d{5,14}$/.test(String(v.id)) || !(+v.per > 0) || v.wt) { st.i++; continue; }
+    const q = k.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    const r = await fetch(WM_API + `search?query=${encodeURIComponent(q)}&categoryId=${CAT_FOOD}&numItems=25&responseGroup=full`, { headers: await wmHeaders(env) });
+    if (!r.ok) break; // same food again next minute
+    st.i++;
+    const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
+    const cands = ((await r.json()).items || []).filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
+        && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
+      .filter(it => { const tw = new Set(altWords(it.name)); return need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f)); })
+      .map(wmItem).filter(w => w.pr > 0 && w.per > 0 && !w.wt && altCls(w.u === 'slices' ? 'slice' : w.u) === cls);
+    // the cheapest listing of each size (sizes within 3% count as the same), smallest sizes first, up to 6
+    const bySize = [];
+    for (const w of cands.sort((a, b) => a.pr - b.pr)) if (!bySize.some(x => Math.abs(x.per - w.per) <= 0.03 * Math.max(x.per, w.per))) bySize.push(w);
+    const now = Date.now(), alt = bySize.sort((a, b) => a.per - b.per).slice(0, 6).map(w => ({ id: w.id, per: w.per, u: v.u, pr: Math.round(w.pr * 100) / 100, reg: Math.round((w.reg || w.pr) * 100) / 100, prAt: now, pn: w.pn }));
+    if (JSON.stringify((v.alt || []).map(a => a.id).sort()) !== JSON.stringify(alt.map(a => a.id).sort())) changes[k] = alt;
+    out.push(`${k}: ${alt.length}`);
+    // a readable log of every food's sizes, so the result can be checked from D1
+    logs.push(env.CATALOG.prepare('INSERT OR REPLACE INTO altlog (k,u,main,sizes,n,at) VALUES (?,?,?,?,?,?)').bind(k, String(v.u || ''), `${v.per} ${v.u} $${v.pr} ${v.pn || ''}`.slice(0, 200),
+      alt.map(a => `${a.per} ${a.u} $${a.pr} ${a.pn}`.slice(0, 160)).join(' | '), alt.length, now));
+  }
+  if (Object.keys(changes).length) { const lib = (await env.FORM_KV.get('wmlib', 'json')) || {};
+    for (const [k, alt] of Object.entries(changes)) if (lib[k]) { if (alt.length) lib[k].alt = alt; else delete lib[k].alt; }
+    await env.FORM_KV.put('wmlib', JSON.stringify(lib)); }
+  if (logs.length) await env.CATALOG.batch(logs).catch(() => {});
   await save();
-  return { k, alt: alt.map(a => `${a.pn} $${a.pr}`), i: st.i, of: keys.length };
+  return { out, i: st.i, of: keys.length };
 }
 // keep catalog prices current: 2 x 20 of the oldest prices per run (~3,800 a day)
 async function catPrices(env) {
