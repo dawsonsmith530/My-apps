@@ -443,7 +443,8 @@ async function altStep(env) {
   if (!env.CATALOG || !env.WALMART_CONSUMER_ID) return { skipped: 'not set up' };
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
   let st = row ? JSON.parse(row.v) : null;
-  if (!st || st.v !== 2) st = { v: 2, i: 0, pass: 0, at: 0, done: 0 }; // v2 (2026-12-13): counts too, 5 a minute, counted foods first
+  // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
+  if (!st || st.v !== 2) st = { v: 2, i: 0, pass: 0, at: 0, done: 0 };
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at < 7 * 864e5) return { waiting: 'weekly' }; // re-check sizes once a week
   if (st.done) { st.i = 0; st.done = 0; st.pass++; }
