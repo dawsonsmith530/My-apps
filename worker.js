@@ -280,25 +280,47 @@ const SC_SEED = {"rolled oats": {"id": "Quaker-Old-Fashioned-Oats-160-oz/3000041
 // barcode, then kept current by the daily refresh. 2026-12-12: Herdez Salsa Verde Mild, 16 oz glass jar (walmart.com/ip/10292961;
 // the 7 oz can and 68 oz jug also exist). Sam's Club shows no Herdez Salsa Verde listing, so there is no Sam's link.
 const WM_SEED = { 'herdez salsa verde': '10292961' };
+// 2026-12-13: minced garlic in a jar, from Dawson's Walmart search screenshot. Item ids aren't known here, so each is found by a
+// Walmart API search and an exact title match, Walmart-sold only. Each goes in under its own name (no substitutes). The
+// third-party "Sophia Garlic Chopped 32oz" ($35.50 vs $7.27 for the same size) is left out.
+const WM_SEED2 = [
+  { k: 'minced garlic', q: 'Spice World Fresh Minced Garlic 32 oz', re: /minced garlic/i, not: /organic|squeeze|pack of|\(\d+ ?pack\)/i, size: /32 ?oz/i },
+  { k: 'organic minced garlic', q: 'Marketside Organic Minced Garlic 9.5 oz', re: /marketside organic minced garlic/i, not: /pack of|\(\d+ ?pack\)/i, size: /9\.5 ?oz/i },
+];
 async function seedWm(env) {
-  if (await env.FORM_KV.get('wmSeed1') || !env.WALMART_CONSUMER_ID) return 0;
-  const r = await fetch(WM_API + 'items?ids=' + Object.values(WM_SEED).join(','), { headers: await wmHeaders(env) });
-  if (!r.ok) return 0;
-  const got = {}; for (const it of ((await r.json()).items || [])) { const w = wmItem(it); if (w.pr > 0) got[w.id] = w; }
+  if (!env.WALMART_CONSUMER_ID) return 0;
+  const flag = (await env.FORM_KV.get('wmSeed1')) ? 'wmSeed2' : 'wmSeed1';
+  if (flag === 'wmSeed2' && await env.FORM_KV.get('wmSeed2')) return 0;
+  const got = {}, want = {};
+  if (flag === 'wmSeed1') {
+    const r = await fetch(WM_API + 'items?ids=' + Object.values(WM_SEED).join(','), { headers: await wmHeaders(env) });
+    if (!r.ok) return 0;
+    for (const it of ((await r.json()).items || [])) { const w = wmItem(it); if (w.pr > 0) got[w.id] = w; }
+    Object.assign(want, WM_SEED);
+  } else {
+    for (const s of WM_SEED2) {
+      const r = await fetch(WM_API + `search?query=${encodeURIComponent(s.q)}&numItems=25&responseGroup=full`, { headers: await wmHeaders(env) });
+      if (!r.ok) return 0; // try again next run
+      const its = ((await r.json()).items || []).filter(it => !it.marketplace && +it.salePrice > 0 && s.re.test(it.name || '') && !s.not.test(it.name || '')
+        && s.size.test((it.name || '') + ' ' + (it.size || '')));
+      const ws = its.map(wmItem).filter(w => w.pr > 0).sort((a, b) => (a.pr / (a.per || 1)) - (b.pr / (b.per || 1)));
+      if (ws[0]) { got[ws[0].id] = ws[0]; want[s.k] = ws[0].id; } else want[s.k] = '';
+    }
+  }
   const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}, out = {};
-  for (const [k, id] of Object.entries(WM_SEED)) {
-    const w = got[id]; if (!w || lib[k]) { out[k] = w ? 'kept' : 'not found'; continue; }
+  for (const [k, id] of Object.entries(want)) {
+    const w = got[id]; if (!w) { out[k] = 'not found'; continue; }
     const m = w.upc ? (await fdcByUpc(env, w.upc).catch(() => null)) || (await offByUpc(w.upc).catch(() => null)) : null;
-    lib[k] = { id, qty: 1, pn: w.pn, pr: w.pr, reg: w.reg, prAt: Date.now(), ...(w.per > 0 ? { per: w.per, u: w.u === 'mL' ? 'ml' : w.u } : {}),
+    if (lib[k]) out[k] = 'kept'; else lib[k] = { id, qty: 1, pn: w.pn, pr: w.pr, reg: w.reg, prAt: Date.now(), ...(w.per > 0 ? { per: w.per, u: w.u === 'mL' ? 'ml' : w.u } : {}),
       ...(m ? { mac: { s: 100, u: m.u === 'mL' ? 'ml' : 'g', cal: m.cal, p: m.p, c: m.c, f: m.f } } : {}) };
-    out[k] = m ? 'added' : 'added, no label macros';
+    if (!out[k]) out[k] = m ? 'added' : 'added, no label macros';
     // also put it in the catalog so it shows in the app's food search (and so the result can be checked in D1)
     if (env.CATALOG) await env.CATALOG.prepare('INSERT OR IGNORE INTO wmcat (id,name,brand,upc,pr,reg,per,u,wt,ppl,cat,q,rank,cal,p,c,f,msrc,oos,prAt,added) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(id, w.pn, w.brand, w.upc, w.pr, w.reg, w.per || null, w.u || null, 0, null, (w.category || '').replace(/^Home Page\//, ''), 'asked:' + k, 0,
         m ? m.cal : null, m ? m.p : null, m ? m.c : null, m ? m.f : null, m ? m.src : null, w.available ? 0 : 1, Date.now(), Date.now()).run().catch(() => {});
   }
   await env.FORM_KV.put('wmlib', JSON.stringify(lib));
-  await env.FORM_KV.put('wmSeed1', JSON.stringify({ at: Date.now(), out }));
+  await env.FORM_KV.put(flag, JSON.stringify({ at: Date.now(), out }));
   return out;
 }
 async function seedSc(env) {
