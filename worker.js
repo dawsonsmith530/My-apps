@@ -864,6 +864,23 @@ export default {
         if (out.points?.length) await cache.put(ck, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=86400' } }));
         return json(out);
       }
+      // How Walmart sells an item (offer id, offer type, cart link), to work out why the cart link skips fresh items.
+      // Public, read-only, cached 6 h. GET /api/wmapi/offer?ids=421705528,160330922 (up to 10)
+      if (url.pathname === '/api/wmapi/offer' && req.method === 'GET') {
+        const ids = (url.searchParams.get('ids') || '').split(',').map(s => s.trim()).filter(s => /^\d{5,14}$/.test(s)).slice(0, 10);
+        if (!ids.length) return json({ error: 'Give ids' }, 400);
+        if (!env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return json({ error: 'Walmart API keys are not set up yet' }, 503);
+        const path = 'items?ids=' + ids.join(','), cache = caches.default, ck = new Request('https://wmapi.cache/' + path);
+        let data, hit = await cache.match(ck);
+        if (hit) data = await hit.json();
+        else {
+          const r = await fetch(WM_API + path, { headers: await wmHeaders(env) }), t = await r.text();
+          if (!r.ok) return json({ error: `Walmart API ${r.status}`, detail: t.slice(0, 300) }, 502);
+          data = JSON.parse(t); await cache.put(ck, new Response(t, { headers: { 'cache-control': 'public, max-age=21600' } }));
+        }
+        const keep = ['itemId', 'parentItemId', 'name', 'offerId', 'offerType', 'addToCartUrl', 'availableOnline', 'stock', 'isTwoDayShippingEligible', 'shipToStore', 'freeShipToStore', 'marketplace', 'bundle', 'preOrder', 'standardShipRate', 'sellerInfo'];
+        return json({ items: (data.items || []).map(it => Object.fromEntries(keep.filter(k => k in it).map(k => [k, it[k]]))), other: Object.keys((data.items || [])[0] || {}) });
+      }
       if (url.pathname === '/api/wmapi/status') return json({ walmart: !!(env.WALMART_CONSUMER_ID && env.WALMART_PRIVATE_KEY), usda: !!env.FDC_KEY });
       if (url.pathname === '/api/wmapi' && req.method === 'GET') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
