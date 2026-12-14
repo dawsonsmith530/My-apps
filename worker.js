@@ -839,6 +839,31 @@ export default {
         const rs = await env.CATALOG.prepare(`SELECT * FROM wmcat WHERE ${words.map(() => 'name LIKE ?').join(' AND ')} ORDER BY rank LIMIT ?`).bind(...words.map(w => '%' + w + '%'), n).all();
         return json({ items: rs.results });
       }
+      // Walmart pickup/delivery points near a ZIP, for the cart link's storeId + ap (fresh items like eggs and meat only add
+      // to the cart when it knows the store and pickup/delivery point). Public, cached a day. GET /api/wmapi/stores?zip=83401
+      if (url.pathname === '/api/wmapi/stores' && req.method === 'GET') {
+        const zip = (url.searchParams.get('zip') || '').replace(/\D/g, '').slice(0, 5);
+        if (zip.length !== 5) return json({ error: 'Give a 5-digit zip' }, 400);
+        if (!env.WALMART_CONSUMER_ID || !env.WALMART_PRIVATE_KEY) return json({ error: 'Walmart API keys are not set up yet' }, 503);
+        const cache = caches.default, ck = new Request('https://wmapi.cache/stores3/' + zip);
+        const hit = await cache.match(ck); if (hit) return json(await hit.json());
+        const out = { zip };
+        try {
+          const r = await fetch('https://developer.api.walmart.com/api-proxy/service/affil/storeservice/v1/storeServiceLocator?storesLimit=10', {
+            method: 'POST', headers: { ...(await wmHeaders(env)), 'content-type': 'application/json' },
+            body: JSON.stringify({ payload: { postalCode: zip } }) });
+          const t = await r.text(); out.locStatus = r.status;
+          try { const d = JSON.parse(t); out.points = (d.payload?.accessPointList || []).map(a => ({ ap: a.accessPointId, name: a.accessPointName, store: a.fulfillmentStoreId, type: a.fulfillmentType, city: a.serviceAddress?.city, mi: a.distance?.measurementValue })); if (!out.points.length) out.locDetail = t.slice(0, 400); }
+          catch { out.locDetail = t.slice(0, 400); }
+        } catch (e) { out.locErr = String(e).slice(0, 200); }
+        try {
+          const r = await fetch(WM_API + 'stores?zip=' + zip, { headers: await wmHeaders(env) });
+          const t = await r.text(); out.storesStatus = r.status;
+          try { out.stores = (JSON.parse(t) || []).slice(0, 5).map(s => ({ no: s.no, name: s.name, city: s.city, street: s.streetAddress })); } catch { out.storesDetail = t.slice(0, 300); }
+        } catch (e) { out.storesErr = String(e).slice(0, 200); }
+        if (out.points?.length) await cache.put(ck, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=86400' } }));
+        return json(out);
+      }
       if (url.pathname === '/api/wmapi/status') return json({ walmart: !!(env.WALMART_CONSUMER_ID && env.WALMART_PRIVATE_KEY), usda: !!env.FDC_KEY });
       if (url.pathname === '/api/wmapi' && req.method === 'GET') {
         if (!(await checkToken(env, req))) return json({ error: 'Please sign in' }, 401);
