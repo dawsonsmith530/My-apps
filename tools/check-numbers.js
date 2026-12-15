@@ -28,8 +28,12 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     const T=addUp(items),Tm=p.meals.map(m=>addUp(m.items)).reduce((a,t)=>({cal:a.cal+t.cal,p:a.p+t.p,c:a.c+t.c,f:a.f+t.f}),{cal:0,p:0,c:0,f:0});
     ['cal','p','c','f'].forEach(k=>ok(near(T[k],Tm[k]),tag+': day '+k+' '+T[k]+' ≠ meals '+Tm[k]));
     const r={plan:p.id,eaten:Object.fromEntries(items.map(x=>[x.id,1])),extras:[]};const E=eatenTotals(p,r);['cal','p','c','f'].forEach(k=>ok(near(E[k],T[k],0.05),tag+': all checked off '+k+' '+E[k]+' ≠ plan '+T[k]));
-    // 3. Shopping = daily amount (raw for cooked foods) × max(Shopping days, recipe cook days)
-    const want=new Map();p.meals.forEach(m=>m.items.forEach(x=>{const k=(x.n+'|'+x.u).toLowerCase(),dd=Math.max(days,m.cd||0);want.set(k,(want.get(k)||0)+buyQ(x)*dd)}));
+    // 2a. no side or simple food is past a sensible portion (e.g. 1.5 lb of potato with a pot roast)
+    p.meals.forEach(m=>m.items.forEach(x=>{if(m.rec&&!x.side)return;ok(!(+x.q>senseMax(x)*1.01),tag+': '+x.n+' '+x.q+' '+x.u+' is more than a sensible portion ('+senseMax(x)+')')}));
+    // 2b. auto-adjust on a day with nothing eaten never ends further from the goal than the plan as written
+    {const M0=M.balance;M.balance=true;const r0={plan:p.id,eaten:{},extras:[]},pj=projDay(p,r0,p.goal).tot,a0=dayMiss(T,p.goal),a1=dayMiss(pj,p.goal);ok(a1<=a0+1,tag+': auto-adjust ends '+Math.round(a1)+' cal off vs plan '+Math.round(a0));M.balance=M0}
+    // 3. Shopping = daily amount (raw for cooked foods) × Shopping days (a recipe's Cook-for days never change it)
+    const want=new Map();p.meals.forEach(m=>m.items.forEach(x=>{const k=(x.n+'|'+x.u).toLowerCase(),dd=days;want.set(k,(want.get(k)||0)+buyQ(x)*dd)}));
     const sl=shopList(p);sl.forEach(s=>ok(near(s.q*days,want.get(s.key),0.01),tag+': Shopping '+s.n+' '+(s.q*days).toFixed(2)+' ≠ '+want.get(s.key).toFixed(2)));
     ok(sl.length===want.size,tag+': Shopping has '+sl.length+' rows for '+want.size+' foods');
     // 4. packages cover the need, and the list cost = packages × price
@@ -62,8 +66,8 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
      ok(!/×1 days|\\b1 days\\b/.test(h),tag+'says "1 days"');
      sl.forEach(e=>{const t=e.q*days,shown=fmt(e.u==='g'&&t>=454?Math.round(t):t);ok(h.includes(shown+' '),tag+e.n+' row amount '+shown+' not shown');
        const dd=Math.max(days,bm&&bm.items.some(x=>shopKey(x)===e.key)?cd:0);const want=bm&&bm.items.some(x=>shopKey(x)===e.key)&&dd>days?null:null})
-     // cottage cheese: daily × max(days, cook days), in whole tubs
-     const cx=bm&&bm.items.find(x=>/cottage/i.test(x.n));if(cx){const need=cx.q*Math.max(days,cd),e=sl.find(z=>z.key===shopKey(cx));ok(e&&near(e.q*days,need,0.01),tag+'cottage cheese '+(e&&e.q*days)+' vs '+need);
+     // cottage cheese: daily × Shopping days, in whole tubs
+     const cx=bm&&bm.items.find(x=>/cottage/i.test(x.n));if(cx){const need=cx.q*days,e=sl.find(z=>z.key===shopKey(cx));ok(e&&near(e.q*days,need,0.01),tag+'cottage cheese '+(e&&e.q*days)+' vs '+need);
        const bb=wmBuy(wmGet(p.shop,e.key,e.n),need,e.u,e.n);ok(bb.have>=need&&bb.have-need<Math.max(...bb.parts.map(q=>q.per)),tag+'cottage cheese packages '+bb.have+' for '+need)}
      // Meals cost card agrees with Shopping
      const r={plan:p.id,eaten:{},extras:[]},ch=txt(costHtml(p,r,()=>1)),pm=ch.match(/Plan \\/ day \\$([\\d,.]+)/),mm=ch.match(/Per month \\$([\\d,.]+)/);
