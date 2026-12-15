@@ -6,7 +6,7 @@
 // Run: node tools/check-numbers.js   (needs Playwright; PLAYWRIGHT_PATH can point at its folder)
 const fs=require('fs'),path=require('path');
 const pw=require(process.env.PLAYWRIGHT_PATH||(()=>{try{return require.resolve('playwright')}catch(e){return '/opt/node-tools/node_modules/playwright'}})());
-const SRC=path.join(__dirname,'..','lift-log','index.html');
+const SRC=process.env.FORM_HTML||path.join(__dirname,'..','lift-log','index.html');
 let html=fs.readFileSync(SRC,'utf8');const at=html.indexOf('<script>\n{')+'<script>\n{'.length;html=html.slice(0,at)+'window.__ev=c=>eval(c);'+html.slice(at);
 const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',130,30,'f',5,4,5],['muscle',150,19,'m',5,8,5],['fat',165,55,'f',5,6,4],['recomp',190,33,'m',5,11,4]];
 (async()=>{const b=await pw.chromium.launch();const c=await b.newContext({viewport:{width:390,height:844}});const pg=await c.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
@@ -21,7 +21,7 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     // a recipe set to cook for fewer and for more days than Shopping
     p.meals.filter(m=>m.rec).forEach((m,i)=>m.cd=i%2?Math.max(1,days-1):days+3);
     // fake store packages and prices for every food (grams, or pieces)
-    const st=SK(),lib=M[st.gk]=M[st.gk]||{};items.forEach(x=>{const k=wmNk(shopNm(x));if(!lib[k])lib[k]={id:'t'+Math.floor(rnd()*1e9),per:isWt(x)?[250,454,680,907][Math.floor(rnd()*4)]:[1,6,12,24][Math.floor(rnd()*4)],u:x.u,pr:Math.round((1+rnd()*9)*100)/100}});
+    const st=SK(),lib=M[st.gk]=M[st.gk]||{};items.forEach(x=>{const k=wmNk(shopNm(x));if(!lib[k])lib[k]={id:'t'+Math.floor(rnd()*1e9),per:isWt(x)?[250,454,680,907][Math.floor(rnd()*4)]:[1,6,12,24][Math.floor(rnd()*4)],u:x.u,pr:Math.round((1+rnd()*9)*100)/100};if(rnd()<0.5){const L=lib[k];L.alt=[{id:'b'+Math.floor(rnd()*1e9),per:L.per*4,u:L.u,pr:Math.round(L.pr*3*100)/100}]}});
     // 1. recipes are whole
     p.meals.filter(m=>m.rec&&MB_R.find(r=>r.n===m.rec.n&&r.rg)).forEach(m=>ok(recServ(m)!=null,tag+': '+m.rec.n+' is not in the recipe ratio: '+m.items.map(x=>x.n+' '+x.q+(x.side?'(side)':'')).join(', ')));
     // 2. day totals = sum of meals; checked-off totals = plan totals
@@ -38,13 +38,73 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
       const pc=bb.parts.reduce((a,q)=>a+q.qty*q.pr,0);ok(near(bb.cost,pc,0.005),tag+': '+s.n+' cost '+bb.cost+' ≠ packages '+pc);lt+=buyCost(p.shop,s.key,s.n,s.u,need)});
     ok(near(lt,sl.reduce((a,s)=>a+bb2(s),0),0.01),tag+': list cost mismatch');function bb2(s){const l=wmGet(p.shop,s.key,s.n);return wmBuy(l,s.q*days,s.u,s.n).cost}
     // 5. cost per day = Σ food × its unit price
-    const pc=planCost(p).t,pc2=items.reduce((a,x)=>a+unitPrice(p.shop,shopKey(x),shopNm(x),x.u)*buyQ(x),0);ok(near(pc,pc2,0.01),tag+': cost/day '+pc+' ≠ '+pc2);
+    const N=shopNeed(p),pc=planCost(p).t,pc2=items.reduce((a,x)=>a+unitPrice(p.shop,shopKey(x),shopNm(x),x.u,N.get(shopKey(x)))*buyQ(x),0);ok(near(pc,pc2,0.01),tag+': cost/day '+pc+' ≠ '+pc2);
+    ok(lt>=pc*days-0.01,tag+': list $'+lt.toFixed(2)+' is less than '+days+' days × $'+pc.toFixed(2)+'/day');
     // 6. Cook for N days = daily × N, in the recipe card
     p.meals.filter(m=>m.rec&&m.items.length).forEach(m=>{const h=recCook(p,m,()=>1).replace(/<[^>]+>/g,' ');m.items.forEach(x=>{const t=(+x.q||0)*m.cd;ok(h.includes(cookAmt(x,t)),tag+': Cook for '+m.cd+' days '+x.n+' missing '+cookAmt(x,t))})});
     // 7. food labels: calories ≈ 4P + 4C + 9F (a note, not a failure: fiber and rounding make labels differ)
     items.forEach(x=>{const m=4*x.p+4*x.c+9*x.f;if(x.cal>40&&Math.abs(m-x.cal)/x.cal>0.2)R.notes.push(x.n+': '+x.cal+' cal vs '+Math.round(m)+' from macros')});
     // 8. the plan lands near its goal
     const g=p.goal;R.notes.push(tag+': plan '+Math.round(T.cal)+' cal '+Math.round(T.p)+'P '+Math.round(T.c)+'C '+Math.round(T.f)+'F vs goal '+g.cal+' '+g.p+'P '+g.c+'C '+g.f+'F');
-  }));R.notes=[...new Set(R.notes)];return R})()`),PROFILES);
+  }));
+  // a plan like Dawson's: build muscle ~3,150 cal, cottage cheese pancake breakfast, Shopping 2 / 14 / 30 days, the recipe's Cook-for below and above
+  // Shopping. Checks what the screens SAY: Shopping header, every row, "Why this much", the Meals cost card and the recipe card.
+  {mbStart();Object.assign(MB,{goal:'muscle',w:185,age:24,sex:'m',ft:6,inch:0,meals:4,act:'1.725',step:5});MB.tg=mbTargets();MB.pick={};
+   mbSlots().forEach((s2,i)=>{const L=mbOpts(i);const j=L.findIndex(o=>o.r&&o.r.n==='Fluffy Cottage Cheese Pancakes');MB.pick[i]=i===0&&j>=0?j:Math.floor(rnd()*Math.min(L.length,6))});mbMake();
+   const p=curPlan(),items=allItems(p),st=SK(),lib=M[st.gk]=M[st.gk]||{};items.forEach(x=>{const k=wmNk(shopNm(x));if(!lib[k])lib[k]={id:'d'+Math.floor(rnd()*1e9),per:isWt(x)?680:12,u:x.u,pr:2.97,alt:[{id:'e'+Math.floor(rnd()*1e9),per:isWt(x)?2268:36,u:x.u,pr:7.48}]}});
+   const txt=h=>h.replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' '),num=v=>+String(v).replace(/[$,]/g,'');
+   const bm=p.meals.find(m=>m.rec);ok(!!bm,'Dawson plan: no pancake meal');
+   [2,14,30].forEach(days=>[1,2,days+5].forEach(cd=>{p.shop.days=days;if(bm)bm.cd=cd;const tag='Dawson plan '+days+' days, Cook for '+cd+': ';
+     const h=txt(shopHtml(p)),sl=shopList(p),N=shopNeed(p),lt=sl.reduce((a,e)=>a+buyCost(p.shop,e.key,e.n,e.u,e.q*days),0),pc=planCost(p).t;
+     const m1=h.match(/This list ≈ \\$([\\d,.]+)/),m2=h.match(/you eat ≈ \\$([\\d,.]+)\\/day · \\$([\\d,.]+)\\/month/);
+     ok(m1&&Math.abs(num(m1[1])-lt)<0.006,tag+'header list $'+(m1&&m1[1])+' vs '+lt.toFixed(2));ok(m2&&Math.abs(num(m2[1])-pc)<0.006,tag+'header per day $'+(m2&&m2[1])+' vs '+pc.toFixed(2));
+     ok(m2&&Math.abs(num(m2[2])-Math.round(pc*DPM))<0.006,tag+'header per month');ok(lt>=pc*days-0.01,tag+'list $'+lt.toFixed(2)+' < '+days+' days × $'+pc.toFixed(2));
+     ok(!/×1 days|\\b1 days\\b/.test(h),tag+'says "1 days"');
+     sl.forEach(e=>{const t=e.q*days,shown=fmt(e.u==='g'&&t>=454?Math.round(t):t);ok(h.includes(shown+' '),tag+e.n+' row amount '+shown+' not shown');
+       const dd=Math.max(days,bm&&bm.items.some(x=>shopKey(x)===e.key)?cd:0);const want=bm&&bm.items.some(x=>shopKey(x)===e.key)&&dd>days?null:null})
+     // cottage cheese: daily × max(days, cook days), in whole tubs
+     const cx=bm&&bm.items.find(x=>/cottage/i.test(x.n));if(cx){const need=cx.q*Math.max(days,cd),e=sl.find(z=>z.key===shopKey(cx));ok(e&&near(e.q*days,need,0.01),tag+'cottage cheese '+(e&&e.q*days)+' vs '+need);
+       const bb=wmBuy(wmGet(p.shop,e.key,e.n),need,e.u,e.n);ok(bb.have>=need&&bb.have-need<Math.max(...bb.parts.map(q=>q.per)),tag+'cottage cheese packages '+bb.have+' for '+need)}
+     // Meals cost card agrees with Shopping
+     const r={plan:p.id,eaten:{},extras:[]},ch=txt(costHtml(p,r,()=>1)),pm=ch.match(/Plan \\/ day \\$([\\d,.]+)/),mm=ch.match(/Per month \\$([\\d,.]+)/);
+     ok(pm&&Math.abs(num(pm[1])-pc)<0.006,tag+'Meals card per day $'+(pm&&pm[1])+' vs Shopping $'+pc.toFixed(2));ok(mm&&m2&&num(mm[1])===num(m2[2]),tag+'Meals card per month '+(mm&&mm[1])+' vs Shopping '+(m2&&m2[2]));
+     // recipe card: Cook-for amounts and "N× the recipe"
+     if(bm){const rh=txt(recHtml(bm.rec,p,bm,()=>1)),sv=recServ(bm),R0=MB_R.find(z=>z.n===bm.rec.n);ok(sv!=null,tag+'pancakes not whole');
+       bm.items.forEach(x=>ok(rh.includes(cookAmt(x,(+x.q||0)*cd)),tag+'recipe card '+x.n+' × '+cd));
+       const mx=rh.match(/That's ([\\d.]+)× the recipe/);ok(mx&&Math.abs(+mx[1]-sv*cd/R0.sv)<0.006,tag+'× the recipe '+(mx&&mx[1])+' vs '+(sv*cd/R0.sv).toFixed(2));
+       ok(!/\\b1 days\\b/.test(rh),tag+'recipe card says "1 days"')}
+   }))}
+  // Meals day view: each meal header = the rows under it; ring "of N cal" = checked-off food; Home food card agrees; nutrients plan view counts every food once
+  {const p=curPlan(),items=allItems(p);mDate=todayIso;M.balance=true;const r=M.days[todayIso]={plan:p.id,eaten:{},extras:[]};
+   items.forEach((x,i)=>{if(i%3===0)r.eaten[x.id]=i%6===0?1.5:1});const sk=items.find((x,i)=>i%3===1);if(sk)(r.gs=r.gs||{})[sk.id]=1;
+   r.extras.push({id:'x1',n:'Protein bar',q:1,u:'bar',cal:200,p:20,c:22,f:7});const txt=h=>h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' '),num=v=>+String(v).replace(/,/g,'');
+   const H=dayHtml(p),doc=new DOMParser().parseFromString('<div>'+H+'</div>','text/html');let hsum=0;
+   doc.querySelectorAll('.meal[data-meal]').forEach(md=>{const hd=md.querySelector('.mh span');const mt=hd&&hd.textContent.match(/· ([\\d,.]+) cal/);if(!mt)return;const hc=num(mt[1]);hsum+=hc;
+     let rs=0;md.querySelectorAll(':scope > .fi').forEach(fi=>{const m2=fi.textContent.match(/([\\d,.]+) cal ·/);if(m2&&!fi.classList.contains('skp'))rs+=num(m2[1])});
+     ok(Math.abs(hc-rs)<=0.11*Math.max(1,md.querySelectorAll(':scope > .fi').length),'Day view: '+md.querySelector('h3').textContent+' header '+hc+' cal ≠ rows '+rs.toFixed(1))});
+   const pj=projDay(p,r,dayGoal(p,todayIso).g).tot.cal;ok(Math.abs(hsum+200-pj)<=1,'Day view: meal headers + extras '+(hsum+200).toFixed(1)+' ≠ end-of-day '+pj.toFixed(1));
+   const ate=eatenTotals(p,r),rm=txt(H).match(/([\\d,]+) of ([\\d,]+) cal/);ok(rm&&num(rm[1])===Math.round(ate.cal),'Day view ring '+(rm&&rm[1])+' ≠ eaten '+Math.round(ate.cal));
+   const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),hl=hm.match(/([\\d,]+) cal (left|over)/),g=dayGoal(p,todayIso).g;ok(hl&&num(hl[1])===Math.abs(Math.round(g.cal-ate.cal)),'Home food card '+(hl&&hl[0])+' vs '+Math.round(g.cal-ate.cal));
+   const ne=nutSum(eatenList(p,r));ok(Math.abs(ne.kcal-ate.cal)<0.5,'Nutrients eaten calories '+ne.kcal.toFixed(1)+' ≠ eaten '+ate.cal.toFixed(1));
+   const ns=nutSum(planList(p));ok(Math.abs(ns.kcal-addUp(items).cal)<0.5,'Nutrients plan calories '+ns.kcal.toFixed(1)+' ≠ plan '+addUp(items).cal.toFixed(1));
+   // weight: the 7-day average number = the last point of the 7-day line
+   S.bw=[];for(let i=40;i>=0;i-=(i%9===0?4:1)){const d=new Date(today);d.setDate(d.getDate()-i);S.bw.push({date:iso(d),w:180+Math.sin(i)*2-i*0.05})}
+   const sm=smooth(bwSorted());ok(Math.abs(sm[sm.length-1].w-avgW())<1e-9,'Weight: 7-day average '+avgW()+' ≠ chart line '+sm[sm.length-1].w);
+   // workouts: Home "N of M done" = exercises the workout tab shows as done (all sets with weight and reps; stretches by their check)
+   {const keep=JSON.stringify({lib:S.lib,mob:S.mobDone||null,plan:S.plan});
+    ['Bench Press','Barbell Row','Bicep Curl','Back Squat','Cat-Cow Stretch'].forEach(n=>{S.lib[n]={sets:blankSets(),log:[],real:true}});
+    S.plan[todayKey]={ex:['Bench Press','Barbell Row','Bicep Curl','Back Squat','Cat-Cow Stretch']};
+    let L=[];try{L=shownList(todayKey,todayIso)}catch(e){}
+    if(L.length){let want=0;
+     L.forEach((n,i)=>{const ex=S.lib[n];if(!ex)return;if(ex.mob||isMob(n)){if(i%2===1){S.mobDone=S.mobDone||{};(S.mobDone[todayIso]=S.mobDone[todayIso]||{})[n]=1;want++}return}
+       const k=ex.sets.length,full=i%3===0,part=i%3===1;if(!full&&!part)return;ex.log=ex.log||[];
+       ex.log.push({date:todayIso,w:ex.sets.map((_,j)=>full||j===0?'100':''),r:ex.sets.map((_,j)=>full||j===0?'8':'')});if(full||k===1)want++});
+     const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),dm=hm.match(/(\\d+) of (\\d+) done/),all=/All done/.test(hm);
+     ok(all?want===L.length:want===0?!dm:(dm&&+dm[1]===want&&+dm[2]===L.length),'Home workout card '+(dm?dm[0]:all?'All done':'none')+' vs '+want+' of '+L.length+' done');
+     ok(L.filter(n=>exState(n,todayIso).st==='done').length===want,'Workout tab done count vs logged sets');
+     }
+    else R.fail.push('Workout check: no exercises shown');const o=JSON.parse(keep);S.lib=o.lib;S.mobDone=o.mob||undefined;S.plan=o.plan}
+   delete M.days[todayIso]}
+  R.notes=[...new Set(R.notes)];return R})()`),PROFILES);
   console.log(`Checks passed: ${res.pass}\nChecks failed: ${res.fail.length}`);res.fail.forEach(f=>console.log('  ✗ '+f));console.log('Notes:');res.notes.forEach(n=>console.log('  · '+n));
   if(errs.length)console.log('Page errors:',errs);await b.close();process.exit(res.fail.length||errs.length?1:0)})();

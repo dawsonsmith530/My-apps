@@ -1625,7 +1625,7 @@ function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st
   return''}
 // ---- focus mode: the next exercise is open, the rest show just their name until you get to them ----
 const focDate=()=>S.visit&&S.visit.day===sel?S.visit.date:todayIso;
-function exState(n){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=focDate();
+function exState(n,dd){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=dd||focDate();
   if(ex.mob||isMob(n))return{st:((S.mobDone||{})[d]||{})[n]?'done':'todo'};
   const ok=v=>v!==''&&v!=null,k=ex.sets.length,LL=(ex.log||[]).filter(x=>x.date===d),L=LL.length?{w:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.w||[])[j]));return e?e.w[j]:''}),r:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.r||[])[j]));return e?e.r[j]:''})}:null;
   if(!L)return{st:'todo',ds:ex.sets.map(()=>false)};const ds=ex.sets.map((_,j)=>ok((L.w||[])[j])&&ok((L.r||[])[j])),nd=ds.filter(Boolean).length;
@@ -2259,10 +2259,12 @@ function dayHtml(p){
   const ids=ideas(M.balance?gap:rem);
   if(rem.cal<60)h+=mascotCard(dayPick(LINES.fuel,mDate),'fuel');
   else if(ids.length&&(!M.balance||gap.cal>=60))h+=`<div class="meal"><div class="mh"><h3>💡 Ideas ${M.balance?`to close the ${fmt(Math.round(gap.cal))} cal gap`:"for what's left"}</h3></div>${ids.map(x=>`<div class="fi" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${esc(amt(x))} · ${macLine(x)}</small></div><button class="btn sm" data-act="addidea" data-n="${esc(x.n)}">Add</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These use typical label numbers, so check your packages.</p></div>`;
-  h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items.filter(x=>!skipOf(r,x)).map(x=>mSwap(r,x)||{...x,k:1-skipPart(r,x)})),all=done&&m.items.every(x=>r.eaten[x.id]||skipOf(r,x));
+  // what a row shows: a checked-off food as it was saved when you ate it (r.snap) × how much; otherwise today's amount after auto-adjust
+  const shown=x=>{const sw=mSwap(r,x);if(sw)return skipOf(r,x)&&!r.eaten[x.id]?null:{...sw,k:r.eaten[x.id]||1};if(skipOf(r,x)&&!r.eaten[x.id])return null;const f=F(x.id),b=(r.eaten[x.id]&&r.snap&&r.snap[x.id])||x;return{...b,q:(+b.q||0)*f,cal:(+b.cal||0)*f,p:(+b.p||0)*f,c:(+b.c||0)*f,f:(+b.f||0)*f}};
+  h+=p.meals.map(m=>{const done=m.items.filter(x=>r.eaten[x.id]).length,t=addUp(m.items.map(shown).filter(Boolean)),all=done&&m.items.every(x=>r.eaten[x.id]||skipOf(r,x));
     return`<div class="meal" data-meal="${m.id}"><div class="mh"><h3>${esc(m.n)}</h3><span>${m.items.length?`${done}/${m.items.length} · ${fmt(t.cal)} cal${DC.by[m.id]&&DC.by[m.id].t>0?` · ${DC.by[m.id].miss?'~':''}${money(DC.by[m.id].t)}`:''}`:'No foods yet'}</span>${m.items.length&&!done?`<button class="btn sm" data-act="mealskip">${m.items.every(x=>skipOf(r,x))?'Undo skip':'Skip'}</button>`:''}${m.items.length?`<button class="btn sm" data-act="mealall">${all?'Clear':'All'}</button>`:''}</div>${m.bt&&+m.bt.n>0&&m.items.length?batchLine(p,m,F):''}${m.rec?recHtml(m.rec,p,m,F):''}${!m.bt&&m.rec&&m.rec.mp&&m.items.length?`<button class="lnk btset" data-act="batch">🥘 Cooking this as a batch? See how much to eat each day</button>`:''}
     ${m.items.map(x=>{if(skipOf(r,x)&&!r.eaten[x.id])return`<div class="fi skp" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="false" aria-label="Ate ${esc(x.n)} anyway">✓</button><div class="fn"><b style="text-decoration:line-through;opacity:.55">${esc((mSwap(r,x)||x).n)}</b><small class="swl">Didn't eat it · not counted <button class="lnk" data-act="unskip">Undo</button></small></div></div>`;const sw=mSwap(r,x);if(sw){const k=r.eaten[x.id];return`<div class="fi swp${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(sw.n)}">✓</button><div class="fn"><b>${esc(sw.n)}</b><small>${sw.amt?esc(sw.amt)+' · ':''}${macLine(sw)}</small><small class="swl">${sw.rot?`🐟 ${x.rot?x.rot.days.join(' & '):''} rotation · normally ${esc(x.n.split(',')[0])} <button class="lnk" data-act="unswap">Not today</button>`:`↺ Swapped for today · was ${esc(x.n)} <button class="lnk" data-act="unswap">Undo swap</button> · <button class="lnk" data-act="cheapit">🛒 Cheapest</button>`}</small></div>${k?'':`<button class="ico nob" data-act="noeat" aria-label="Didn't eat ${esc(sw.n)}">✕</button>`}<button class="ico swb" data-act="swapit" aria-label="Swap ${esc(x.n)} for today">⇄</button></div>`}
-      const k=r.eaten[x.id],f=F(x.id),sx={cal:x.cal*f,p:x.p*f,c:x.c*f,f:x.f*f},am=f===1?esc(amt(x)):f===0?'skip today':esc(amt({...x,q:Math.round(x.q*f*10)/10}));
+      const k=r.eaten[x.id],f=F(x.id),sx=shown(x)||{cal:0,p:0,c:0,f:0},b0=(k&&r.snap&&r.snap[x.id])||x,am=f===1&&b0===x?esc(amt(x)):f===0?'skip today':esc(amt({...x,q:Math.round(sx.q*10)/10}));
       return`<div class="fi${k?' on':''}" data-id="${x.id}"><button class="chk" data-act="tog" aria-pressed="${!!k}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${x.brand?`<small style="display:block">🛒 ${esc(x.brand)}</small>`:''}<small>${am}${x.st?` <span class="stw">${x.st}</span>`:''} · ${macLine(sx)}</small>${x.rot?`<small class="swl">🐟 ${esc(x.rot.food.n)} on ${x.rot.days.join(' & ')} <button class="lnk" data-act="rotoff">Stop rotating</button></small>`:''}${skipPart(r,x)>0?`<small class="swl">${fmt(Math.round(x.q*skipPart(r,x)*10)/10)} skipped today <button class="lnk" data-act="unskip">Bring it back</button></small>`:''}${x.sk&&STATE[x.sk]&&isWt(x)?`<span class="stt" role="group" aria-label="Weighed">${stNames(x.sk).map(k=>`<button data-act="state" data-st="${k}" aria-pressed="${x.st===k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</span>`:''}</div>${isCount(x)?`<button class="qtyb" data-act="qty" aria-label="How many ${esc(unitLabel(x.u,2))}: ${fmt(x.q)}"><small>Qty</small> ${fmt(x.q)}</button>`:''}${k?'':`<button class="ico nob" data-act="noeat" aria-label="Didn't eat ${esc(x.n)}">✕</button>`}<button class="ico swb" data-act="swapit" aria-label="Swap ${esc(x.n)} for today">⇄</button></div>`}).join('')}<button class="lnk mswl" data-act="mswap">⇄ ${m.items.length?'Swap this meal':'Pick a meal'}</button></div>`}).join('');
   h+=`<div class="meal"><div class="mh"><h3>➕ Other food</h3></div>${(r.extras||[]).map(x=>x.planned?`<div class="fi${x.ate?' on':''}" data-x="${x.id}" style="cursor:default"><button class="chk" data-act="xtog" aria-pressed="${!!x.ate}" aria-label="Ate ${esc(x.n)}">✓</button><div class="fn"><b>${x.treat?'🍦 ':''}${esc(x.n)}</b><small>${x.amt?esc(x.amt)+' · ':''}${macLine(x)}</small><small class="swl">${x.treat?'Planned treat':'Planned'} <button class="lnk" data-act="untreat">Undo${x.undo?' and bring back what I skipped':''}</button></small></div></div>`
       :`<div class="fi on" data-x="${x.id}" style="cursor:default"><div class="fn"><b>${esc(x.n)}</b><small>${x.amt?esc(x.amt)+' · ':''}${macLine(x)}</small></div><button class="ico" data-act="delx" aria-label="Remove ${esc(x.n)}">×</button></div>`).join('')}
@@ -3058,19 +3060,23 @@ const DPM=30.4,money=v=>v==null?'':'$'+(v>=0.995||v===0?v.toFixed(2):v>=0.1?v.to
 const upMoney=v=>v==null?'':v>=0.01&&v<1?'$'+v.toFixed(3):money(v);
 const shopNm=x=>x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),shopKey=x=>(x.n+'|'+x.u).toLowerCase();
 // $ for one unit (1 g, 1 slice…) of a food, or null if there's no price yet
-function unitPrice(s,k,n,u){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,1);if(rg)return rg/453.592*l.ppl;if(!l||!(+l.pr>0))return null;const cnt=!WTU.includes(String(u||'').toLowerCase());
+// need = how much the shopping list buys of it: then the unit price is what those packages cost ÷ what they hold (bulk sizes included),
+// so a day's cost × the days never comes out above the list's total
+function unitPrice(s,k,n,u,need){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,1);if(rg)return rg/453.592*l.ppl;if(!l||!(+l.pr>0))return null;
+  if(need>0){const b=wmBuy(l,need,u,n);if(b&&b.cost!=null&&b.have>0)return b.cost/b.have}const cnt=!WTU.includes(String(u||'').toLowerCase());
   const per=pkgOf(l,n,u).per||(cnt?1:0);return per>0?+l.pr/per:null}
 // what the shopping list actually costs for one food: whole packages × package price, or null without a price
 function buyCost(s,k,n,u,need){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,need);if(rg)return rg/453.592*l.ppl;return l&&+l.pr>0?wmBuy(l,need,u,n).cost:null}
-const itemCost=(s,x,q)=>{const pu=unitPrice(s,shopKey(x),shopNm(x),x.u);return pu==null?null:pu*(q??buyQ(x))};
+const shopNeed=p=>{const D=Math.max(1,+p.shop.days||7);return new Map(shopList(p).map(e=>[e.key,e.q*D]))};
+const itemCost=(s,x,q,N)=>{const pu=unitPrice(s,shopKey(x),shopNm(x),x.u,N&&N.get(shopKey(x)));return pu==null?null:pu*(q??buyQ(x))};
 // a today-only swap: priced if that food has a price (by grams when known, otherwise by its own amount)
 function swapCost(s,w){if(!w)return null;const g=+w.g>0?unitPrice(s,(w.n+'|g').toLowerCase(),w.n,'g'):null;if(g!=null)return g*w.g;
   if(w.pq>0&&w.pu){const u=w.pu,pu=unitPrice(s,(w.n+'|'+u).toLowerCase(),w.n,u);if(pu!=null)return pu*w.pq}return null}
 // what the plan costs on a normal day (permanent swaps are already in the plan)
-function planCost(p){let t=0,miss=[];allItems(p).filter(x=>+x.q>0).flatMap(x=>x.rot?[{x,k:(7-x.rot.days.length)/7},{x:x.rot.food,k:x.rot.days.length/7}]:[{x,k:1}]).forEach(({x,k})=>{if(!(+x.q>0)||!(k>0))return;const c=itemCost(p.shop,x);if(c==null)miss.push(x.n);else t+=c*k});return{t,miss:[...new Set(miss)]}}
+function planCost(p){let t=0,miss=[];const N=shopNeed(p);allItems(p).filter(x=>+x.q>0).flatMap(x=>x.rot?[{x,k:(7-x.rot.days.length)/7},{x:x.rot.food,k:x.rot.days.length/7}]:[{x,k:1}]).forEach(({x,k})=>{if(!(+x.q>0)||!(k>0))return;const c=itemCost(p.shop,x,undefined,N);if(c==null)miss.push(x.n);else t+=c*k});return{t,miss:[...new Set(miss)]}}
 // today's cost: skips come off, today's swaps use the swapped food, auto-adjusted amounts count as they'll be eaten
-function dayCost(p,r,F){let t=0,miss=[],by={};p.meals.forEach(m=>{let mt=0,mm=0;m.items.forEach(x=>{if(!(+x.q>0))return;const sw=mSwap(r,x);let c;
-    if(sw){if(skipOf(r,x)&&!r.eaten[x.id])return;c=swapCost(p.shop,sw);if(c==null)miss.push(sw.n)}else{const f=F(x.id);if(!(f>0))return;c=itemCost(p.shop,x,buyQ(x)*f);if(c==null)miss.push(x.n)}
+function dayCost(p,r,F){let t=0,miss=[],by={};const N=shopNeed(p);p.meals.forEach(m=>{let mt=0,mm=0;m.items.forEach(x=>{if(!(+x.q>0))return;const sw=mSwap(r,x);let c;
+    if(sw){if(skipOf(r,x)&&!r.eaten[x.id])return;c=swapCost(p.shop,sw);if(c==null)miss.push(sw.n)}else{const f=F(x.id);if(!(f>0))return;c=itemCost(p.shop,x,buyQ(x)*f,N);if(c==null)miss.push(x.n)}
     if(c!=null){t+=c;mt+=c}else mm++});by[m.id]={t:mt,miss:mm}});return{t,miss,by}}
 function costHtml(p,r,F){const d=dayCost(p,r,F),pc=planCost(p),any=allItems(p).some(x=>unitPrice(p.shop,shopKey(x),shopNm(x),x.u)!=null);
   if(!any)return`<p class="note" style="margin:4px 2px 10px">💵 Add prices to your store links in Shopping (🔗) to see what each meal, day and month costs.</p>`;
@@ -3128,7 +3134,7 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     <div class="pchips ddays" role="group" aria-label="Days of food">${[3,5,7,14].map(n=>`<button data-act="dset" data-n="${n}" aria-pressed="${d===n}">${n} day${n===1?'':'s'}</button>`).join('')}</div>${p.meals.some(m=>m.cd>d&&m.items.length)?`<p class="note" style="margin:0 2px 8px">Recipes you set to cook for more days than this (📖 → Cook for) buy for their own days below.</p>`:''}<div class="meal">`;
   const sl=shopList(p),linked=[...sl.filter(x=>!s.done[x.key]).flatMap(x=>{const l=wmGet(s,x.key,x.n);if(!l)return[];const b=wmBuy(l,x.q*d,x.u,x.n),many=b.parts.length>1||!b.parts[0].main;
     return b.parts.map(p=>({k:wmPk(x.key,p),n:many?`${x.n.split(',')[0]} (${fmt(p.per)} ${WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',p.per)})`:x.n,id:p.id,qty:p.qty}))}),...s.extra.filter(x=>!x.done).map(x=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&{k:'x:'+x.id,n:x.n,id:l.id,qty:l.qty||1}})].filter(Boolean),unl=sl.filter(x=>!s.done[x.key]&&!wmGet(s,x.key,x.n)).length+s.extra.filter(x=>!x.done&&!wmGet(s,'x:'+x.id,x.n)).length;
-  const upOf=x=>unitPrice(s,x.key,x.n,x.u),uw=x=>WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',1);
+  const upOf=x=>unitPrice(s,x.key,x.n,x.u,x.q*d),uw=x=>WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',1);
   const bc=x=>buyCost(s,x.key,x.n,x.u,x.q*d);
   let lt=0,ln=0,lm=0;sl.filter(x=>!s.done[x.key]).forEach(x=>{const c=bc(x);if(c==null)lm++;else{lt+=c;ln++}});
   s.extra.filter(x=>!x.done).forEach(x=>{const l=wmGet(s,'x:'+x.id,x.n);if(l&&+l.pr>0){lt+=l.pr*(l.qty||1);ln++}else lm++});
@@ -3855,7 +3861,7 @@ function recItem(m,k){const d=FD[k],n=d.n.toLowerCase(),s1=d.n.split(',')[0].toL
   return m.items.find(x=>String(x.n).toLowerCase()===n)||m.items.find(x=>{const xn=String(x.n).toLowerCase();return xn.includes(s1)||(sh.length>3&&xn.includes(sh))})}
 function recServ(m){const R=m&&m.rec&&MB_R.find(r=>r.n===m.rec.n);if(!R||!R.rg)return null;let sv=null;const L=[];
   for(const pt of R.parts){const ro=recRole(R,pt);if(!ro||ro[0]!=='lk'||!(ro[1]>0))continue;const x=recItem(m,pt[1]);if(!x)continue;const d=FD[pt[1]];if(String(x.u||'').toLowerCase()!==String(d.u||'g').toLowerCase())return null;L.push([+x.q||0,ro[1],pt[1]])}
-  if(!L.length)return null;const main=L.reduce((a,b)=>b[1]*mbRate(b[2],0)>a[1]*mbRate(a[2],0)?b:a);sv=main[0]/main[1];if(!(sv>0))return null;
+  if(!L.length)return null;const cw=k=>mbRate(k,0)||0.01;sv=L.reduce((a,[q,b,k])=>a+q*cw(k),0)/L.reduce((a,[q,b,k])=>a+b*cw(k),0);if(!(sv>0))return null;   // calorie-weighted, so one rounded piece count can't skew it
   const ok=v=>L.every(([q,b,k])=>{const t=b*v,step=t>=9.5?1:t>=0.95?0.1:0.01;return Math.abs(q-t)<=Math.max(step*0.6,t*0.04)});const r=Math.round(sv*20)/20;return r>0&&ok(r)?r:ok(sv)?sv:null}
 ['b','m','s'].forEach(ty=>{const q=MB_R.filter(r=>r.ty===ty&&!r.mp),b=MB_R.filter(r=>r.ty===ty&&r.mp),L=[];
   for(let i=0;i<Math.max(q.length,b.length);i++){if(q[i])L.push(q[i]);if(b[i])L.push(b[i])}
@@ -4854,7 +4860,7 @@ loadEx().catch(()=>{});
 // ---------- workout timer: starts the first time you tap into a set today; keeps running while the app is closed,
 // but if FORM is away more than 5 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
 const tmr=()=>{const v=S.wt;return v&&v.t0&&v.date===todayIso?v:null};
-const todayAllDone=()=>{try{const L=shownList(todayKey,todayIso);return L.length>0&&L.every(n=>exState(n).st==='done')}catch(e){return false}};
+const todayAllDone=()=>{try{const L=shownList(todayKey,todayIso);return L.length>0&&L.every(n=>exState(n,todayIso).st==='done')}catch(e){return false}};
 // starts the first time you open or tap any exercise in today's workout, in any order; never if today's workout is already finished
 function tmrStart(){if(sel!==todayKey||S.wtDone===todayIso)return;const w=S.wt;
   if(!w||w.date!==todayIso){if(todayAllDone()){S.wtDone=todayIso;save();return}S.wt={date:todayIso,t0:Date.now()};save();tickTimer()}
@@ -5269,7 +5275,7 @@ function draw(){const n0=$('#exSel').value,d0=series(n0),rm=repMode(n0,d0),d=rm?
   if(d.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2-10}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Log this exercise in two sessions</text><text x="${W/2}" y="${H/2+12}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">to see a trend</text>`;return}
   const p={l:44,r:16,t:18,b:30},ws=d.map(x=>x.w),mn=Math.min(...ws),mx=Math.max(...ws),pad=Math.max((mx-mn)*0.1,rm?1:2.5),lo=rm||mn<0?Math.floor((mn-pad)/(rm?1:5))*(rm?1:5):Math.floor(mn*0.95/5)*5,hi0=0;let hi=rm||mn<0?Math.ceil((mx+pad)/(rm?1:5))*(rm?1:5):Math.ceil(mx*1.03/5)*5;
   const as=!rm&&mn<0&&bwOK(S.lib[n0]);if(as)hi=Math.max(hi,0);const tl=t=>as?(t===0?'BW':t<0?String(-t):'+'+t):t;
-  const X=i=>p.l+i*(W-p.l-p.r)/(d.length-1),Y=v=>p.t+(hi-v)*(H-p.t-p.b)/((hi-lo)||1);
+  const sp=(dayN(d[d.length-1].date)-dayN(d[0].date))||1,X=i=>p.l+(dayN(d[i].date)-dayN(d[0].date))*(W-p.l-p.r)/sp,Y=v=>p.t+(hi-v)*(H-p.t-p.b)/((hi-lo)||1);   // spaced by date, so a 3-week gap looks like one
   svg.innerHTML=[lo,as?Math.round((lo+hi)/10)*5:Math.round((lo+hi)/2),hi].map(t=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="currentColor" opacity=".12"/><text x="${p.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${tl(t)}</text>`).join('')+(as?`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".35" stroke-dasharray="4 4"/><text x="${p.l}" y="12" font-size="11" fill="currentColor" opacity=".6">lb of assistance · up = less help · BW = none</text>`:'')+
    `<polyline points="${d.map((x,i)=>`${X(i).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#5fd38a" stroke-width="3" stroke-linejoin="round"/>`+
    d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.w)}" r="4" fill="#5fd38a"><title>${esc(nice(x.date))}: ${esc(rm?x.w+' reps':bwOK(S.lib[n0])?wTxt(S.lib[n0],x.w):x.w+' lb')}</title></circle>`).join('')+
@@ -5280,7 +5286,8 @@ $('#exSel').addEventListener('change',renderProgress);
 // body weight + road to goal
 let bRange='3m';
 function goalPath(){const b=bwSorted();if(!b.length)return null;const s=b[0],span=dayN(GOALDATE)-dayN(s.date);return{s,at:date=>s.w+(GOALW-s.w)*Math.min(1,Math.max(0,(dayN(date)-dayN(s.date))/span))}}
-function smooth(b){return b.map((x,i)=>{const w=b.slice(Math.max(0,i-6),i+1);return{date:x.date,w:w.reduce((a,y)=>a+y.w,0)/w.length}})}
+// the 7-day average line: each point averages the weigh-ins from that day and the 6 before it (same as the 7-day average number)
+function smooth(b){return b.map(x=>{const d=new Date(x.date+'T12:00');d.setDate(d.getDate()-6);const c=iso(d),w=b.filter(y=>y.date>=c&&y.date<=x.date);return{date:x.date,w:w.reduce((a,y)=>a+(+y.w||0),0)/w.length}})}
 function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath(),wk=Math.max(0.1,dayN(GOALDATE)/7);
   {const ra=$('#v-body [data-r=all]');if(ra)ra.textContent=HASGOAL?'To goal':'All';document.querySelectorAll('#v-body .legend span').forEach(x=>{if(/Goal path/.test(x.textContent))x.hidden=!HASGOAL})}
   $('#bstats').innerHTML=(!HASGOAL?[[A?`${fmt(A)} lb`:'—','7-day average'],[(()=>{const r=longRate();return r==null?'—':`${r>=0?'+':''}${fmt(Math.round(r*10)/10)} lb`})(),'Per week'],['＋','<button class="lnk" data-act="setgoal" type="button">Set a goal weight</button>']]:[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,`Goal · ${goalDateTxt()}`],[A?(Math.abs(GOALW-A)<1?'✓':`${fmt(Math.abs(GOALW-A))} lb`):'—',A&&Math.abs(GOALW-A)<1?'At your goal':`${A&&GOALW<A?'To lose':'To go'} · ${Math.round(wk)} weeks`]]).map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
@@ -5368,11 +5375,11 @@ function renderHome(){const el=$('#home');if(!el)return;
   let h=`<div class="hmtop"><img src="${poseSrc(rest?'rest':'flex')}" alt=""><h2 class="hmg">Good ${hr<12?'morning':hr<17?'afternoon':'evening'}${n?', '+esc(n):''}</h2></div>`;
   if(!S.gymOff&&gymHas())h+=`<button class="hmc hmgym" data-hm="pass"><span class="hmi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9v6M10 9v6M13 9v6M16.5 9v6"/></svg></span><span><b>Gym pass</b><small>Tap to show it at the door</small></span><span class="hmar">›</span></button>`;
   // today's workout
-  const logDates=new Set();Object.values(S.lib||{}).forEach(x=>(x&&x.log||[]).forEach(l=>{if(l&&l.date&&(l.w||[]).some(v=>v!==''&&v!=null))logDates.add(l.date)}));
-  if(!rest){const done=list.filter(x=>((S.lib[x]||{}).log||[]).some(l=>l.date===todayIso&&(l.w||[]).some(v=>v!==''&&v!=null))).length,all=done>=list.length;
+  const logDates=new Set();Object.values(S.lib||{}).forEach(x=>(x&&x.log||[]).forEach(l=>{if(l&&l.date&&(l.w||[]).some(v=>v!==''&&v!=null))logDates.add(l.date)}));Object.entries(S.mobDone||{}).forEach(([d,o])=>{if(o&&Object.values(o).some(Boolean))logDates.add(d)});
+  if(!rest){const XS=list.map(x=>exState(x,todayIso).st),done=XS.filter(v=>v==='done').length,go=XS.some(v=>v!=='todo'),all=done>=list.length;
     h+=`<div class="hmc hmwk"><span class="cap">Today's workout</span><h3>${esc(p.label||FULL[todayKey])}</h3><p class="hmm">${list.length} exercise${list.length>1?'s':''}${mins?` · about ${mins} min`:''}</p>
-      ${done?`<div class="hmbar"><i style="width:${Math.round(done/list.length*100)}%"></i></div><small class="hmp">${all?'All done. Nice work.':`${done} of ${list.length} done`}</small>`:''}
-      <button class="btn pri wide" data-hm="go">${all?'View workout':done?'Keep going':'Start workout'}</button>`}
+      ${go?`<div class="hmbar"><i style="width:${Math.round(done/list.length*100)}%"></i></div><small class="hmp">${all?'All done. Nice work.':`${done} of ${list.length} done`}</small>`:''}
+      <button class="btn pri wide" data-hm="go">${all?'View workout':go?'Keep going':'Start workout'}</button>`}
   else{const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>(S.plan[d]||{ex:[]}).ex.length);
     if(S.go&&S.go.active&&(S.style||'gym')==='gym'&&!S.go.built[todayKey])h+=`<div class="hmc hmwk"><span class="cap">${esc(S.go.name)}</span><h3>Resume building</h3><p class="hmm">Add ${FULL[todayKey]}'s workout as you do it.</p><button class="btn pri wide" data-hm="go">Start ${FULL[todayKey]}'s workout</button>`;
     else h+=`<div class="hmc hmwk"><span class="cap">Today</span><h3>${nx?'Rest day':'No workouts yet'}</h3><p class="hmm">${nx?`Next up: ${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}`:'Set up your weekly plan to get started.'}</p>
