@@ -90,6 +90,20 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
    // weight: the 7-day average number = the last point of the 7-day line
    S.bw=[];for(let i=40;i>=0;i-=(i%9===0?4:1)){const d=new Date(today);d.setDate(d.getDate()-i);S.bw.push({date:iso(d),w:180+Math.sin(i)*2-i*0.05})}
    const sm=smooth(bwSorted());ok(Math.abs(sm[sm.length-1].w-avgW())<1e-9,'Weight: 7-day average '+avgW()+' ≠ chart line '+sm[sm.length-1].w);
+   // workouts: Home "N of M done" = exercises the workout tab shows as done (all sets with weight and reps; stretches by their check)
+   {const keep=JSON.stringify({lib:S.lib,mob:S.mobDone||null,plan:S.plan});
+    ['Bench Press','Barbell Row','Bicep Curl','Back Squat','Cat-Cow Stretch'].forEach(n=>{S.lib[n]={sets:blankSets(),log:[],real:true}});
+    S.plan[todayKey]={ex:['Bench Press','Barbell Row','Bicep Curl','Back Squat','Cat-Cow Stretch']};
+    let L=[];try{L=shownList(todayKey,todayIso)}catch(e){}
+    if(L.length){let want=0;
+     L.forEach((n,i)=>{const ex=S.lib[n];if(!ex)return;if(ex.mob||isMob(n)){if(i%2===1){S.mobDone=S.mobDone||{};(S.mobDone[todayIso]=S.mobDone[todayIso]||{})[n]=1;want++}return}
+       const k=ex.sets.length,full=i%3===0,part=i%3===1;if(!full&&!part)return;ex.log=ex.log||[];
+       ex.log.push({date:todayIso,w:ex.sets.map((_,j)=>full||j===0?'100':''),r:ex.sets.map((_,j)=>full||j===0?'8':'')});if(full||k===1)want++});
+     const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),dm=hm.match(/(\\d+) of (\\d+) done/),all=/All done/.test(hm);
+     ok(all?want===L.length:want===0?!dm:(dm&&+dm[1]===want&&+dm[2]===L.length),'Home workout card '+(dm?dm[0]:all?'All done':'none')+' vs '+want+' of '+L.length+' done');
+     ok(L.filter(n=>exState(n,todayIso).st==='done').length===want,'Workout tab done count vs logged sets');
+     }
+    else R.fail.push('Workout check: no exercises shown');const o=JSON.parse(keep);S.lib=o.lib;S.mobDone=o.mob||undefined;S.plan=o.plan}
    delete M.days[todayIso]}
   R.notes=[...new Set(R.notes)];return R})()`),PROFILES);
   console.log(`Checks passed: ${res.pass}\nChecks failed: ${res.fail.length}`);res.fail.forEach(f=>console.log('  ✗ '+f));console.log('Notes:');res.notes.forEach(n=>console.log('  · '+n));

@@ -1625,7 +1625,7 @@ function sciBanner(){if(S.style!=='p:sci'||!S.sci)return'';const g=S.sci.goal,st
   return''}
 // ---- focus mode: the next exercise is open, the rest show just their name until you get to them ----
 const focDate=()=>S.visit&&S.visit.day===sel?S.visit.date:todayIso;
-function exState(n){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=focDate();
+function exState(n,dd){const ex=S.lib[n];if(!ex)return{st:'todo'};const d=dd||focDate();
   if(ex.mob||isMob(n))return{st:((S.mobDone||{})[d]||{})[n]?'done':'todo'};
   const ok=v=>v!==''&&v!=null,k=ex.sets.length,LL=(ex.log||[]).filter(x=>x.date===d),L=LL.length?{w:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.w||[])[j]));return e?e.w[j]:''}),r:ex.sets.map((_,j)=>{const e=[...LL].reverse().find(x=>ok((x.r||[])[j]));return e?e.r[j]:''})}:null;
   if(!L)return{st:'todo',ds:ex.sets.map(()=>false)};const ds=ex.sets.map((_,j)=>ok((L.w||[])[j])&&ok((L.r||[])[j])),nd=ds.filter(Boolean).length;
@@ -4860,7 +4860,7 @@ loadEx().catch(()=>{});
 // ---------- workout timer: starts the first time you tap into a set today; keeps running while the app is closed,
 // but if FORM is away more than 5 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
 const tmr=()=>{const v=S.wt;return v&&v.t0&&v.date===todayIso?v:null};
-const todayAllDone=()=>{try{const L=shownList(todayKey,todayIso);return L.length>0&&L.every(n=>exState(n).st==='done')}catch(e){return false}};
+const todayAllDone=()=>{try{const L=shownList(todayKey,todayIso);return L.length>0&&L.every(n=>exState(n,todayIso).st==='done')}catch(e){return false}};
 // starts the first time you open or tap any exercise in today's workout, in any order; never if today's workout is already finished
 function tmrStart(){if(sel!==todayKey||S.wtDone===todayIso)return;const w=S.wt;
   if(!w||w.date!==todayIso){if(todayAllDone()){S.wtDone=todayIso;save();return}S.wt={date:todayIso,t0:Date.now()};save();tickTimer()}
@@ -5375,11 +5375,11 @@ function renderHome(){const el=$('#home');if(!el)return;
   let h=`<div class="hmtop"><img src="${poseSrc(rest?'rest':'flex')}" alt=""><h2 class="hmg">Good ${hr<12?'morning':hr<17?'afternoon':'evening'}${n?', '+esc(n):''}</h2></div>`;
   if(!S.gymOff&&gymHas())h+=`<button class="hmc hmgym" data-hm="pass"><span class="hmi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9v6M10 9v6M13 9v6M16.5 9v6"/></svg></span><span><b>Gym pass</b><small>Tap to show it at the door</small></span><span class="hmar">›</span></button>`;
   // today's workout
-  const logDates=new Set();Object.values(S.lib||{}).forEach(x=>(x&&x.log||[]).forEach(l=>{if(l&&l.date&&(l.w||[]).some(v=>v!==''&&v!=null))logDates.add(l.date)}));
-  if(!rest){const done=list.filter(x=>((S.lib[x]||{}).log||[]).some(l=>l.date===todayIso&&(l.w||[]).some(v=>v!==''&&v!=null))).length,all=done>=list.length;
+  const logDates=new Set();Object.values(S.lib||{}).forEach(x=>(x&&x.log||[]).forEach(l=>{if(l&&l.date&&(l.w||[]).some(v=>v!==''&&v!=null))logDates.add(l.date)}));Object.entries(S.mobDone||{}).forEach(([d,o])=>{if(o&&Object.values(o).some(Boolean))logDates.add(d)});
+  if(!rest){const XS=list.map(x=>exState(x,todayIso).st),done=XS.filter(v=>v==='done').length,go=XS.some(v=>v!=='todo'),all=done>=list.length;
     h+=`<div class="hmc hmwk"><span class="cap">Today's workout</span><h3>${esc(p.label||FULL[todayKey])}</h3><p class="hmm">${list.length} exercise${list.length>1?'s':''}${mins?` · about ${mins} min`:''}</p>
-      ${done?`<div class="hmbar"><i style="width:${Math.round(done/list.length*100)}%"></i></div><small class="hmp">${all?'All done. Nice work.':`${done} of ${list.length} done`}</small>`:''}
-      <button class="btn pri wide" data-hm="go">${all?'View workout':done?'Keep going':'Start workout'}</button>`}
+      ${go?`<div class="hmbar"><i style="width:${Math.round(done/list.length*100)}%"></i></div><small class="hmp">${all?'All done. Nice work.':`${done} of ${list.length} done`}</small>`:''}
+      <button class="btn pri wide" data-hm="go">${all?'View workout':go?'Keep going':'Start workout'}</button>`}
   else{const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>(S.plan[d]||{ex:[]}).ex.length);
     if(S.go&&S.go.active&&(S.style||'gym')==='gym'&&!S.go.built[todayKey])h+=`<div class="hmc hmwk"><span class="cap">${esc(S.go.name)}</span><h3>Resume building</h3><p class="hmm">Add ${FULL[todayKey]}'s workout as you do it.</p><button class="btn pri wide" data-hm="go">Start ${FULL[todayKey]}'s workout</button>`;
     else h+=`<div class="hmc hmwk"><span class="cap">Today</span><h3>${nx?'Rest day':'No workouts yet'}</h3><p class="hmm">${nx?`Next up: ${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}`:'Set up your weekly plan to get started.'}</p>
