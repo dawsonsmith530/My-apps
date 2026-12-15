@@ -1877,7 +1877,7 @@ const it=(n,q,u,cal,p,c,f)=>({id:uid(),n,q,u,cal,p,c,f});
 const NOPL=['g','oz','ml','lb','kg','tbsp','tsp','medium','large','small'];
 const unitLabel=(u,q)=>!u?'':(q!==1&&!NOPL.includes(u)?(/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':/(ch|sh|s|x)$/.test(u)?u+'es':u+'s'):u);
 // grams next to measured amounts (cups, tbsp, tsp) and batter weight for pancakes. Settings → Grams next to cups turns it off.
-const CUP_G=[[/cottage/i,226],[/yogurt/i,245],[/cream/i,238],[/honey/i,340],[/maple/i,322],[/peanut butter/i,258],[/brown sugar/i,213],[/butter/i,227],[/sugar/i,200],[/\boats?\b|oatmeal/i,80],[/flour/i,120],[/rice/i,185],[/cheese/i,113],[/milk/i,245],[/\boil\b/i,218],[/water/i,237]];   // approximate grams in 1 US cup
+const CUP_G=[[/cottage/i,226],[/yogurt/i,245],[/ice cream/i,132],[/buttermilk/i,245],[/cream/i,238],[/honey/i,340],[/maple/i,322],[/peanut butter/i,258],[/brown sugar/i,213],[/butter/i,227],[/sugar/i,200],[/\boats?\b|oatmeal/i,80],[/flour/i,120],[/cooked rice|rice,? cooked/i,158],[/rice/i,185],[/cheese/i,113],[/milk/i,245],[/\boil\b/i,218],[/water/i,237]];   // approximate grams in 1 US cup
 const CUP_UNIT={cup:1,cups:1,tbsp:1/16,tsp:1/48};   // tbsp = cup/16, tsp = cup/48
 const BATTER_G=60;   // ¼ cup of pancake batter, roughly (the recipe's own portion)
 const amt=x=>{const base=`${fmt(x.q)} ${unitLabel(x.u,+x.q)}`.trim();if(S.noGrams)return base;const q=+x.q||0,u=String(x.u||'').toLowerCase(),per=CUP_UNIT[u];
@@ -1922,7 +1922,7 @@ const ST_RE=[[/chicken thigh/i,'thigh'],[/chicken/i,'chicken'],[/salmon/i,'salmo
   [/ground beef|85\s*\/\s*15|lean beef/i,'beef'],[/turkey/i,'turkey'],[/brown rice/i,'brownrice'],[/\brice\b(?!.*cake)/i,'rice'],[/whole.?wheat pasta/i,'wwpasta'],[/pasta|spaghetti|penne|macaroni|noodle/i,'pasta'],
   [/quinoa/i,'quinoa'],[/\boats?\b|oatmeal/i,'oats'],[/lentil/i,'lentils'],[/black beans/i,'beans'],[/sweet potato/i,'sweetpot'],[/potato(?!.*chip)/i,'potato']];
 const stripSt=n=>String(n).replace(/,?\s*\b(raw|dry|uncooked|cooked|baked|boiled|roasted)\b/gi,'').replace(/\s{2,}/g,' ').trim();
-const stKeyOf=n=>{if(/burger|patt|jerky|chip|cake|bar\b|sauce|crisp|cereal|cookie|canned|can\b/i.test(n||''))return null;const m=ST_RE.find(([re])=>re.test(n||''));return m?m[1]:null};
+const stKeyOf=n=>{if(/burger|patt|jerky|chip|cake|bar\b|sauce|crisp|cereal|cookie|canned|can\b|broth|stock\b|bouillon|soup|sausage|nugget|\bmilk\b|flour|bread|seasoning|powder/i.test(n||''))return null;const m=ST_RE.find(([re])=>re.test(n||''));return m?m[1]:null};
 // best guess at how a food was weighed: its name first, then whichever state its calories are closest to
 function stGuess(sk,f,from){const N=stNames(sk),n=(f&&f.n)||'';if(/\b(raw|dry|uncooked)\b/i.test(n))return N[0];if(/\b(cooked|baked|roasted|boiled|grilled|broiled)\b/i.test(n))return'cooked';
   if(from&&from.sk===sk&&from.st)return from.st;const kc=f&&f.per&&f.per.cal;if(kc>0)return N.reduce((b,s)=>Math.abs(STATE[sk][s][0]-kc)<Math.abs(STATE[sk][b][0]-kc)?s:b,N[0]);return N[0]}
@@ -1966,7 +1966,8 @@ function foodSync(){try{const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},WT=['g','oz
     L.forEach(e=>{const x=e.x,B=e.B;let per=null;if(B.b===src.b)per=src;else{const gpp=+x.gpp||0;if(gpp>0&&B.b==='pc'&&src.b==='g'){per={};K.forEach(k=>per[k]=src[k]*gpp)}else if(gpp>0&&B.b==='g'&&src.b==='pc'){per={};K.forEach(k=>per[k]=src[k]/gpp)}}
       if(per&&!same(B,{...per,b:B.b},B.d)){K.forEach(k=>x[k]=Math.round(per[k]*B.d*10)/10);delete x.pu}if(brand&&!x.brand)x.brand=brand});
     R[k]={b:src.b};K.forEach(kk=>R[k][kk]=src[kk])})}catch(e){}}
-const msave=()=>{foodSync();stampM();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
+const stampGoal=()=>{try{const r=M.days&&M.days[todayIso];if(!r)return;const p=planById(r.plan)||planById(M.active)||M.plans[0];if(p&&p.goal)r.g0={pid:p.id,cal:+p.goal.cal||0,p:+p.goal.p||0,c:+p.goal.c||0,f:+p.goal.f||0}}catch(e){}};
+const msave=()=>{foodSync();stampGoal();stampM();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
 if(!M.tidy1){const RN=[[/^dry oats$/i,'Rolled Oats',null,'dry'],[/^tillamook greek yogurt$/i,'Tillamook Greek Yogurt'],[/^frozen fruit$/i,'Frozen Mixed Fruit'],
     [/^grandma sycamore'?s white bread$/i,"Grandma Sycamore's Home-Maid White Bread"],[/^heavy cream$/i,'Heavy Whipping Cream'],[/^85\/15 ground beef/i,'Ground Beef, 85% Lean / 15% Fat','beef','raw'],
     [/^grandma sycamore'?s hamburger buns$/i,"Grandma Sycamore's Home-Maid Hamburger Buns"],[/^ketchup$/i,'Tomato Ketchup'],[/^mustard$/i,'Yellow Mustard'],
@@ -2027,7 +2028,7 @@ const dayN=s=>Math.round((new Date(s+'T12:00')-new Date(todayIso+'T12:00'))/864e
 const bwSorted=()=>[...S.bw].sort((a,c)=>a.date<c.date?-1:1);
 function regress(b){const xs=b.map(x=>dayN(x.date)),ys=b.map(x=>x.w),mx=xs.reduce((a,x)=>a+x,0)/xs.length,my=ys.reduce((a,x)=>a+x,0)/ys.length;
   let nu=0,de=0;xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my);de+=(x-mx)**2});return de?nu/de*7:null}
-const avgW=()=>{const r7=bwSorted().slice(-7);return r7.length?r7.reduce((a,x)=>a+x.w,0)/r7.length:null};
+const avgW=()=>{const b=bwSorted();if(!b.length)return null;const d=new Date(b[b.length-1].date+'T12:00');d.setDate(d.getDate()-6);const cut=iso(d),r7=b.filter(x=>x.date>=cut);return r7.reduce((a,x)=>a+(+x.w||0),0)/r7.length};   // weigh-ins in the 7 days up to your latest one
 const curW=()=>(!S.sample&&avgW())||160;
 // one-time switch to the weight table
 if(M.gain.v!==2&&M.gain.v!==3){M.gain.v=2;M.gain.hist=[];M.gain.last=null;msave()}
@@ -2193,11 +2194,11 @@ function sugDot(){document.querySelectorAll('nav [data-v=meals],nav [data-v=prog
 // same macro goals every day (carb cycling removed Nov 30, 2026)
 // foods you choose to skip (✕, Skip meal, or "didn't have it" on yesterday's check) come off that day's goal, so the rest of the day isn't upsized to make up for them.
 // Skips FORM suggests to make room for a treat or swap (r.skip without r.gs) keep the goal, since those are there to land you on it.
-function dayGoal(p,date){const g={...p.goal},r=typeof M!=='undefined'&&M&&M.days?M.days[date]:null;if(!r||!r.gs)return{g,tag:''};
+function dayGoal(p,date){const r=typeof M!=='undefined'&&M&&M.days?M.days[date]:null,g0=r&&r.g0&&date<todayIso&&r.g0.pid===p.id?r.g0:p.goal,g={cal:g0.cal,p:g0.p,c:g0.c,f:g0.f};if(!r||!r.gs)return{g,tag:''};
   const items=allItems(p);let cut=0;Object.keys(r.gs).forEach(id=>{const x=items.find(y=>y.id===id),sp=x&&!r.eaten[id]?skipPart(r,x):0;if(!sp)return;const f=(r.swap&&r.swap[id])||x;
     ['cal','p','c','f'].forEach(k=>{g[k]=Math.max(0,(+g[k]||0)-(+f[k]||0)*sp)});cut+=(+f.cal||0)*sp});
   ['cal','p','c','f'].forEach(k=>g[k]=Math.round(g[k]));
-  return{g,tag:cut>=1?`Skipped food took ${fmt(Math.round(cut))} cal off today's goal (${fmt(Math.round(p.goal.cal))} planned).`:''}}
+  return{g,tag:cut>=1?`Skipped food took ${fmt(Math.round(cut))} cal off ${date===todayIso?"today's":"this day's"} goal (${fmt(Math.round(g0.cal))} planned).`:''}}
 if(M.gain&&M.gain.cycle){M.gain.cycle=false;msave()}
 function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(x>=0?'+':'')+fmt(x),wl=[...g.waist].sort((a,c)=>a.date<c.date?-1:1).pop();
   let st,act='';
@@ -3052,7 +3053,7 @@ const DPM=30.4,money=v=>v==null?'':'$'+(v>=0.995||v===0?v.toFixed(2):v>=0.1?v.to
 const upMoney=v=>v==null?'':v>=0.01&&v<1?'$'+v.toFixed(3):money(v);
 const shopNm=x=>x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),shopKey=x=>(x.n+'|'+x.u).toLowerCase();
 // $ for one unit (1 g, 1 slice…) of a food, or null if there's no price yet
-function unitPrice(s,k,n,u){const l=wmGet(s,k,n);if(!l||!(+l.pr>0))return null;const cnt=!WTU.includes(String(u||'').toLowerCase());
+function unitPrice(s,k,n,u){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,1);if(rg)return rg/453.592*l.ppl;if(!l||!(+l.pr>0))return null;const cnt=!WTU.includes(String(u||'').toLowerCase());
   const per=pkgOf(l,n,u).per||(cnt?1:0);return per>0?+l.pr/per:null}
 // what the shopping list actually costs for one food: whole packages × package price, or null without a price
 function buyCost(s,k,n,u,need){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,need);if(rg)return rg/453.592*l.ppl;return l&&+l.pr>0?wmBuy(l,need,u,n).cost:null}
@@ -3061,7 +3062,7 @@ const itemCost=(s,x,q)=>{const pu=unitPrice(s,shopKey(x),shopNm(x),x.u);return p
 function swapCost(s,w){if(!w)return null;const g=+w.g>0?unitPrice(s,(w.n+'|g').toLowerCase(),w.n,'g'):null;if(g!=null)return g*w.g;
   if(w.pq>0&&w.pu){const u=w.pu,pu=unitPrice(s,(w.n+'|'+u).toLowerCase(),w.n,u);if(pu!=null)return pu*w.pq}return null}
 // what the plan costs on a normal day (permanent swaps are already in the plan)
-function planCost(p){let t=0,miss=[];allItems(p).forEach(x=>{if(!(+x.q>0))return;const c=itemCost(p.shop,x);if(c==null)miss.push(x.n);else t+=c});return{t,miss}}
+function planCost(p){let t=0,miss=[];allItems(p).filter(x=>+x.q>0).flatMap(x=>x.rot?[{x,k:(7-x.rot.days.length)/7},{x:x.rot.food,k:x.rot.days.length/7}]:[{x,k:1}]).forEach(({x,k})=>{if(!(+x.q>0)||!(k>0))return;const c=itemCost(p.shop,x);if(c==null)miss.push(x.n);else t+=c*k});return{t,miss:[...new Set(miss)]}}
 // today's cost: skips come off, today's swaps use the swapped food, auto-adjusted amounts count as they'll be eaten
 function dayCost(p,r,F){let t=0,miss=[],by={};p.meals.forEach(m=>{let mt=0,mm=0;m.items.forEach(x=>{if(!(+x.q>0))return;const sw=mSwap(r,x);let c;
     if(sw){if(skipOf(r,x)&&!r.eaten[x.id])return;c=swapCost(p.shop,sw);if(c==null)miss.push(sw.n)}else{const f=F(x.id);if(!(f>0))return;c=itemCost(p.shop,x,buyQ(x)*f);if(c==null)miss.push(x.n)}
@@ -4073,15 +4074,15 @@ const DGA_LV=[1000,1200,1400,1600,1800,2000,2200,2400,2600,2800,3000,3200],
   wg:[[1,2],[1.5,2.75],[1.75,3.25],[1.75,3.25],[2,4],[2,4],[2.25,4.5],[2.75,5.25],[3,6],[3.25,6.5],[3.25,6.5],[3.25,6.5]]};
 const dgaAt=kcal=>{let i=0,b=1e9;DGA_LV.forEach((v,j)=>{const d=Math.abs(v-kcal);if(d<b){b=d;i=j}});return{veg:DGA.veg[i],fruit:DGA.fruit[i],dairy:DGA.dairy[i],wg:DGA.wg[i],lv:DGA_LV[i]}};
 // which USDA food a plan food is. Order matters: first match wins.
-const NMATCH=[[/protein shake|fairlife|premier protein|core power/i,null],[/brown sugar/i,'maple'],[/ketchup|catsup/i,'ketchup'],[/mustard/i,'mustard'],[/bbq|barbecue/i,'bbq'],[/salsa/i,'salsa'],[/marinara|pasta sauce/i,'marinara'],[/honey/i,'honey'],[/jam|jelly|preserves/i,'jam'],[/maple/i,'maple'],[/whey|protein powder/i,'whey'],[/greek yogurt/i,'yogurt'],[/cottage cheese/i,'cottage'],[/chocolate milk/i,'chocmilk'],[/skim|fat.?free milk|nonfat milk/i,'skim'],[/whole milk/i,'wholemilk'],[/\bmilk\b/i,'milk'],
- [/heavy (whipping )?cream|whipping cream/i,'cream'],[/mozzarella|string cheese/i,'mozz'],[/cheese/i,'cheese'],[/butter(?!milk)/i,'butter'],[/peanut butter/i,'pb'],
+const NMATCH=[[/protein shake|fairlife|premier protein|core power/i,null],[/brown sugar/i,'maple'],[/ketchup|catsup/i,'ketchup'],[/mustard/i,'mustard'],[/bbq|barbecue/i,'bbq'],[/salsa/i,'salsa'],[/marinara|pasta sauce/i,'marinara'],[/honey/i,'honey'],[/jam|jelly|preserves/i,'jam'],[/maple/i,'maple'],[/whey|protein powder/i,'whey'],[/greek yogurt/i,'yogurt'],[/cottage cheese/i,'cottage'],[/chocolate milk/i,'chocmilk'],[/(almond|oat|soy|coconut|cashew|rice|pea) ?milk/i,null],[/skim|fat.?free milk|nonfat milk/i,'skim'],[/whole milk/i,'wholemilk'],[/\bmilk\b/i,'milk'],
+ [/heavy (whipping )?cream|whipping cream/i,'cream'],[/mozzarella|string cheese/i,'mozz'],[/cream cheese/i,null],[/cheese/i,'cheese'],[/peanut butter/i,'pb'],[/almond butter/i,'almonds'],[/\bbutter\b(?!milk)/i,'butter'],
  [/rolled oats|\boats?\b|oatmeal/i,'oats'],[/granola/i,'granola'],[/brown rice/i,'brownrice'],[/rice cake/i,'ricecake'],[/\brice\b/i,'rice'],[/quinoa/i,'quinoa'],[/whole.?wheat pasta/i,'wwpasta'],[/pasta|spaghetti|noodle/i,'pasta'],
  [/whole.?wheat bread|whole.?grain bread|wheat bread/i,'bread'],[/whole.?wheat bun/i,'wwbun'],[/hamburger bun|\bbuns?\b/i,'bun'],[/whole.?grain bagel/i,'wgbagel'],[/bagel/i,'bagel'],[/corn tortilla/i,'corntort'],[/tortilla/i,'tortilla'],[/\bflour\b/i,'wbread'],[/bread|toast/i,'wbread'],
- [/sweet potato/i,'sweetpot'],[/potato/i,'potato'],[/beef burger|burger patt|\bpatty\b|patties/i,'patty'],[/sirloin|steak/i,'sirloin'],[/93\s*\/\s*7|93% lean/i,'beef93c'],[/ground beef|lean beef|beef/i,'beef'],[/turkey/i,'turkey'],[/jerky/i,'jerky'],
+ [/sweet potato/i,'sweetpot'],[/potato/i,'potato'],[/beef burger|burger patt|\bpatty\b|patties/i,'patty'],[/jerky/i,'jerky'],[/sirloin|steak/i,'sirloin'],[/93\s*\/\s*7|93% lean/i,'beef93c'],[/ground beef|lean beef|beef/i,'beef'],[/turkey/i,'turkey'],
  [/chicken thigh/i,'thigh'],[/chicken/i,'chicken'],[/pork/i,'pork'],[/salmon/i,'salmon'],[/tuna/i,'tuna'],[/shrimp/i,'shrimp'],[/sardine/i,'sardines'],[/trout/i,'trout'],
  [/egg white/i,'whites'],[/\beggs?\b/i,'eggs'],[/tofu/i,'tofu'],[/edamame/i,'edamame'],[/black beans/i,'beans'],[/pinto/i,'pinto'],[/chickpea|garbanzo/i,'chickpeas'],[/lentil/i,'lentils'],[/hummus/i,'hummus'],
- [/mixed fruit|mixed berr|frozen fruit/i,'mixfruit'],[/blueberr/i,'berries'],[/strawberr/i,'strawberries'],[/banana/i,'banana'],[/apple/i,'apple'],[/orange juice|\boj\b/i,'oj'],[/orange/i,'orange'],[/kiwi/i,'kiwi'],[/avocado|guac/i,'avocado'],
- [/broccoli/i,'broccoli'],[/spinach/i,'spinach'],[/kale/i,'kale'],[/romaine|lettuce|salad greens/i,'romaine'],[/green bell|green pepper/i,'greenpep'],[/pepper/i,'peppers'],[/green beans/i,'greenbeans'],[/carrot/i,'carrots'],[/mushroom/i,'mushrooms'],[/tomato(?!.*sauce)/i,'tomato'],
+ [/mixed fruit|mixed berr|frozen fruit/i,'mixfruit'],[/blueberr/i,'berries'],[/strawberr/i,'strawberries'],[/banana/i,'banana'],[/pineapple/i,null],[/\bapples?\b/i,'apple'],[/orange juice|\boj\b/i,'oj'],[/orange/i,'orange'],[/kiwi/i,'kiwi'],[/avocado|guac/i,'avocado'],
+ [/broccoli/i,'broccoli'],[/spinach/i,'spinach'],[/kale/i,'kale'],[/romaine|lettuce|salad greens/i,'romaine'],[/green bell|green pepper/i,'greenpep'],[/black pepper|pepperoni|dr\.? ?pepper|pepper flakes|cayenne/i,null],[/pepper/i,'peppers'],[/green beans/i,'greenbeans'],[/carrot/i,'carrots'],[/mushroom/i,'mushrooms'],[/tomato(?!.*sauce)/i,'tomato'],
  [/almond/i,'almonds'],[/walnut/i,'walnuts'],[/pumpkin seed|pepitas/i,'pumpkinseeds'],[/chia/i,'chia'],[/sunflower/i,'sunflower'],[/peanut/i,'peanuts'],[/olive oil|\boil\b/i,'oil'],
  [/ketchup|catsup/i,'ketchup'],[/mustard/i,'mustard'],[/bbq|barbecue/i,'bbq'],[/salsa/i,'salsa'],[/marinara|pasta sauce/i,'marinara'],[/honey/i,'honey'],[/jam|jelly|preserves/i,'jam'],[/maple/i,'maple']];
 function ndbKey(x){if(!x)return null;if(x.nk&&NDB[x.nk])return x.nk;const m=(M.nutMap||{})[(x.n||'').toLowerCase()];if(m!==undefined)return m||null;
@@ -4101,7 +4102,7 @@ const planList=p=>allItems(p).filter(x=>+x.q>0).flatMap(x=>x.rot?[{x,k:(7-x.rot.
 function eatenList(p,r){const items=allItems(p),L=[];Object.keys(r.eaten||{}).forEach(id=>{const k=r.eaten[id];if(!k)return;const w=r.swap&&r.swap[id];if(w){L.push({x:w,k});return}
   const x=(r.snap&&r.snap[id])||items.find(y=>y.id===id);if(x)L.push({x:{...x,sk:(items.find(y=>y.id===id)||{}).sk,st:(items.find(y=>y.id===id)||{}).st},k:k*((r.fac||{})[id]??1)})});
   (r.extras||[]).filter(x=>!x.planned||x.ate).forEach(x=>L.push({x:{...x,n:String(x.n).replace(/\s*\(.*\)\s*$/,'')},k:1}));return L}
-function loggedDays(n){const out=[];for(let i=n===7?1:1;i<=n;i++){const d=new Date(today);d.setDate(d.getDate()-i);const k=iso(d),r=M.days[k];if(!r)continue;const p=planById(r.plan)||M.plans[0],g=p.goal.cal||2000,e=eatenTotals(p,r).cal;if(e>=g*0.6)out.push({k,p,r})}return out}
+function loggedDays(n){const out=[];for(let i=n===7?1:1;i<=n;i++){const d=new Date(today);d.setDate(d.getDate()-i);const k=iso(d),r=M.days[k];if(!r)continue;const p=planById(r.plan)||M.plans[0],g=dayGoal(p,k).g.cal||2000,e=eatenTotals(p,r).cal;if(e>=g*0.6)out.push({k,p,r})}return out}
 let nutMode='plan',nutOpen=null;
 function nutData(p){if(nutMode==='plan'){const s=nutSum(planList(p));return{...s,days:1,kcal:s.kcal}}
   const D=loggedDays(nutMode==='w'?7:30);if(!D.length)return null;const all=D.map(d=>nutSum(eatenList(d.p,d.r))),n=D.length,avg={tot:{},grp:{},sub:{},by:{}};
