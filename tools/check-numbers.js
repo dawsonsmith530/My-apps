@@ -24,6 +24,8 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     const st=SK(),lib=M[st.gk]=M[st.gk]||{};items.forEach(x=>{const k=wmNk(shopNm(x));if(!lib[k])lib[k]={id:'t'+Math.floor(rnd()*1e9),per:isWt(x)?[250,454,680,907][Math.floor(rnd()*4)]:[1,6,12,24][Math.floor(rnd()*4)],u:x.u,pr:Math.round((1+rnd()*9)*100)/100};if(rnd()<0.5){const L=lib[k];L.alt=[{id:'b'+Math.floor(rnd()*1e9),per:L.per*4,u:L.u,pr:Math.round(L.pr*3*100)/100}]}});
     // 1. recipes are whole
     p.meals.filter(m=>m.rec&&MB_R.find(r=>r.n===m.rec.n&&r.rg)).forEach(m=>ok(recServ(m)!=null,tag+': '+m.rec.n+' is not in the recipe ratio: '+m.items.map(x=>x.n+' '+x.q+(x.side?'(side)':'')).join(', ')));
+    // 1b. every ingredient of the written recipe is on the meal (none dropped)
+    p.meals.filter(m=>m.rec&&MB_R.find(r=>r.n===m.rec.n&&r.rg)).forEach(m=>{const R=MB_R.find(r=>r.n===m.rec.n);R.parts.forEach(pt=>{const ro=recRole(R,pt);if(ro&&ro[0]==='lk'&&ro[1]>0)ok(!!recItem(m,pt[1]),tag+': '+m.rec.n+' is missing '+pt[1])})});
     // 2. day totals = sum of meals; checked-off totals = plan totals
     const T=addUp(items),Tm=p.meals.map(m=>addUp(m.items)).reduce((a,t)=>({cal:a.cal+t.cal,p:a.p+t.p,c:a.c+t.c,f:a.f+t.f}),{cal:0,p:0,c:0,f:0});
     ['cal','p','c','f'].forEach(k=>ok(near(T[k],Tm[k]),tag+': day '+k+' '+T[k]+' ≠ meals '+Tm[k]));
