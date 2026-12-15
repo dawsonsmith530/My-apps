@@ -1877,12 +1877,17 @@ const it=(n,q,u,cal,p,c,f)=>({id:uid(),n,q,u,cal,p,c,f});
 const NOPL=['g','oz','ml','lb','kg','tbsp','tsp','medium','large','small'];
 const unitLabel=(u,q)=>!u?'':(q!==1&&!NOPL.includes(u)?(/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':/(ch|sh|s|x)$/.test(u)?u+'es':u+'s'):u);
 // grams next to measured amounts (cups, tbsp, tsp) and batter weight for pancakes. Settings → Grams next to cups turns it off.
-const CUP_G=[[/cottage/i,226],[/yogurt/i,245],[/ice cream/i,132],[/buttermilk/i,245],[/cream/i,238],[/honey/i,340],[/maple/i,322],[/peanut butter/i,258],[/brown sugar/i,213],[/butter/i,227],[/sugar/i,200],[/\boats?\b|oatmeal/i,80],[/flour/i,120],[/cooked rice|rice,? cooked/i,158],[/rice/i,185],[/cheese/i,113],[/milk/i,245],[/\boil\b/i,218],[/water/i,237]];   // approximate grams in 1 US cup
+// spices and other spoon amounts first (grams per cup = grams per tsp × 48), from USDA FoodData Central household measures
+const SPOON_G=[[/pepper flakes|red pepper flake/i,86],[/cayenne/i,86],[/black pepper|^pepper\b/i,110],[/kosher salt/i,139],[/\bsalt\b/i,288],[/garlic powder/i,149],[/onion powder/i,115],[/smoked paprika|paprika/i,110],
+  [/kashmiri|chili powder/i,130],[/cumin/i,96],[/cinnamon/i,125],[/nutmeg/i,106],[/ground cloves/i,101],[/turmeric/i,144],[/coriander/i,86],[/cardamom/i,96],[/garam masala/i,96],[/ground ginger/i,86],[/fresh ginger/i,96],
+  [/dried oregano|dried thyme|dried rosemary|italian seasoning|dried basil/i,48],[/parsley/i,61],[/cilantro/i,16],[/sage/i,32],[/baking powder|baking soda/i,221],[/vanilla/i,202],[/cornstarch/i,128],[/sesame seeds/i,144],
+  [/chia/i,192],[/flax/i,112],[/tomato paste/i,264],[/ketchup/i,272],[/soy sauce|tamari/i,255],[/worcestershire/i,274],[/sriracha/i,288],[/dijon|mustard/i,240],[/vinegar/i,239],[/lemon juice|lime juice/i,244],[/hot sauce/i,240]];
+const CUP_G=[...SPOON_G,[/cottage/i,226],[/yogurt/i,245],[/ice cream/i,132],[/buttermilk/i,245],[/cream/i,238],[/honey/i,340],[/maple/i,322],[/peanut butter/i,258],[/brown sugar/i,213],[/butter/i,227],[/sugar/i,200],[/\boats?\b|oatmeal/i,80],[/flour/i,120],[/cooked rice|rice,? cooked/i,158],[/rice/i,185],[/cheese/i,113],[/milk/i,245],[/\boil\b/i,218],[/water/i,237]];   // approximate grams in 1 US cup
 const CUP_UNIT={cup:1,cups:1,tbsp:1/16,tsp:1/48};   // tbsp = cup/16, tsp = cup/48
 const BATTER_G=60;   // ¼ cup of pancake batter, roughly (the recipe's own portion)
 const amt=x=>{const base=`${fmt(x.q)} ${unitLabel(x.u,+x.q)}`.trim();if(S.noGrams)return base;const q=+x.q||0,u=String(x.u||'').toLowerCase(),per=CUP_UNIT[u];
   if(!(q>0))return base;if(/pancake/i.test(x.n)&&!per)return `${base} (≈${Math.round(q*BATTER_G)} g batter)`;
-  if(!per)return base;const r=CUP_G.find(([re])=>re.test(x.n));return r?`${base} (${Math.round(r[1]*per*q)} g)`:base};
+  if(!per)return base;const r=CUP_G.find(([re])=>re.test(x.n));if(!r)return base;const g=r[1]*per*q;return`${base} (${g<10?fmt(Math.round(g*10)/10):Math.round(g)} g)`};
 // count foods (patties, slices, buns…) can be stepped up/down; macros stay per piece
 const WTU=['g','oz','ml','lb','kg','tbsp','tsp','cup','cups'];
 const isCount=x=>!(x.sk&&isWt(x))&&!WTU.includes(String(x.u||'').toLowerCase());
@@ -3106,7 +3111,7 @@ function recCook(p,m,F){if(!m.items.length)return'';const d=m.cd||p.shop.days||7
   return`<div class="reccook"><h4>🍳 Cook for ${d} day${d===1?'':'s'}</h4>
     <div class="dnav" style="margin:4px 0"><button class="ico" data-act="cdm" aria-label="Fewer days">−</button><h2 style="font-size:18px">${d} day${d===1?'':'s'}</h2><button class="ico" data-act="cdp" aria-label="More days">+</button></div>
     <div class="pchips" role="group" aria-label="Days to cook">${[3,5,7,14].map(n=>`<button data-act="cdset" data-n="${n}" aria-pressed="${d===n}" style="padding:6px 12px;font-size:14px">${n} days</button>`).join('')}</div>
-    <p class="note" style="margin:4px 0">Your daily portions of this meal × ${d}. Shopping buys this meal's food for ${d} day${d===1?'':'s'} too.</p>
+    <p class="note" style="margin:4px 0">Your daily portions of this meal × ${d}. Shopping buys this meal's food for ${d} day${d===1?'':'s'} too.</p>${(()=>{const R=m.rec&&MB_R.find(r=>r.n===m.rec.n),sv=recServ(m);return sv&&R?`<p style="margin:4px 0">That's <b>${fmt(Math.round(sv*d/(R.sv||1)*100)/100)}× the recipe as written</b> (${fmt(Math.round(sv*100)/100)} servings a day × ${d}).</p>`:''})()}
     ${recWeight(p,m,d,F)}
     <ul class="recing">${m.items.map(x=>{if(!x.rot)return row(x,1);const n=x.rot.days.length;return row(x,(7-n)/7,`${7-n} of 7 days`)+row(x.rot.food,n/7,x.rot.days.join(' & '))}).join('')}</ul></div>`}
 // why the amount to buy isn't just what you eat in a day: days picked, raw vs cooked weight, whole packages
@@ -3784,6 +3789,73 @@ const MB_XI={
  'Prime Rib':[149,[['salt',3.5],['pepper',1.5],['rosemary',1],['fthyme',1],['garlic',6],['oil',40]]],
  'Chicken Shawarma':[150,[['garlic',1.25],['coriander',3],['cumin',3],['cardamom',3],['cayenne',1],['smpaprika',2],['salt',2.25],['pepper',.25],['lemon',1],['redonion',150]]]};
 MB_R.forEach(r=>{const a=MB_XI[r.n];if(!a)return;r.pg=a[0];a[1].forEach(([k,q])=>r.parts.push(['i',k,q/(r.sv||1)]))});
+// Each recipe as written, per serving, for the parts the builder used to size on their own: [protein, carb, fat] in the food's unit
+// (grams, or eggs / tortillas / scoops / bananas). null = not in the recipe (a side FORM adds, like rice "to serve"), so it can be sized freely.
+// side = extras FORM adds that aren't in the recipe (a vegetable side). Everything else in a recipe (sauce, spices, toppings) moves with it.
+const MB_RG={
+ 'Honey Garlic Chicken':[94,null,8,['broccoli']],
+ 'Korean Ground Beef Bowl':[85,95,2],
+ 'Baked Salmon with Garlic & Dijon':[136,null,7,['greenbeans']],
+ 'Beef and Broccoli':[85,null,7],
+ 'Baked Chicken Parmesan':[85,null,4],
+ 'Healthy Turkey Chili':[85,20,15],
+ 'Shrimp Tacos':[96,2,50],
+ 'Pork Tenderloin with Honey Garlic Sauce':[136,null,4,['greenbeans']],
+ 'Greek Sheet Pan Chicken':[120,null,18],
+ 'Chicken Fajitas':[131,2.5,50],
+ 'Chicken Burrito Bowl':[128,140,35],
+ 'Turkey, Spinach & Cheese Meatballs':[142,null],
+ '20 Minute Honey Garlic Shrimp':[96,null,2,['broccoli']],
+ 'Protein Overnight Oats':[1,40,6],
+ 'Fluffy Cottage Cheese Pancakes':[113,31,1],
+ 'Breakfast Burritos':[null,1,1],
+ 'Spinach Egg Bites':[24,null,0.5],
+ 'Healthy Tuna Salad':[57,null],
+ 'Peanut Butter Banana Smoothie':[120,1,32],
+ 'Peanut Butter Protein Balls':[0.1,2.5,12],
+ 'Classic Pot Roast':[166,null],
+ 'Carnitas':[118,null,null,['salsa']],
+ 'Braised Brisket with Onions':[180,null],
+ 'Beef Barbacoa':[74,null,null,['beans','salsa']],
+ 'Roast Chicken':[148,null,null,['greenbeans']],
+ 'Beef Stew':[74,55],
+ 'Butter Chicken':[141,null],
+ 'Easy Lasagna':[28,38],
+ "Shepherd's Pie":[94,200],
+ 'The Best Meatloaf':[85,null,null,['greenbeans']],
+ 'Beef Tenderloin with Red Wine Sauce':[170,null,null,['greenbeans']],
+ 'Spaghetti Bolognese':[75,200],
+ 'Beef Chili':[85,null],
+ 'Juicy Baked Chicken Breast':[128,null,4.5,['greenbeans']],
+ 'Make-Ahead Breakfast Casserole':[1,null],
+ 'Slow Roast Leg of Lamb':[158,null,null,['greenbeans']],
+ 'Chicken Tikka Masala':[99,null],
+ 'Chicken Enchiladas':[64,1],
+ 'Prime Rib':[149,null,null,['greenbeans']],
+ 'Chicken Shawarma':[150,1,11]};
+MB_R.forEach(r=>{if(MB_RG[r.n])r.rg=MB_RG[r.n]});
+// which parts of a recipe move together: 'lk' = the recipe itself (one factor for all of it), 'fix' = a side kept as is, 'free' = a side sized on its own
+const recRole=(R,[r,k,g])=>{const rg=R&&R.rg;if(!rg)return null;if(r==='i')return['lk',g];if(r==='x')return(rg[3]||[]).includes(k)?['fix',g]:['lk',g];
+  const b=rg[{p:0,c:1,f:2}[r]];return b==null?['free']:['lk',b]};
+const recRound=(k,q)=>{const d=FD[k];return q>=10?Math.round(q):q>=1?Math.round(q*10)/10:Math.max(0.01,Math.round(q*100)/100)};
+// size a recipe as one piece: every ingredient = its amount per serving × the same number of servings, picked to fit the slot's macros.
+// Sides that aren't part of the recipe (rice to serve…) are sized on their own.
+function mbSizeRec(parts,T){const R=parts.r,role=parts.map(pt=>recRole(R,pt)),q={},idx={p:1,c:2,f:3},G=[4*T.p+4*T.c+9*T.f,T.p,T.c,T.f].map(v=>Math.max(5,v)),W=[9,1,1,2];
+  parts.forEach(([r,k,g],i)=>{const d=FD[k],ro=role[i];q[i]=ro[0]==='free'?(d.u?d.lo:(d.lo+d.hi)/2):ro[1]});
+  const A=[0,1,2,3].map(j=>parts.reduce((a,[r,k],i)=>a+(role[i][0]==='lk'?mbRate(k,j)*role[i][1]:0),0));let sv=1;
+  const tot=j=>parts.reduce((a,[r,k],i)=>a+mbRate(k,j)*(role[i][0]==='lk'?role[i][1]*sv:q[i]),0);
+  for(let it=0;it<120;it++){let g=0,h=0;[0,1,2,3].forEach(j=>{g+=W[j]*A[j]*(tot(j)-G[j])/G[j]**2;h+=W[j]*A[j]*A[j]/G[j]**2});if(h>0)sv=Math.min(4,Math.max(0.5,sv-g/h));
+    ['p','c','f'].forEach(r=>{const i=parts.findIndex(([rr],ii)=>rr===r&&role[ii][0]==='free');if(i<0)return;const d=FD[parts[i][1]],rt=mbRate(parts[i][1],idx[r]);if(!(rt>0))return;q[i]=Math.min(d.hi,Math.max(d.lo,q[i]+(T[r]-tot(idx[r]))/rt*0.8))})}
+  sv=Math.round(sv*20)/20;parts.forEach(([r,k],i)=>{const d=FD[k];if(role[i][0]==='lk')q[i]=recRound(k,role[i][1]*sv);else if(role[i][0]==='free')q[i]=d.u?(d.half?Math.round(q[i]*2)/2:Math.max(1,Math.round(q[i]))):q[i]>=60?Math.round(q[i]/5)*5:Math.round(q[i])});
+  const items=parts.map(([r,k],i)=>({k,q:q[i],...(role[i][0]==='lk'?{lk:1,b:role[i][1]}:{side:1})})).filter(x=>x.q>0),sum=[0,1,2,3].map(j=>items.reduce((a,x)=>a+mbRate(x.k,j)*x.q,0));
+  return{items,sv,cal:sum[0],p:sum[1],c:sum[2],f:sum[3]}}
+// servings of the recipe in a plan meal, but only when every recipe ingredient there is still in the recipe's own ratio (null otherwise)
+function recItem(m,k){const d=FD[k],n=d.n.toLowerCase(),s1=d.n.split(',')[0].toLowerCase(),sh=String(d.s||'').toLowerCase();
+  return m.items.find(x=>String(x.n).toLowerCase()===n)||m.items.find(x=>{const xn=String(x.n).toLowerCase();return xn.includes(s1)||(sh.length>3&&xn.includes(sh))})}
+function recServ(m){const R=m&&m.rec&&MB_R.find(r=>r.n===m.rec.n);if(!R||!R.rg)return null;let sv=null;const L=[];
+  for(const pt of R.parts){const ro=recRole(R,pt);if(!ro||ro[0]!=='lk'||!(ro[1]>0))continue;const x=recItem(m,pt[1]);if(!x)continue;const d=FD[pt[1]];if(String(x.u||'').toLowerCase()!==String(d.u||'g').toLowerCase())return null;L.push([+x.q||0,ro[1],pt[1]])}
+  if(!L.length)return null;const main=L.reduce((a,b)=>b[1]*mbRate(b[2],0)>a[1]*mbRate(a[2],0)?b:a);sv=main[0]/main[1];if(!(sv>0))return null;
+  const ok=v=>L.every(([q,b,k])=>Math.abs(q-recRound(k,b*v))<=Math.max(0.011,b*v*0.04));const r=Math.round(sv*20)/20;return r>0&&ok(r)?r:ok(sv)?sv:null}
 ['b','m','s'].forEach(ty=>{const q=MB_R.filter(r=>r.ty===ty&&!r.mp),b=MB_R.filter(r=>r.ty===ty&&r.mp),L=[];
   for(let i=0;i<Math.max(q.length,b.length);i++){if(q[i])L.push(q[i]);if(b[i])L.push(b[i])}
   MB_T[ty]=[...L.map(r=>Object.assign(r.parts.slice(),{r})),...MB_T[ty]]});
@@ -3820,7 +3892,16 @@ function mbResolve(tpl){const no=mbBan(),used=new Set();const out=[];for(const [
   if(no(k)){if(r==='x'||r==='i'){continue}const grp=FD_GRP.find(G=>G.includes(k))||[];const alts=grp.filter(a=>a!==k&&!no(a)&&!used.has(a)&&(!!FD[a].u===!!FD[k].u||r!=='c')).sort((a,b)=>(MB.pref[b]===1)-(MB.pref[a]===1));use=alts[0];if(!use)return null}
   used.add(use);out.push([r,use,g])}return out}
 const mbRate=(k,i)=>{const d=FD[k];return d.m[i]*(d.u?d.g:1)/100};   // per gram, or per piece for counted foods
-function mbSize(parts,T){const q={},fixed=new Set(),idx={p:1,c:2,f:3};parts.forEach(([r,k,g],i)=>{const d=FD[k];q[i]=r==='x'||r==='i'?g:d.u?d.lo:(d.lo+d.hi)/2;if(r==='x'||r==='i')fixed.add(i)});
+// one-time: recipe meals made before recipes were sized as one piece get their ingredients put back in the recipe's ratio,
+// at the same calories they had (no change to the plan's other meals or to anything you logged)
+if(!M.recWhole1){try{let n=0;M.plans.forEach(pl=>pl.meals.forEach(m=>{const R=m.rec&&MB_R.find(r=>r.n===m.rec.n);if(!R||!R.rg||recServ(m))return;
+    const L=[];for(const pt of R.parts){const ro=recRole(R,pt);if(!ro||ro[0]!=='lk'||!(ro[1]>0))continue;const x=recItem(m,pt[1]);if(!x||!(+x.q>0)||L.some(l=>l.x===x))continue;
+      if(String(x.u||'').toLowerCase()!==String(FD[pt[1]].u||'g').toLowerCase())return;L.push({x,b:ro[1],k:pt[1]})}
+    if(L.length<2)return;const cur=L.reduce((a,l)=>a+(+l.x.cal||0),0),base=L.reduce((a,l)=>a+(+l.x.cal||0)/(+l.x.q)*l.b,0);if(!(cur>0&&base>0))return;
+    const sv=Math.min(5,Math.max(0.25,Math.round(cur/base*20)/20));if(n===0)snapLocal('before recipe ratios fix');L.forEach(l=>{const nq=recRound(l.k,l.b*sv);if(Math.abs(nq-l.x.q)>1e-9)setQ(l.x,nq)});
+    m.items.forEach(x=>{if(!L.some(l=>l.x===x)&&R.parts.some(pt=>{const ro=recRole(R,pt);return ro&&ro[0]!=='lk'&&recItem(m,pt[1])===x}))x.side=1});n++}));
+  M.recWhole1=n||true}catch(e){M.recWhole1=true}msave()}
+function mbSize(parts,T){if(parts.r&&parts.r.rg)return mbSizeRec(parts,T);const q={},fixed=new Set(),idx={p:1,c:2,f:3};parts.forEach(([r,k,g],i)=>{const d=FD[k];q[i]=r==='x'||r==='i'?g:d.u?d.lo:(d.lo+d.hi)/2;if(r==='x'||r==='i')fixed.add(i)});
   // a recipe's other ingredients ('i') follow your protein portion: twice the recipe's protein per serving → twice the garlic, salt…
   const R=parts.r,pi=parts.findIndex(([r])=>r==='p'),scl=()=>{const s=R&&R.pg>0&&pi>=0?Math.min(2.5,Math.max(0.5,q[pi]/R.pg)):1;parts.forEach(([r,k,g],i)=>{if(r==='i')q[i]=g*s})};
   const tot=j=>parts.reduce((a,[r,k],i)=>a+mbRate(k,j)*q[i],0),clamp=i=>{const d=FD[parts[i][1]];q[i]=Math.min(d.hi,Math.max(d.lo,q[i]))};
@@ -3845,23 +3926,26 @@ function mbChosen(){const S2=mbSlots();return S2.map((s,si)=>{const L=mbOpts(si)
 // real-world sizes and nudged until the rounding error is gone.
 let HIX=1.25;const MB_TOP={p:['whey','yogurt','chicken','tuna','cottage','whites'],c:['rice','banana','bread','oats','potato','apple','bagel'],f:['almonds','oil','pb','avocado','walnuts','cheese']},MB_TOPAM=new Set(['whey','yogurt','cottage','whites','banana','apple','almonds','pb','walnuts','oats','bagel','bread']);
 function mbFit(ch,T,slots){const out=ch.map(o=>o&&{...o,parts:[...(o.parts||[])],items:o.items.map(x=>({...x}))}),J=[0,1,2,3],G=[T.cal,T.p,T.c,T.f].map(v=>Math.max(10,+v||0)),W=[9,1,1,2],L=[];   // calories weigh most: food labels count fiber, so calories and macros can't all be exact
-  const add=(x,r)=>{const d=FD[x.k];if(d&&(r==='p'||r==='c'||r==='f')&&x.q>0){const st=d.u?(d.half?0.5:1):5;L.push({x,q0:x.q,lo:d.u?st:Math.max(10,(d.lo||0)*0.5),hi:Math.max(x.q,Math.floor(d.hi*HIX/st)*st),st})}};
-  out.forEach(o=>{if(!o)return;const role={};o.parts.forEach(([r,k])=>{if(!(k in role))role[k]=r});o.items.forEach(x=>add(x,role[x.k]))});
+  const add=(x,r)=>{const d=FD[x.k];if(x.lk)return;if(d&&(r==='p'||r==='c'||r==='f')&&x.q>0){const st=d.u?(d.half?0.5:1):5;L.push({x,q0:x.q,lo:d.u?st:Math.max(10,(d.lo||0)*0.5),hi:Math.max(x.q,Math.floor(d.hi*HIX/st)*st),st})}};
+  out.forEach(o=>{if(!o)return;const role={};o.parts.forEach(([r,k])=>{if(!(k in role))role[k]=r});o.items.forEach(x=>add(x,role[x.k]));
+    const lk=o.items.filter(x=>x.lk);if(lk.length){const s0=o.sv||1;L.push({grp:lk,s0,x:{q:s0},q0:s0,lo:Math.max(0.5,s0*0.6),hi:Math.min(4,s0*1.6),st:0.05,a:J.map(j=>lk.reduce((a,x)=>a+mbRate(x.k,j)*x.b,0))})}});
+  const RT=(o,j)=>o.a?o.a[j]:mbRate(o.x.k,j),SY=o=>{if(o.grp)o.grp.forEach(x=>x.q=x.b*o.x.q)};
   const tot=()=>{const t=[0,0,0,0];out.forEach(o=>o&&o.items.forEach(x=>J.forEach((j,i)=>t[i]+=mbRate(x.k,j)*x.q)));return t},err=t=>t.reduce((a,v,i)=>a+W[i]*((v-G[i])/G[i])**2,0),lam=0.01;
-  const fit=()=>{for(let it=0;it<300;it++){const t=tot();L.forEach(o=>{const a=J.map(j=>mbRate(o.x.k,j));let g=lam*(o.x.q-o.q0)/o.q0**2,h=lam/o.q0**2;a.forEach((ai,i)=>{g+=W[i]*ai*(t[i]-G[i])/G[i]**2;h+=W[i]*ai*ai/G[i]**2});
-      const nq=Math.min(o.hi,Math.max(o.lo,o.x.q-g/h)),dq=nq-o.x.q;if(dq){a.forEach((ai,i)=>t[i]+=ai*dq);o.x.q=nq}})}
-    L.forEach(o=>{o.x.q=Math.min(o.hi,Math.max(o.lo,Math.round(o.x.q/o.st)*o.st))});
+  const fit=()=>{for(let it=0;it<300;it++){const t=tot();L.forEach(o=>{const a=J.map(j=>RT(o,j));let g=lam*(o.x.q-o.q0)/o.q0**2,h=lam/o.q0**2;a.forEach((ai,i)=>{g+=W[i]*ai*(t[i]-G[i])/G[i]**2;h+=W[i]*ai*ai/G[i]**2});
+      const nq=Math.min(o.hi,Math.max(o.lo,o.x.q-g/h)),dq=nq-o.x.q;if(dq){a.forEach((ai,i)=>t[i]+=ai*dq);o.x.q=nq;SY(o)}})}
+    L.forEach(o=>{o.x.q=Math.min(o.hi,Math.max(o.lo,Math.round(o.x.q/o.st)*o.st));SY(o)});
     for(let pass=0;pass<80;pass++){const t=tot(),e0=err(t);let best=null,be=e0;
-      L.forEach(o=>[-1,1].forEach(sg=>{const nq=o.x.q+sg*o.st;if(nq<o.lo-1e-9||nq>o.hi+1e-9)return;const e=err(t.map((v,i)=>v+mbRate(o.x.k,J[i])*sg*o.st));if(e<be-1e-12){be=e;best=[o,nq]}}));
-      if(!best)break;best[0].x.q=best[1]}};
+      L.forEach(o=>[-1,1].forEach(sg=>{const nq=o.x.q+sg*o.st;if(nq<o.lo-1e-9||nq>o.hi+1e-9)return;const e=err(t.map((v,i)=>v+RT(o,J[i])*sg*o.st));if(e<be-1e-12){be=e;best=[o,nq]}}));
+      if(!best)break;best[0].x.q=best[1];SY(best[0])}};
   fit();
   // still short on protein, carbs or fat with sensible portions? Add a simple side that supplies it, then fit again
-  const no=mbBan(),used=new Set(out.flatMap(o=>o?o.items.map(x=>x.k):[])),S2=slots||[],at=k=>{const want=MB_TOPAM.has(k)?['s','b']:['m'];for(const ty of want)for(let i=out.length-1;i>=0;i--)if(out[i]&&(S2[i]||[])[0]===ty)return i;for(let i=out.length-1;i>=0;i--)if(out[i])return i;return -1};
+  const no=mbBan(),used=new Set(out.flatMap(o=>o?o.items.map(x=>x.k):[])),S2=slots||[],at=k=>{const want=MB_TOPAM.has(k)?['s','b']:['m'];for(const nr of [1,0])for(const ty of want)for(let i=out.length-1;i>=0;i--)if(out[i]&&(S2[i]||[])[0]===ty&&(!nr||!out[i].r))return i;for(let i=out.length-1;i>=0;i--)if(out[i]&&!out[i].r)return i;for(let i=out.length-1;i>=0;i--)if(out[i])return i;return -1};
   for(let round=0;round<3;round++){const t=tot(),need={cal:t[0],p:t[1],c:t[2],f:t[3]};const short=['p','c','f'].filter(k=>offMac(k,need[k],T[k])&&need[k]<T[k]);if(!short.length&&offMac('cal',need.cal,T.cal)&&need.cal<T.cal)short.push('c');if(!short.length)break;
     let added=false;short.forEach(m=>{const k=MB_TOP[m].filter(k=>FD[k]&&!no(k)&&!used.has(k)).sort((a,b)=>(MB.pref[b]===1)-(MB.pref[a]===1))[0];if(!k)return;const i=at(k);if(i<0)return;const d=FD[k],j={p:1,c:2,f:3}[m];
       let q=Math.max(T[m]-need[m],m==='c'?(T.cal-need.cal)/4:0)/mbRate(k,j);q=Math.min(d.hi,Math.max(d.u?(d.half?0.5:1):Math.max(10,d.lo||0),d.u?Math.round(q*(d.half?2:1))/(d.half?2:1):Math.round(q/5)*5));
-      const x={k,q};out[i].items.push(x);out[i].parts.push([m,k]);used.add(k);add(x,m);added=true});
+      const x={k,q,...(out[i].r?{side:1}:{})};out[i].items.push(x);out[i].parts.push([m,k]);used.add(k);add(x,m);added=true});
     if(!added)break;fit()}
+  L.forEach(o=>{if(o.grp)o.grp.forEach(x=>x.q=recRound(x.k,x.b*o.x.q))});
   out.forEach(o=>{if(!o)return;const sm=[0,1,2,3].map(j=>o.items.reduce((a,x)=>a+mbRate(x.k,j)*x.q,0));Object.assign(o,{cal:sm[0],p:sm[1],c:sm[2],f:sm[3]})});return out}
 const mbDay=()=>mbFit(mbChosen(),MB.tg,mbSlots());
 function mbChosenAt(si){const L=mbOpts(si);return L[Math.min(MB.pick[si]||0,L.length-1)]}
@@ -3902,7 +3986,9 @@ const recFull=r=>Object.assign({},r,MB_R.find(x=>x.n===r.n)||{});
 function recTargets(){const pr=S.profile||{},b=[...(S.bw||[])].sort((x,y)=>x.date<y.date?-1:1),w=!S.sample&&b.length?+b[b.length-1].w:+pr.weight||'';
   return macroTargets({w,ft:pr.ft||'',inch:pr.inch||'',age:pr.age||'',sex:pr.sex||'m',act:(MB&&MB.act)||'1.55',goal:PGOAL[pr.goal]||'',pace:'steady'})}
 // whole servings only: the count that lands closest to a meal's share of calories, protein, carbs and fat (FORM's splits: breakfast 25%, lunch 30%, dinner 30%, snack 15%)
-function recPortions(r){if(!r.ps)return'';
+function recPortions(r,m){if(!r.ps)return'';const per=`Per serving: ${Math.round(r.ps[0])} cal · ${Math.round(r.ps[1])} g protein · ${Math.round(r.ps[2])} g carbs · ${Math.round(r.ps[3])} g fat`;
+  if(m){const sv=recServ(m),lab=String(m.n).replace(/^\W+\s*/,'').toLowerCase()||'meal';return`<div class="recport"><p class="note" style="margin:0 0 4px">${per}</p>${sv?`<p style="margin:0 0 6px">Your ${esc(lab)} is <b>${fmt(Math.round(sv*100)/100)} serving${sv===1?'':'s'}</b> of this recipe, ${fmt(Math.round(sv/(r.sv||1)*100)/100)}× the whole recipe as written (it makes ${r.sv}).</p>`:''}</div>`}
+  return`<div class="recport"><p class="note" style="margin:0 0 4px">${per}</p></div>`;
   if(!(+(S.profile||{}).weight))return`<p class="note" style="margin:0 0 8px">Add your weight, height, age and sex in your profile to see how many servings fit your targets.</p>`;
   const T=recTargets(),[k,pr,cb,fb]=r.ps,slots=r.ty==='b'?[['Breakfast',0.25]]:r.ty==='s'?[['Snack',0.15]]:[['Lunch',0.3],['Dinner',0.3]];
   const rows=slots.map(([lab,sh])=>{const tc=T.cal*sh,tp=T.p*sh,tcb=T.c*sh,tf=T.f*sh;let best=null;
@@ -3910,8 +3996,8 @@ function recPortions(r){if(!r.ps)return'';
     return`<li>${lab} (${Math.round(sh*100)}% of your day): <b>${best.n} serving${best.n===1?'':'s'}</b> · about ${Math.round(best.n*k)} cal, ${Math.round(best.n*pr)} g protein, ${Math.round(best.n*cb)} g carbs, ${Math.round(best.n*fb)} g fat</li>`}).join('');
   return`<div class="recport"><p class="note" style="margin:0 0 4px">Per serving: ${Math.round(k)} cal · ${Math.round(pr)} g protein · ${Math.round(cb)} g carbs · ${Math.round(fb)} g fat</p><ul class="recing">${rows}</ul></div>`};
 const recHtml=(r0,p,m,F)=>{const r=recFull(r0);return`<details class="mbdet mrec"${m&&recOpen===m.id?' open':''}><summary><span>📖 ${esc(r.n)}</span> <span class="recst">★ ${r.st}</span></summary>
-  ${recPortions(r)}${p&&m?recCook(p,m,F):''}
-  ${r.ing?`<h4>Ingredients</h4><p class="note" style="margin:0 0 4px">The full recipe as written, makes ${r.sv} serving${r.sv===1?'':'s'}. Your portions for this meal are in the list above.</p><ul class="recing">${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Steps</h4><ol class="recstep">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:`<p>${esc(r.how)}</p>`}
+  ${recPortions(r,m)}${p&&m?recCook(p,m,F):''}
+  ${r.ing?`<h4>Ingredients</h4><p class="note" style="margin:0 0 4px">The full recipe as written (${r.sv} serving${r.sv===1?'':'s'}).${m?' Your amounts are in the list above.':''}</p><ul class="recing">${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h4>Steps</h4><ol class="recstep">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:`<p>${esc(r.how)}</p>`}
   <p class="note" style="margin:0">${recTag(r)}★ ${r.st} from ${fmt(r.v)} ratings on ${esc(r.src)} · ${esc(r.t)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">Original recipe</a></p></details>`};
 const mbDefName=()=>(MB_GOAL[MB.goal]||['My'])[0].replace(/ and .*/,'')+' plan';
 // default picks: the mix of meals (one per slot) that best covers your vitamins, minerals and food groups, favoring foods you love
@@ -4004,7 +4090,7 @@ function mswDoneHtml(){const d=SH.mswd,K=['cal','p','c','f'],L={cal:'cal',p:'P',
   <div class="row" style="flex-wrap:nowrap;margin-top:14px"><button class="btn" style="flex:none" data-sh="mswundo">Undo swap</button><button class="btn pri" style="flex:1" data-sh="close">Done</button></div>`}
 function mbMake(){const S2=mbSlots(),ch=mbDay(),T=MB.tg,r1=v=>Math.round(v*10)/10;
   const meals=S2.map(([ty,lbl],si)=>({id:uid(),n:lbl,...(ch[si]&&ch[si].r?{rec:(({n,src,url,st,v,t,d,mp,how})=>({n,src,url,st,v,t,d,mp,how}))(ch[si].r)}:{}),items:(ch[si]?ch[si].items:[]).map(x=>{const d=FD[x.k],g=d.u?x.q*d.g:x.q,m=d.m.map(v=>v*g/100);
-    const o=it(d.n,x.q,d.u||'g',r1(m[0]),r1(m[1]),r1(m[2]),r1(m[3]));if(d.u)o.gpp=d.g;if(d.sk){o.sk=d.sk;o.st=d.st}return o})}));
+    const o=it(d.n,x.q,d.u||'g',r1(m[0]),r1(m[1]),r1(m[2]),r1(m[3]));if(d.u)o.gpp=d.g;if(d.sk){o.sk=d.sk;o.st=d.st}if(x.side&&ch[si].r)o.side=1;return o})}));
   const pl={id:uid(),name:(MB.name||mbDefName()).trim().slice(0,24),goal:{cal:T.cal,p:T.p,c:T.c,f:T.f},shop:{days:7,done:{},extra:[]},meals};
   {const gone=M.plans.filter(q=>!planUsed(q)).map(q=>q.id);if(gone.length){M.plans=M.plans.filter(q=>!gone.includes(q.id));Object.values(M.days||{}).forEach(d=>{if(d&&gone.includes(d.plan))d.plan=pl.id})}}   // an untouched empty "Plan 1" is replaced, not left beside the new plan
   if(S.profile&&MB.act){S.profile.act=MB.act;save()}   // remembered, so setup's targets and the next plan use the same activity level
