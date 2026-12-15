@@ -6,7 +6,7 @@
 // Run: node tools/check-numbers.js   (needs Playwright; PLAYWRIGHT_PATH can point at its folder)
 const fs=require('fs'),path=require('path');
 const pw=require(process.env.PLAYWRIGHT_PATH||(()=>{try{return require.resolve('playwright')}catch(e){return '/opt/node-tools/node_modules/playwright'}})());
-const SRC=path.join(__dirname,'..','lift-log','index.html');
+const SRC=process.env.FORM_HTML||path.join(__dirname,'..','lift-log','index.html');
 let html=fs.readFileSync(SRC,'utf8');const at=html.indexOf('<script>\n{')+'<script>\n{'.length;html=html.slice(0,at)+'window.__ev=c=>eval(c);'+html.slice(at);
 const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',130,30,'f',5,4,5],['muscle',150,19,'m',5,8,5],['fat',165,55,'f',5,6,4],['recomp',190,33,'m',5,11,4]];
 (async()=>{const b=await pw.chromium.launch();const c=await b.newContext({viewport:{width:390,height:844}});const pg=await c.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
@@ -74,6 +74,23 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
        const mx=rh.match(/That's ([\\d.]+)× the recipe/);ok(mx&&Math.abs(+mx[1]-sv*cd/R0.sv)<0.006,tag+'× the recipe '+(mx&&mx[1])+' vs '+(sv*cd/R0.sv).toFixed(2));
        ok(!/\\b1 days\\b/.test(rh),tag+'recipe card says "1 days"')}
    }))}
+  // Meals day view: each meal header = the rows under it; ring "of N cal" = checked-off food; Home food card agrees; nutrients plan view counts every food once
+  {const p=curPlan(),items=allItems(p);mDate=todayIso;M.balance=true;const r=M.days[todayIso]={plan:p.id,eaten:{},extras:[]};
+   items.forEach((x,i)=>{if(i%3===0)r.eaten[x.id]=i%6===0?1.5:1});const sk=items.find((x,i)=>i%3===1);if(sk)(r.gs=r.gs||{})[sk.id]=1;
+   r.extras.push({id:'x1',n:'Protein bar',q:1,u:'bar',cal:200,p:20,c:22,f:7});const txt=h=>h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' '),num=v=>+String(v).replace(/,/g,'');
+   const H=dayHtml(p),doc=new DOMParser().parseFromString('<div>'+H+'</div>','text/html');let hsum=0;
+   doc.querySelectorAll('.meal[data-meal]').forEach(md=>{const hd=md.querySelector('.mh span');const mt=hd&&hd.textContent.match(/· ([\\d,.]+) cal/);if(!mt)return;const hc=num(mt[1]);hsum+=hc;
+     let rs=0;md.querySelectorAll(':scope > .fi').forEach(fi=>{const m2=fi.textContent.match(/([\\d,.]+) cal ·/);if(m2&&!fi.classList.contains('skp'))rs+=num(m2[1])});
+     ok(Math.abs(hc-rs)<=0.11*Math.max(1,md.querySelectorAll(':scope > .fi').length),'Day view: '+md.querySelector('h3').textContent+' header '+hc+' cal ≠ rows '+rs.toFixed(1))});
+   const pj=projDay(p,r,dayGoal(p,todayIso).g).tot.cal;ok(Math.abs(hsum+200-pj)<=1,'Day view: meal headers + extras '+(hsum+200).toFixed(1)+' ≠ end-of-day '+pj.toFixed(1));
+   const ate=eatenTotals(p,r),rm=txt(H).match(/([\\d,]+) of ([\\d,]+) cal/);ok(rm&&num(rm[1])===Math.round(ate.cal),'Day view ring '+(rm&&rm[1])+' ≠ eaten '+Math.round(ate.cal));
+   const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),hl=hm.match(/([\\d,]+) cal (left|over)/),g=dayGoal(p,todayIso).g;ok(hl&&num(hl[1])===Math.abs(Math.round(g.cal-ate.cal)),'Home food card '+(hl&&hl[0])+' vs '+Math.round(g.cal-ate.cal));
+   const ne=nutSum(eatenList(p,r));ok(Math.abs(ne.kcal-ate.cal)<0.5,'Nutrients eaten calories '+ne.kcal.toFixed(1)+' ≠ eaten '+ate.cal.toFixed(1));
+   const ns=nutSum(planList(p));ok(Math.abs(ns.kcal-addUp(items).cal)<0.5,'Nutrients plan calories '+ns.kcal.toFixed(1)+' ≠ plan '+addUp(items).cal.toFixed(1));
+   // weight: the 7-day average number = the last point of the 7-day line
+   S.bw=[];for(let i=40;i>=0;i-=(i%9===0?4:1)){const d=new Date(today);d.setDate(d.getDate()-i);S.bw.push({date:iso(d),w:180+Math.sin(i)*2-i*0.05})}
+   const sm=smooth(bwSorted());ok(Math.abs(sm[sm.length-1].w-avgW())<1e-9,'Weight: 7-day average '+avgW()+' ≠ chart line '+sm[sm.length-1].w);
+   delete M.days[todayIso]}
   R.notes=[...new Set(R.notes)];return R})()`),PROFILES);
   console.log(`Checks passed: ${res.pass}\nChecks failed: ${res.fail.length}`);res.fail.forEach(f=>console.log('  ✗ '+f));console.log('Notes:');res.notes.forEach(n=>console.log('  · '+n));
   if(errs.length)console.log('Page errors:',errs);await b.close();process.exit(res.fail.length||errs.length?1:0)})();
