@@ -3058,19 +3058,23 @@ const DPM=30.4,money=v=>v==null?'':'$'+(v>=0.995||v===0?v.toFixed(2):v>=0.1?v.to
 const upMoney=v=>v==null?'':v>=0.01&&v<1?'$'+v.toFixed(3):money(v);
 const shopNm=x=>x.n+(x.sk?` (${stNames(x.sk)[0]})`:''),shopKey=x=>(x.n+'|'+x.u).toLowerCase();
 // $ for one unit (1 g, 1 slice…) of a food, or null if there's no price yet
-function unitPrice(s,k,n,u){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,1);if(rg)return rg/453.592*l.ppl;if(!l||!(+l.pr>0))return null;const cnt=!WTU.includes(String(u||'').toLowerCase());
+// need = how much the shopping list buys of it: then the unit price is what those packages cost ÷ what they hold (bulk sizes included),
+// so a day's cost × the days never comes out above the list's total
+function unitPrice(s,k,n,u,need){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,1);if(rg)return rg/453.592*l.ppl;if(!l||!(+l.pr>0))return null;
+  if(need>0){const b=wmBuy(l,need,u,n);if(b&&b.cost!=null&&b.have>0)return b.cost/b.have}const cnt=!WTU.includes(String(u||'').toLowerCase());
   const per=pkgOf(l,n,u).per||(cnt?1:0);return per>0?+l.pr/per:null}
 // what the shopping list actually costs for one food: whole packages × package price, or null without a price
 function buyCost(s,k,n,u,need){const l=wmGet(s,k,n),rg=wtNeed(l,n,u,need);if(rg)return rg/453.592*l.ppl;return l&&+l.pr>0?wmBuy(l,need,u,n).cost:null}
-const itemCost=(s,x,q)=>{const pu=unitPrice(s,shopKey(x),shopNm(x),x.u);return pu==null?null:pu*(q??buyQ(x))};
+const shopNeed=p=>{const D=Math.max(1,+p.shop.days||7);return new Map(shopList(p).map(e=>[e.key,e.q*D]))};
+const itemCost=(s,x,q,N)=>{const pu=unitPrice(s,shopKey(x),shopNm(x),x.u,N&&N.get(shopKey(x)));return pu==null?null:pu*(q??buyQ(x))};
 // a today-only swap: priced if that food has a price (by grams when known, otherwise by its own amount)
 function swapCost(s,w){if(!w)return null;const g=+w.g>0?unitPrice(s,(w.n+'|g').toLowerCase(),w.n,'g'):null;if(g!=null)return g*w.g;
   if(w.pq>0&&w.pu){const u=w.pu,pu=unitPrice(s,(w.n+'|'+u).toLowerCase(),w.n,u);if(pu!=null)return pu*w.pq}return null}
 // what the plan costs on a normal day (permanent swaps are already in the plan)
-function planCost(p){let t=0,miss=[];allItems(p).filter(x=>+x.q>0).flatMap(x=>x.rot?[{x,k:(7-x.rot.days.length)/7},{x:x.rot.food,k:x.rot.days.length/7}]:[{x,k:1}]).forEach(({x,k})=>{if(!(+x.q>0)||!(k>0))return;const c=itemCost(p.shop,x);if(c==null)miss.push(x.n);else t+=c*k});return{t,miss:[...new Set(miss)]}}
+function planCost(p){let t=0,miss=[];const N=shopNeed(p);allItems(p).filter(x=>+x.q>0).flatMap(x=>x.rot?[{x,k:(7-x.rot.days.length)/7},{x:x.rot.food,k:x.rot.days.length/7}]:[{x,k:1}]).forEach(({x,k})=>{if(!(+x.q>0)||!(k>0))return;const c=itemCost(p.shop,x,undefined,N);if(c==null)miss.push(x.n);else t+=c*k});return{t,miss:[...new Set(miss)]}}
 // today's cost: skips come off, today's swaps use the swapped food, auto-adjusted amounts count as they'll be eaten
-function dayCost(p,r,F){let t=0,miss=[],by={};p.meals.forEach(m=>{let mt=0,mm=0;m.items.forEach(x=>{if(!(+x.q>0))return;const sw=mSwap(r,x);let c;
-    if(sw){if(skipOf(r,x)&&!r.eaten[x.id])return;c=swapCost(p.shop,sw);if(c==null)miss.push(sw.n)}else{const f=F(x.id);if(!(f>0))return;c=itemCost(p.shop,x,buyQ(x)*f);if(c==null)miss.push(x.n)}
+function dayCost(p,r,F){let t=0,miss=[],by={};const N=shopNeed(p);p.meals.forEach(m=>{let mt=0,mm=0;m.items.forEach(x=>{if(!(+x.q>0))return;const sw=mSwap(r,x);let c;
+    if(sw){if(skipOf(r,x)&&!r.eaten[x.id])return;c=swapCost(p.shop,sw);if(c==null)miss.push(sw.n)}else{const f=F(x.id);if(!(f>0))return;c=itemCost(p.shop,x,buyQ(x)*f,N);if(c==null)miss.push(x.n)}
     if(c!=null){t+=c;mt+=c}else mm++});by[m.id]={t:mt,miss:mm}});return{t,miss,by}}
 function costHtml(p,r,F){const d=dayCost(p,r,F),pc=planCost(p),any=allItems(p).some(x=>unitPrice(p.shop,shopKey(x),shopNm(x),x.u)!=null);
   if(!any)return`<p class="note" style="margin:4px 2px 10px">💵 Add prices to your store links in Shopping (🔗) to see what each meal, day and month costs.</p>`;
@@ -3128,7 +3132,7 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     <div class="pchips ddays" role="group" aria-label="Days of food">${[3,5,7,14].map(n=>`<button data-act="dset" data-n="${n}" aria-pressed="${d===n}">${n} day${n===1?'':'s'}</button>`).join('')}</div>${p.meals.some(m=>m.cd>d&&m.items.length)?`<p class="note" style="margin:0 2px 8px">Recipes you set to cook for more days than this (📖 → Cook for) buy for their own days below.</p>`:''}<div class="meal">`;
   const sl=shopList(p),linked=[...sl.filter(x=>!s.done[x.key]).flatMap(x=>{const l=wmGet(s,x.key,x.n);if(!l)return[];const b=wmBuy(l,x.q*d,x.u,x.n),many=b.parts.length>1||!b.parts[0].main;
     return b.parts.map(p=>({k:wmPk(x.key,p),n:many?`${x.n.split(',')[0]} (${fmt(p.per)} ${WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',p.per)})`:x.n,id:p.id,qty:p.qty}))}),...s.extra.filter(x=>!x.done).map(x=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&{k:'x:'+x.id,n:x.n,id:l.id,qty:l.qty||1}})].filter(Boolean),unl=sl.filter(x=>!s.done[x.key]&&!wmGet(s,x.key,x.n)).length+s.extra.filter(x=>!x.done&&!wmGet(s,'x:'+x.id,x.n)).length;
-  const upOf=x=>unitPrice(s,x.key,x.n,x.u),uw=x=>WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',1);
+  const upOf=x=>unitPrice(s,x.key,x.n,x.u,x.q*d),uw=x=>WTU.includes(String(x.u||'').toLowerCase())?x.u:unitLabel(x.u||'item',1);
   const bc=x=>buyCost(s,x.key,x.n,x.u,x.q*d);
   let lt=0,ln=0,lm=0;sl.filter(x=>!s.done[x.key]).forEach(x=>{const c=bc(x);if(c==null)lm++;else{lt+=c;ln++}});
   s.extra.filter(x=>!x.done).forEach(x=>{const l=wmGet(s,'x:'+x.id,x.n);if(l&&+l.pr>0){lt+=l.pr*(l.qty||1);ln++}else lm++});
@@ -3855,7 +3859,7 @@ function recItem(m,k){const d=FD[k],n=d.n.toLowerCase(),s1=d.n.split(',')[0].toL
   return m.items.find(x=>String(x.n).toLowerCase()===n)||m.items.find(x=>{const xn=String(x.n).toLowerCase();return xn.includes(s1)||(sh.length>3&&xn.includes(sh))})}
 function recServ(m){const R=m&&m.rec&&MB_R.find(r=>r.n===m.rec.n);if(!R||!R.rg)return null;let sv=null;const L=[];
   for(const pt of R.parts){const ro=recRole(R,pt);if(!ro||ro[0]!=='lk'||!(ro[1]>0))continue;const x=recItem(m,pt[1]);if(!x)continue;const d=FD[pt[1]];if(String(x.u||'').toLowerCase()!==String(d.u||'g').toLowerCase())return null;L.push([+x.q||0,ro[1],pt[1]])}
-  if(!L.length)return null;const main=L.reduce((a,b)=>b[1]*mbRate(b[2],0)>a[1]*mbRate(a[2],0)?b:a);sv=main[0]/main[1];if(!(sv>0))return null;
+  if(!L.length)return null;const cw=k=>mbRate(k,0)||0.01;sv=L.reduce((a,[q,b,k])=>a+q*cw(k),0)/L.reduce((a,[q,b,k])=>a+b*cw(k),0);if(!(sv>0))return null;   // calorie-weighted, so one rounded piece count can't skew it
   const ok=v=>L.every(([q,b,k])=>{const t=b*v,step=t>=9.5?1:t>=0.95?0.1:0.01;return Math.abs(q-t)<=Math.max(step*0.6,t*0.04)});const r=Math.round(sv*20)/20;return r>0&&ok(r)?r:ok(sv)?sv:null}
 ['b','m','s'].forEach(ty=>{const q=MB_R.filter(r=>r.ty===ty&&!r.mp),b=MB_R.filter(r=>r.ty===ty&&r.mp),L=[];
   for(let i=0;i<Math.max(q.length,b.length);i++){if(q[i])L.push(q[i]);if(b[i])L.push(b[i])}
