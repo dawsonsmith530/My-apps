@@ -1046,6 +1046,14 @@ export default {
           const d = JSON.parse(txt);
           if (!d || !d.plan || !d.lib) return json({ error: 'Not FORM data' }, 400);
           const updated = Date.now();
+          // never save over a newer copy: x-base is the copy this phone's data was built on. If another phone or the
+          // home-screen app saved since then, send back the newer copy so the app can merge both instead of overwriting.
+          const base = req.headers.get('x-base') || '0';
+          const cur = await env.FORM_KV.getWithMetadata('d:' + user);
+          if (base !== 'force' && cur.value) {
+            const cu = (cur.metadata && cur.metadata.updated) || 0;
+            if (cu > (+base || 0)) return json({ error: 'Another copy of FORM saved newer changes. Merging…', data: JSON.parse(cur.value), updated: cu }, 409);
+          }
           // keep the copy being replaced for 60 days (h:<user>:<when it was saved>), so a bad sync can always be undone
           const prev = await env.FORM_KV.getWithMetadata('d:' + user);
           if (prev.value) {

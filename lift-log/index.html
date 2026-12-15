@@ -616,7 +616,7 @@ if(NEW){S={plan:{},lib:{},bw:[],sample:false,fresh:true,needTour:true,onboard:tr
 if(S.fresh&&!S.leakFix){const A=S.libArchive||{};if(A['Linear Leg Press']&&A['Center-Loaded Seated Calf Raise']&&A['Bayesian Cable Curl'])delete S.libArchive;
   const T=S.tpl&&S.tpl.days;if(T&&T.Mon&&T.Mon.ex.includes('Hack Squat')&&T.Mon.ex.includes('Center-Loaded Seated Calf Raise'))delete S.tpl;S.leakFix=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 // Repeat exercises: an exercise on more than one day keeps a separate record per day (sets, last time, history), so Tuesday and Friday never share numbers.
-// The first day it's on (Mon→Sun) keeps the plain name; later days use "Name · Day". Existing history is split by the weekday each session was logged on.
+// The first day it's on (Mon→Sun) keeps the plain name; later days use "Name · Day". Each copy remembers its day in _d.
 const repBase=n=>n.replace(/ · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/,'');
 // Skill goals (L-Sit, Front Lever, Muscle-Up…) are never split: the plan holds the goal and shows whichever phase you're on
 // (Tuck L-Sit, One-Leg L-Sit…), so a renamed "L-Sit · Thu" lost its phase and jumped straight to the full skill.
@@ -630,28 +630,47 @@ function unsplitSkills(){let changed=false;
     return b});p.ex=p.ex.filter((n,i,a)=>a.indexOf(n)===i)});
   Object.keys(S.lib).forEach(n=>{const b=repBase(n);if(b!==n&&isSkillGoal(b)&&!ORDER.some(d=>((S.plan[d]||{}).ex||[]).includes(n))){delete S.lib[n];changed=true}});
   return changed}
+// Each day's copy is left exactly as it is: sessions are never moved between days and no numbers are refilled.
+// When the days change, a day that already had its own copy keeps it (just renamed), a new day starts clean,
+// and a copy whose day was removed is kept as "Name · Day" so none of its numbers are lost.
 function splitRepeats(){
   let changed=unsplitSkills();
   const occ={};ORDER.forEach(d=>((S.plan[d]||{}).ex||[]).forEach((n,i)=>{const b=repBase(n);if(isSkillGoal(b))return;(occ[b]=occ[b]||[]).push({d,i,n})}));
   Object.keys(occ).forEach(b=>{
     const days=[...new Set(occ[b].map(o=>o.d))],keyOf=d=>d===days[0]?b:b+' · '+d;
     const want=occ[b].map(o=>keyOf(o.d));
-    if(!occ[b].some((o,k)=>o.n!==want[k])&&days.every(d=>S.lib[keyOf(d)]))return;
-    const srcs=[...new Set([b,...days.map(keyOf)])].filter(k=>S.lib[k]).map(k=>S.lib[k]);
-    const tmpl=S.lib[b]||srcs[0]||{sets:blankSets(),log:[],real:true};
-    const logs={};days.forEach(d=>logs[d]=[]);
-    srcs.forEach(src=>(src.log||[]).forEach(e=>{const wd=DAYS[new Date(e.date+'T12:00').getDay()];logs[days.includes(wd)?wd:days[0]].push(e)}));
-    days.forEach(d=>{
-      const L=logs[d].sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
-      const sets=(tmpl.sets||[]).map((s,j)=>{let cw='',cr='';for(let q=L.length-1;q>=0;q--){const w=(L[q].w||[])[j],r=(L[q].r||[])[j];if(w!==''&&w!=null&&r!==''&&r!=null){cw=w;cr=r;break}}return{...s,cw,cr}});
-      S.lib[keyOf(d)]={...tmpl,sets,log:L,hist:d===days[0]?(tmpl.hist||[]):[]};
-    });
+    if(!occ[b].some((o,k)=>o.n!==want[k])&&days.every(d=>S.lib[keyOf(d)])){days.forEach(d=>{const e=S.lib[keyOf(d)];if(e&&!e._d)e._d=d});return}
+    const cand=Object.keys(S.lib).filter(k=>k===b||(repBase(k)===b&&k!==b));
+    const dayOf={};cand.filter(k=>k!==b).forEach(k=>dayOf[k]=S.lib[k]._d||k.slice(b.length+3));
+    if(S.lib[b]){const e=S.lib[b];let d=e._d;
+      if(!d){const taken=new Set(Object.values(dayOf)),c={};(e.log||[]).forEach(x=>{const w=DAYS[new Date(x.date+'T12:00').getDay()];c[w]=(c[w]||0)+1});
+        const top=Object.keys(c).sort((x,y)=>c[y]-c[x]).find(w=>days.includes(w)&&!taken.has(w));d=top||days.find(w=>!taken.has(w))||days[0]}
+      dayOf[b]=d}
+    const byDay={};cand.forEach(k=>{if(!byDay[dayOf[k]])byDay[dayOf[k]]=k});
+    const old={};cand.forEach(k=>{old[k]=S.lib[k];delete S.lib[k]});
+    const tmpl=old[b]||old[cand[0]]||{sets:blankSets(),log:[],real:true};
+    const used=new Set();
+    days.forEach(d=>{const k=byDay[d];let e;
+      if(k){e=old[k];used.add(k)}
+      else{e=JSON.parse(JSON.stringify(tmpl));e.sets=(e.sets||[]).map(s=>({...s,cw:'',cr:''}));e.log=[];e.hist=[];delete e.live}
+      e._d=d;S.lib[keyOf(d)]=e});
+    cand.filter(k=>!used.has(k)).forEach(k=>{const d=dayOf[k]||'old';let nk=b+' · '+d,i=2;while(S.lib[nk])nk=b+' · '+d+' ('+(i++)+')';old[k]._d=old[k]._d||d;S.lib[nk]=old[k]});
     occ[b].forEach((o,k)=>{S.plan[o.d].ex[o.i]=want[k]});
     changed=true;
   });
   return changed;
 }
-const save=()=>{splitRepeats();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
+// ---------- change stamps: each exercise, setting and meal section remembers when it last changed on this phone.
+// If two copies of FORM (home-screen app, Safari, another phone) both changed, sync keeps the newer version of each piece
+// and every logged session from both, instead of one copy saving over the other.
+const MT_C={};
+function stampParts(mt,parts,t){Object.entries(parts).forEach(([id,v])=>{let x;try{x=v===undefined?'':JSON.stringify(v)}catch(e){return}if(id in MT_C&&MT_C[id]!==x)mt[id]=t;MT_C[id]=x})}
+function stampS(){if(!S)return;const mt=S._mt=S._mt||{},P={};Object.keys(S).forEach(k=>{if(k!=='lib'&&k!=='_mt')P['s:'+k]=S[k]});
+  Object.keys(S.lib||{}).forEach(n=>P['lib:'+n]=S.lib[n]);Object.keys(MT_C).forEach(id=>{if((id.startsWith('s:')||id.startsWith('lib:'))&&!(id in P))P[id]=undefined});stampParts(mt,P,Date.now())}
+function stampM(){if(typeof M!=='object'||!M)return;const mt=M._mt=M._mt||{},P={};Object.keys(M).forEach(k=>{if(k!=='plans'&&k!=='days'&&k!=='_mt')P['m:'+k]=M[k]});
+  (M.plans||[]).forEach(p=>{if(p&&p.id)P['mp:'+p.id]=p});Object.keys(M.days||{}).forEach(k=>P['md:'+k]=M.days[k]);
+  Object.keys(MT_C).forEach(id=>{if(/^(m|mp|md):/.test(id)&&!(id in P))P[id]=undefined});stampParts(mt,P,Date.now())}
+const save=()=>{splitRepeats();stampS();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
 splitRepeats();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),Math.max(1900,m.length*55))};
 
@@ -696,7 +715,9 @@ const BWGEAR=/dumbbell|barbell|kettlebell|\b(db|bb|kb)\b|machine|cable|smith|ez[
 const isBWName=n=>BWRX.test(n)&&(!BWGEAR.test(n)||/assist/i.test(n));
 // also bodyweight when the exercise library lists it as "body only" (not stretches)
 const bwDB=e=>{try{const x=e&&e.db&&EXDB&&EXDB.byId?EXDB.byId[e.db]:null;return!!(x&&x.eq==='body only'&&x.ct!=='stretching')}catch(_){return false}};
-const autoBW=(n,e)=>{if(!e||e.bwSet||e.bw||e.wu||e.unit==='min')return;if(isBWName(n)||bwDB(e)&&!BWGEAR.test(n))e.bw=true};
+// only for exercises with no weight logged yet: an exercise you've already logged with weights never switches by itself
+const hasLb=e=>(e.log||[]).some(x=>(x.w||[]).some(v=>v!==''&&v!=null&&+v!==0))||(e.sets||[]).some(s=>[s.ow,s.cw].some(v=>v!==''&&v!=null&&+v!==0));
+const autoBW=(n,e)=>{if(!e||e.bwSet||e.bw||e.wu||e.unit==='min'||hasLb(e))return;if(isBWName(n)||bwDB(e)&&!BWGEAR.test(n))e.bw=true};
 Object.entries(S.lib).forEach(([n,e])=>autoBW(n,e));
 // ---------- mascot: one pose image, different moves for different moods ----------
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -1103,9 +1124,9 @@ function computeFill(day,base,cfg,pairFn,timeFn){const pr=S.profile||{},age=+pr.
     if(!added)break}
   // time still left: easy cardio, then mobility from age 50 (or for health goals)
   const left=()=>cap-timeFn(pairFn(today()));
-  if(left()>=600&&!skip['Stationary Bike']&&!today().includes('Stationary Bike')){const n='Stationary Bike';ensure(n);const e=S.lib[n];e.unit='min';e.wu=e.wu||'lvl';e.sets=e.sets.slice(0,1);
+  if(left()>=600&&!skip['Stationary Bike']&&!today().includes('Stationary Bike')){const n='Stationary Bike';ensure(n);const e=S.lib[n];if(!(e.log||[]).length){e.unit='min';e.wu=e.wu||'lvl';e.sets=e.sets.slice(0,1)}
     const mins=Math.max(10,Math.min(30,Math.floor((left()-120)/60/5)*5));e.rr=[mins,mins];e.tip='Easy pace: you can talk in full sentences. Good for your heart and recovery.';fill.push(n)}
-  if((age>=50||goal==='health')&&left()>=240&&!skip['Cat Stretch']&&!today().includes('Cat Stretch')){const n='Cat Stretch';ensure(n);Object.assign(S.lib[n],{mob:true,unit:'sec',rr:[30,45]});S.lib[n].sets=S.lib[n].sets.slice(0,2);fill.push(n)}
+  if((age>=50||goal==='health')&&left()>=240&&!skip['Cat Stretch']&&!today().includes('Cat Stretch')){const n='Cat Stretch';ensure(n);if(!(S.lib[n].log||[]).length){Object.assign(S.lib[n],{mob:true,unit:'sec',rr:[30,45]});S.lib[n].sets=S.lib[n].sets.slice(0,2)}fill.push(n)}
   if(fillMemo.size>60)fillMemo.clear();fillMemo.set(key,fill.slice());return fill}
 function pairUnits(list,cfg){const man={};(cfg.pairs||[]).forEach(([a,b])=>{if(a!==b&&list.includes(a)&&list.includes(b)&&!man[a]&&!man[b]){man[a]=b;man[b]=a}});const solo=new Set(cfg.solo||[]);
   if(!cfg.ss&&!Object.keys(man).length)return list.map(n=>[n]);
@@ -1946,7 +1967,7 @@ function foodSync(){try{const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},WT=['g','oz
       if(per&&!same(B,{...per,b:B.b},B.d)){K.forEach(k=>x[k]=Math.round(per[k]*B.d*10)/10);delete x.pu}if(brand&&!x.brand)x.brand=brand});
     R[k]={b:src.b};K.forEach(kk=>R[k][kk]=src[kk])})}catch(e){}}
 const stampGoal=()=>{try{const r=M.days&&M.days[todayIso];if(!r)return;const p=planById(r.plan)||planById(M.active)||M.plans[0];if(p&&p.goal)r.g0={pid:p.id,cal:+p.goal.cal||0,p:+p.goal.p||0,c:+p.goal.c||0,f:+p.goal.f||0}}catch(e){}};
-const msave=()=>{foodSync();stampGoal();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
+const msave=()=>{foodSync();stampGoal();stampM();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
 if(!M.tidy1){const RN=[[/^dry oats$/i,'Rolled Oats',null,'dry'],[/^tillamook greek yogurt$/i,'Tillamook Greek Yogurt'],[/^frozen fruit$/i,'Frozen Mixed Fruit'],
     [/^grandma sycamore'?s white bread$/i,"Grandma Sycamore's Home-Maid White Bread"],[/^heavy cream$/i,'Heavy Whipping Cream'],[/^85\/15 ground beef/i,'Ground Beef, 85% Lean / 15% Fat','beef','raw'],
     [/^grandma sycamore'?s hamburger buns$/i,"Grandma Sycamore's Home-Maid Hamburger Buns"],[/^ketchup$/i,'Tomato Ketchup'],[/^mustard$/i,'Yellow Mustard'],
@@ -5427,7 +5448,8 @@ if(!S.ghostFix){try{let gone=0;const cur=S.visit;Object.entries(S.lib).forEach((
     S.ghostFix=1;save();if(gone)setTimeout(()=>{renderAll();toast('Fixed: removed sessions that were saved without you logging them')},300)}catch(e){S.ghostFix=1}}
 checkGain();
 // one-time cleanup: notes the app pre-filled from plans move to the plan tip line; notes you wrote stay
-Object.entries(S.lib).forEach(([n,e])=>{if(isMob(n)&&!e.mob){e.mob=true;e.unit='sec'}});
+// stretches/mobility are timed, but never switch one you've already logged (its numbers would read as seconds)
+Object.entries(S.lib).forEach(([n,e])=>{if(isMob(n)&&!e.mob&&!(e.log||[]).length){e.mob=true;e.unit='sec'}});
 if(!S.libSplit){try{S.libArchive=JSON.parse(JSON.stringify(S.lib));(S.saved||[]).forEach(x=>{if(!x.lib){x.lib={};ORDER.forEach(d=>((x.plan||{})[d]||{ex:[]}).ex.forEach(n=>{if(!x.lib[n])x.lib[n]={sets:blankSets(),log:[],db:undefined,real:true}}))}});
   S.plansLib=S.plansLib||{};Object.keys(S.plans||{}).forEach(k=>{if(!S.plansLib[k])S.plansLib[k]={}})}catch(e){}S.libSplit=1;save()}
 if(!S.noteFix){try{const auto=new Set();Object.values(PROGRAMS).forEach(P=>Object.values(P.days).forEach(([l,rows])=>rows.forEach(r=>r[5]&&auto.add(r[5]))));
@@ -5440,23 +5462,53 @@ renderAll();
 document.body.appendChild($('#acct'));let acReady=false;
 let AC=null;try{AC=JSON.parse(localStorage.getItem('form-acct'))}catch(e){}
 const acSave=()=>{if(AC)localStorage.setItem('form-acct',JSON.stringify(AC));else localStorage.removeItem('form-acct')};
-const api=async(path,opt={})=>{const r=await fetch('/api/'+path,{...opt,headers:{'content-type':'application/json',...(AC&&AC.token?{authorization:'Bearer '+AC.token}:{})}});
-  let d={};try{d=await r.json()}catch(e){}if(!r.ok){const er=new Error(d.error||(r.status===404?'Accounts aren’t set up on this site':'Couldn’t reach the server'));er.status=r.status;throw er}return d};
+const api=async(path,opt={})=>{const r=await fetch('/api/'+path,{...opt,headers:{'content-type':'application/json',...(opt.headers||{}),...(AC&&AC.token?{authorization:'Bearer '+AC.token}:{})}});
+  let d={};try{d=await r.json()}catch(e){}if(!r.ok){const er=new Error(d.error||(r.status===404?'Accounts aren’t set up on this site':'Couldn’t reach the server'));er.status=r.status;er.body=d;throw er}return d};
 let syncT=null,syncing=false;
-async function pushNow(){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;syncing=true;
+// Every save says which account copy it was built on (x-base). If another copy of FORM saved since then, the server says no (409)
+// and sends its copy: the two are merged piece by piece (newer change wins, every logged session from both is kept) and saved again.
+// Nothing ever saves over newer numbers. force: "Keep this phone's data and replace the saved copy" when signing in.
+async function pushNow(force){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;syncing=true;
   // keepalive lets a save finish while the app closes, but browsers refuse keepalive bodies over 64 KB, so big backups go as a normal request
-  try{const body=bkText();const d=await api('data',{method:'PUT',body,keepalive:body.length<60000});AC.at=d.updated;AC.dirty=false;AC.err='';acSave();acctUi()}
+  const put=(body,base)=>api('data',{method:'PUT',body,keepalive:body.length<60000,headers:{'x-base':String(base)}});
+  try{stampS();stampM();const body=bkText();let d;
+    try{d=await put(body,force===true?'force':(AC.at||0))}
+    catch(e){if(e.status!==409||!e.body||!e.body.data)throw e;
+      const m=mergeData(e.body.data,JSON.parse(body),AC.at||0);d=await put(JSON.stringify(m),e.body.updated);useMerged(m)}
+    AC.at=d.updated;AC.dirty=false;AC.err='';acSave();acctUi()}
   catch(e){if(e.status===401){AC.token=null;acGate()}else AC.err=e.message||'Couldn’t reach the server';acSave();acctUi()}finally{syncing=false}}
+// merge the account copy (c) with this phone's copy (l). base = when this phone last matched the account copy.
+function mgKeys(c,l,cm,lm,pre,base,both){const o={},has=(x,k)=>!!x&&Object.prototype.hasOwnProperty.call(x,k);
+  new Set([...Object.keys(c||{}),...Object.keys(l||{})]).forEach(k=>{if(pre==='s:'&&(k==='lib'||k==='_mt'||k==='meals'))return;if(pre==='m:'&&(k==='plans'||k==='days'||k==='_mt'))return;
+    const id=pre+k,tc=cm[id]||0,tl=lm[id]||0,L=tl>tc,w=L?l:c,lo=L?c:l,tw=L?tl:tc,tlo=L?tc:tl;
+    if(has(w,k))o[k]=both&&has(lo,k)&&(tlo>base||!tw&&!tlo)?both(w[k],lo[k]):w[k];
+    else if(has(lo,k)&&!tw)o[k]=lo[k]});return o}
+// same exercise changed on both: keep the newer version and add any session only the other one has
+const mgEx=(w,lo)=>{if(!w||!lo||!Array.isArray(w.log)||!Array.isArray(lo.log))return w;const have=new Set(w.log.map(x=>x.date)),add=lo.log.filter(x=>x&&!have.has(x.date)&&(x.w||[]).some(v=>v!==''&&v!=null));
+  if(!add.length)return w;return{...w,log:[...w.log,...add].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}};
+function mergeData(c,l,base){const cm=c._mt||{},lm=l._mt||{},o=mgKeys(c,l,cm,lm,'s:',base);
+  o.lib=mgKeys(c.lib||{},l.lib||{},cm,lm,'lib:',base,mgEx);
+  const mt={...cm};Object.entries(lm).forEach(([k,t])=>{if(!(mt[k]>=t))mt[k]=t});o._mt=mt;
+  const a=c.meals,b=l.meals;if(a&&b){const am=a._mt||{},bm=b._mt||{},m=mgKeys(a,b,am,bm,'m:',base);
+    const byId=x=>{const r={};(x.plans||[]).forEach(p=>{if(p&&p.id)r[p.id]=p});return r},P=mgKeys(byId(a),byId(b),am,bm,'mp:',base),ord=[...(a.plans||[]),...(b.plans||[])].map(p=>p&&p.id);
+    m.plans=[...new Set(ord)].filter(id=>id&&P[id]).map(id=>P[id]);m.days=mgKeys(a.days||{},b.days||{},am,bm,'md:',base);
+    const mm={...am};Object.entries(bm).forEach(([k,t])=>{if(!(mm[k]>=t))mm[k]=t});m._mt=mm;o.meals=m}else o.meals=a||b;
+  return o}
+// load a merged copy into the app without losing your place
+function useMerged(m){const d=JSON.parse(JSON.stringify(m)),meals=d.meals;delete d.meals;
+  try{localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem(MKEY,JSON.stringify(meals))}catch(e){}
+  try{S=d;if(meals)M=meals;Object.keys(MT_C).forEach(k=>delete MT_C[k]);stampS();stampM();renderAll()}catch(e){setTimeout(()=>location.reload(),300)}}
 window.__sync=()=>{if(!AC||!AC.token||!acReady)return;if(!AC.dirty){AC.dirty=true;acSave()}clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AC&&AC.dirty)pushNow()});
 // new day while FORM sat open in the background (iPhone keeps home-screen apps paused): reload so logging goes to the right date.
 // An open workout is saved under the day it started (commitVisit on load).
 const dayCheck=()=>{if(iso(new Date())!==todayIso){try{save();msave()}catch(e){}location.reload()}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});window.addEventListener('focus',dayCheck);window.addEventListener('pageshow',dayCheck);setInterval(dayCheck,60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&acReady&&AC&&AC.token&&!AC.dirty&&!syncing)pullCheck()});
 async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){cloudApply(d.data,d.updated)}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi();acGate()}}acReady=true}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
-  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
+  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. Saved to the cloud ${AC.dirty?'soon (changes waiting)':ago(AC.at)}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acChg">Check what changed in my numbers</button><button class="btn wide" id="acOut">Sign out</button>`
    :AC&&AC.user?`<p class="note" style="margin:0 2px 8px">Signed out of <b>${esc(AC.user)}</b>. Sign in again to keep syncing.</p><button class="btn wide pri" id="acIn">Sign in</button>`
    :`<button class="btn wide" id="acIn">Sign in or create account</button><p class="note">Keeps a copy of your workouts, meals and weigh-ins online. Delete the app or get a new phone, sign in, and it all comes back.</p>`}
 function openAcct(mode){AC_MODE=mode||'in';const el=$('#acct');el.hidden=false;document.body.style.overflow='hidden';acRender()}
@@ -5493,14 +5545,50 @@ $('#acct').addEventListener('click',async e=>{const id=e.target.id;
   else if(id==='acGo')acGo();
   else if(id==='acFlip'){AC_MODE=AC_MODE==='up'?'in':'up';acRender()}
   else if(id==='acUseCloud'){AC_REQ=false;$('#acct').hidden=true;cloudApply(AC_PEND.data,AC_PEND.updated)}
-  else if(id==='acUseLocal'){const r=mergeMeals(M,AC_PEND.data&&AC_PEND.data.meals);if(r.n){M=r.m;try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}}await pushNow();closeAcct();acctUi();toast('Saved this phone’s data to your account')}});
+  else if(id==='acUseLocal'){const r=mergeMeals(M,AC_PEND.data&&AC_PEND.data.meals);if(r.n){M=r.m;try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}}await pushNow(true);closeAcct();acctUi();toast('Saved this phone’s data to your account')}});
 $('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='acPass')acGo()});
 document.addEventListener('click',e=>{const id=e.target.id;
   if(id==='acIn'){$('#settings').hidden=true;openAcct(AC&&AC.user?'in':'up')}
   else if(id==='acSync'){pushNow().then(()=>toast(AC&&AC.token&&!AC.dirty?'Synced':'Sync failed. Try again in a minute'))}
+  else if(id==='acChg'){$('#settings').hidden=true;chgOpen()}
   else if(id==='acOut'){const go=()=>{AC={user:AC.user,at:AC.at,dirty:AC.dirty};acSave();acctUi();$('#settings').hidden=true;acGate();toast('Signed out')};if(AC.dirty)pushNow().then(go);else go()}
   else if(id==='pfSignIn'){$('#profile').hidden=true;openAcct('in')}});
-acctUi();pullCheck();
+
+// ---------- what changed: compares the copies your account kept (one per day, last 14 days) with today, so any change
+// to a Baseline, a set count or a logged session shows with its date. "Put back" restores that exercise's older numbers.
+document.body.insertAdjacentHTML('beforeend',`<div id="chg" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="chgT"><div class="mh"><h3 id="chgT">What changed</h3><button class="ico" data-chg="close" aria-label="Close">×</button></div><div id="chgB"></div></div></div>`);
+let CHG=[];
+const chgNum=(w,r)=>w===''||w==null?'—':`${w}${r!==''&&r!=null?'×'+r:''}`;
+function chgDiff(a,b){const out=[];const A=a.lib||{},B=b.lib||{};
+  new Set([...Object.keys(A),...Object.keys(B)]).forEach(n=>{const x=A[n],y=B[n],L=[];
+    if(!x||!y){const e=x||y;if((e.log||[]).length)L.push(y?'added':'removed, with '+e.log.length+' logged session'+(e.log.length>1?'s':''));if(L.length)out.push({n,L,old:x});return}
+    const xs=x.sets||[],ys=y.sets||[];if(xs.length!==ys.length)L.push(`sets ${xs.length} → ${ys.length}`);
+    ys.forEach((s,j)=>{const o=xs[j];if(o&&(String(o.ow)!==String(s.ow)||String(o.or)!==String(s.or))&&o.ow!=='')L.push(`Baseline set ${j+1}: ${chgNum(o.ow,o.or)} → ${chgNum(s.ow,s.or)}`)});
+    const yl={};(y.log||[]).forEach(e=>yl[e.date]=e);
+    (x.log||[]).forEach(e=>{const f=yl[e.date];if(!f){L.push(`session ${nice(e.date)} removed (${(e.w||[]).map((w,j)=>chgNum(w,(e.r||[])[j])).join(', ')})`);return}
+      const d=[];(e.w||[]).forEach((w,j)=>{if(String(w??'')!==String((f.w||[])[j]??'')||String((e.r||[])[j]??'')!==String((f.r||[])[j]??''))d.push(`set ${j+1} ${chgNum(w,(e.r||[])[j])} → ${chgNum((f.w||[])[j],(f.r||[])[j])}`)});
+      if(d.length)L.push(`session ${nice(e.date)}: ${d.join(', ')}`)});
+    if(L.length)out.push({n,L,old:x})});return out}
+async function chgOpen(){const b=$('#chgB');$('#chg').hidden=false;document.body.style.overflow='hidden';b.innerHTML='<p class="note">Checking your saved copies…</p>';
+  try{const {copies}=await api('history');const day=t=>iso(new Date(t)),per={};(copies||[]).forEach(c=>{const d=day(c.updated);if(!per[d]||c.updated>per[d])per[d]=c.updated});
+    const ts=Object.values(per).sort((x,y)=>x-y).slice(-14),docs=[];
+    for(const t of ts){try{const r=await api('history?t='+t);docs.push({t,data:r.data})}catch(e){}}
+    stampS();docs.push({t:Date.now(),data:JSON.parse(bkText()),now:true});CHG=[];
+    for(let i=1;i<docs.length;i++)chgDiff(docs[i-1].data,docs[i].data).forEach(c=>CHG.push({...c,from:docs[i-1].t,to:docs[i].t,now:docs[i].now}));
+    const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    b.innerHTML=`<p class="note" style="margin:0 2px 10px">Every change to a Baseline, set count or logged session since ${docs.length>1?when(docs[0].t):'your first save'}. New sessions you logged aren't listed. If you didn't make a change, tap Put back.</p>`+
+      (CHG.length?CHG.map((c,i)=>`<div class="hmc" style="display:block;margin:0 0 8px"><b>${esc(dn(c.n))}</b><small style="display:block;opacity:.7">between ${when(c.from)} and ${c.now?'now':when(c.to)}</small><ul style="margin:6px 0 8px 18px;padding:0">${c.L.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${c.old?`<button class="btn" data-chg="put" data-i="${i}">Put back</button>`:''}</div>`).join('')
+        :'<p class="note">No changes. Your numbers are exactly as they were saved.</p>')}
+  catch(e){b.innerHTML=`<p class="note">Couldn’t check right now: ${esc(e.message||'')}</p>`}}
+// put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
+function chgPut(i){const c=CHG[i];if(!c||!c.old)return;const o=JSON.parse(JSON.stringify(c.old));let e=S.lib[c.n];
+  if(!e){S.lib[c.n]=o;delete o.live}else{
+    (o.sets||[]).forEach((s,j)=>{if(e.sets[j]){e.sets[j].ow=s.ow;e.sets[j].or=s.or}else e.sets.push({...s,cw:'',cr:''})});
+    (o.log||[]).forEach(L=>{delete L.live;const k=e.log.findIndex(x=>x.date===L.date);if(k>=0)e.log[k]=L;else e.log.push(L)});e.log.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+  save();renderAll();toast(`${dn(c.n)}: older numbers put back`);chgOpen()}
+$('#chg').addEventListener('click',e=>{const t=e.target.closest('[data-chg]');if(e.target.id==='chg'||t&&t.dataset.chg==='close'){$('#chg').hidden=true;document.body.style.overflow='';return}
+  if(t&&t.dataset.chg==='put')chgPut(+t.dataset.i)});
+stampS();stampM();acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
 acGate();
