@@ -2690,7 +2690,6 @@ function shRender(){const b=$('#shBody');let h='';
     <p class="note" style="margin:10px 2px 0">One food can't always match all three exactly.${M.balance?' Any small gap left is covered by your other portions.':''}</p>`}
   else if(SH.view==='batch'){h=batchHtml()}
   else if(SH.view==='cheap'){h=cheapHtml()}
-  else if(SH.view==='bulk'){h=bulkHtml()}
   else if(SH.view==='msw'){h=mswHtml()}
   else if(SH.view==='mswd'){h=mswDoneHtml()}
   else if(SH.view==='bal'){h=balHtml()}
@@ -2703,7 +2702,7 @@ function shRender(){const b=$('#shBody');let h='';
   if(SH.swapFor&&SH.swapAll&&!['scan','qty','clean','fit'].includes(SH.view))h=`<p class="note" style="margin:0 2px 12px">Replaces it in ${esc(curPlan().name)} everywhere it's used, sized to fit your macros. Then you'll see the cheapest options at Walmart.</p>`+h;
   else if(SH.swapFor&&!['scan','qty','clean','fit'].includes(SH.view))h=`<div class="seg g2 swpmode" role="group" aria-label="How long to swap" style="margin:0 0 12px"><button data-sh="swpday" aria-pressed="${!SH.swapPerm}">Today only</button><button data-sh="swpperm" aria-pressed="${!!SH.swapPerm}">Permanently</button></div>${SH.swapPerm?'<p class="note" style="margin:-4px 2px 12px">Replaces it in this meal plan from now on, using the nutrition from the label or database for the amount you pick. Your shopping list updates too.</p>':''}${M.swapFit!=='ask'?'<p class="note" style="margin:-4px 2px 12px">Swaps are sized to fit your macros automatically. <button class="lnk" data-sh="fitAsk">Ask me each time</button></p>':''}`+h;
   // while typing in the food search, keep the search field itself and only swap the results under it (no jump or shake)
-  const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='bulk'?'📦 Package sizes at Walmart':SH.view==='cheap'?`🛒 Cheapest ${cheapQ((SH.cheap||{}).n||'').toLowerCase()} at Walmart`:SH.view==='msw'?`⇄ Swap ${((curPlan().meals.find(x=>x.id===(SH.msw||{}).mid)||{}).n||'meal').replace(/^\S+\s/,'')}`:SH.view==='mswd'?'Meal swapped':SH.view==='bal'?'⚖️ Balance my plan':SH.view==='batch'?'🥘 Portion your batch':SH.view==='mbstart'?'New meal plan':SH.view==='mb'?['Your goal','About you','Eating style','Your foods','Your targets','Mix and match'][MB.step]:SH.view==='aswap'?'Fit the rest of today?':SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'}${SH.swapAll||SH.swapPerm?'':' for today'}`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
+  const qa=document.activeElement;if(SH.view==='search'&&qa&&qa.id==='shQ'&&b.contains(qa)){const t=document.createElement('div');t.innerHTML=h;const row=qa.closest('.row');const K=[...t.children],ix=K.findIndex(c=>c.querySelector&&c.querySelector('#shQ'));if(ix<0||!row){b.innerHTML=h}else{[...b.children].forEach(c=>{if(c!==row)c.remove()});K.slice(0,ix).forEach(c=>b.insertBefore(c,row));K.slice(ix+1).forEach(c=>b.appendChild(c))}}else b.innerHTML=h;$('#shTitle').textContent=SH.view==='cheap'?`🛒 Cheapest ${cheapQ((SH.cheap||{}).n||'').toLowerCase()} at Walmart`:SH.view==='msw'?`⇄ Swap ${((curPlan().meals.find(x=>x.id===(SH.msw||{}).mid)||{}).n||'meal').replace(/^\S+\s/,'')}`:SH.view==='mswd'?'Meal swapped':SH.view==='bal'?'⚖️ Balance my plan':SH.view==='batch'?'🥘 Portion your batch':SH.view==='mbstart'?'New meal plan':SH.view==='mb'?['Your goal','About you','Eating style','Your foods','Your targets','Mix and match'][MB.step]:SH.view==='aswap'?'Fit the rest of today?':SH.view==='fit'?'Match your macros?':SH.view==='treat'?'🍦 Plan a treat':SH.treat&&!SH.swapFor&&SH.view!=='scan'?'Plan a treat':SH.view==='over'?`Heads up: ${(SH.over.over.map(k=>MN[k])).slice(0,2).join(' and ')} over`:SH.view==='clean'?(SH.clean&&SH.clean.swap?'Keep your goals':'✨ AI clean-up'):SH.view==='qty'?(()=>{const x=allItems(curPlan()).find(i=>i.id===SH.qid)||{};return`How many ${unitLabel(x.u||'piece',2)}?`})():SH.swapFor&&SH.view!=='scan'?`Swap ${(allItems(curPlan()).find(x=>x.id===SH.swapFor)||{}).n||'food'}${SH.swapAll||SH.swapPerm?'':' for today'}`:SH.view==='scan'?'Scan barcode':SH.view==='manual'?'Quick add':SH.view==='label'?'Add from label':'Log food'}
 const shMacEd=m=>[['cal','Cal',m.cal,''],['p','Protein',m.p,'g'],['c','Carbs',m.c,'g'],['f','Fat',m.f,'g']].map(([k,l,v,u])=>`<label class="mke"><small>${l}</small><span class="mkw"><input class="mk" data-mk="${k}" type="number" inputmode="decimal" step="any" value="${fmt(Math.round(v*(u?10:1))/(u?10:1))}" aria-label="${l}${u?' in grams':''}">${u?'<i>g</i>':''}</span></label>`).join('');
 const shMacHtml=m=>[['Cal',m.cal,''],['Protein',m.p,'g'],['Carbs',m.c,'g'],['Fat',m.f,'g']].map(([l,v,u])=>`<div><small>${l}</small><b>${fmt(Math.round(v*(u?10:1))/(u?10:1))}${u}</b></div>`).join('');
 // Walmart catalog (filled 200 a day by the server): exact products with today's price and label macros, shown above the food database.
@@ -2753,41 +2752,28 @@ function afterSwap(msg){const p=curPlan(),r=rec(),g=dayGoal(p,mDate).g;if(mDate<
 // Picking one saves it as your Walmart link for that food, with its label macros, so the plan, shopping list and costs use that exact product.
 const cheapQ=n=>String(n||'').replace(/\s*\(.*?\)\s*/g,' ').split(',')[0].replace(/\b(cooked|raw|dry|uncooked|prepared)\b/gi,'').replace(/\s+/g,' ').trim();
 function doneSwap(){const c=SH.cheap;if(c&&typeof AC!=='undefined'&&AC&&AC.token&&c.q){SH.swapFor=null;SH.view='cheap';shRender();if(!c.items&&!c.loading)cheapRun();return}closeSheet()}
-// ---- bigger sizes: Walmart's larger packages of the SAME product you already buy, cheaper per gram/item, so long lists buy bulk ----
-// (the list buys the cheapest mix of the sizes it knows; with only one size known, 30 days costs the same per day as 3)
+// ---- other package sizes, found automatically: Walmart's other sizes of the SAME product each Shopping food is linked to (same words, same
+// milkfat %, bigger or smaller), saved per product in M.szAlt[id] and re-checked weekly. The server also finds sizes for the shared library;
+// this covers products only you linked. The list then buys whichever mix of sizes costs least for the days you shop.
 const bulkCore=pn=>String(pn||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/\d+(?:\.\d+)?\s*(?:-\s*)?(?:fl\.?\s*oz|oz|ounces?|lbs?|pounds?|kg|g|grams?|ml|l|liters?|gal(?:lons?)?|qt|quarts?|pt|pints?|count|ct|pack|pk|each|eggs)\b/g,' ')
-  .replace(/[^a-z ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!/^(of|the|and|with|size|pack|count|bag|bags|jar|bottle|box|tub|carton|family|club|mega|bulk|big|new|net|wt|fl|oz|lb|resealable|container|canister)$/.test(w));
+  .replace(/[^a-z0-9% ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!/^\d+$/.test(w)&&!/^(of|the|and|with|size|pack|count|bag|bags|jar|bottle|box|tub|carton|family|club|mega|bulk|big|new|net|wt|fl|oz|lb|resealable|container|canister)$/.test(w));
 const bulkRaw=(t,u)=>WTU.includes(String(u||'').toLowerCase())?sizeFrom(t,'g'):sizeFrom(t,'item');
-function bulkRows(p,sl){if(SK().pk!=='wm')return[];return sl.map(x=>{const l=wmGet(p.shop,x.key,x.n);if(!l||!l.pn||!(+l.pr>0)||l.wt)return null;const pk=pkgOf(l,x.n,x.u);if(!(pk.per>0)||pk.est)return null;
+function bulkRows(p,sl){if(SK().pk!=='wm')return[];return sl.map(x=>{const l=wmGet(p.shop,x.key,x.n);if(!l||!l.pn||!(+l.pr>0)||l.wt||!/^\d{5,14}$/.test(String(l.id)))return null;const pk=pkgOf(l,x.n,x.u);if(!(pk.per>0)||pk.est)return null;
   const raw=bulkRaw(l.pn,x.u);if(!(raw>0))return null;return{x,l,per:pk.per,raw}}).filter(Boolean)}
-function bulkBtn(p,sl){const rows=bulkRows(p,sl);if(!rows.length||!(typeof AC!=='undefined'&&AC&&AC.token))return'';
-  return`<button class="btn wide" data-act="bulkfind" style="margin:0 0 8px">📦 Find other package sizes at Walmart</button><p class="note" style="margin:-2px 2px 8px">Once FORM knows a food's other sizes, the list picks the size that fits the days you shop. Bigger packages cost less per gram, so longer lists bring your daily and monthly cost down.</p>`}
-async function bulkRun(p){const sl=shopList(p),rows=bulkRows(p,sl),B=SH.bulk={n:rows.length,i:0,found:[],busy:true,err:''};shRender();
-  for(const o of rows){if(SH.bulk!==B)return;B.i++;if(SH.view==='bulk')shRender();
-    const core=bulkCore(o.l.pn),q=o.l.pn.replace(/,?\s*\d+(?:\.\d+)?\s*(?:-\s*)?(?:fl\.?\s*oz|oz|ounces?|lbs?|pounds?|kg|g|ml|l|gal(?:lons?)?|ct|count|pack)\b.*$/i,'').trim().slice(0,80)||o.x.n;
-    try{const r=await fetch('/api/wmapi?n=25&q='+encodeURIComponent(q),{headers:{authorization:'Bearer '+AC.token}});if(r.status===429){B.err='Walmart is busy right now. Try again in a minute.';break}
-      const d=await r.json().catch(()=>({})),have=new Set([String(o.l.id),...(o.l.alt||[]).map(a=>String(a.id))]),cur=o.l.pr/o.per;
-      const C=(d.items||[]).filter(i=>i&&+i.pr>0&&i.available!==false&&i.seller==='Walmart'&&!have.has(String(i.id))).map(i=>{const t=[i.pn,i.size].filter(Boolean).join(' '),raw=bulkRaw(t,o.x.u),cc=bulkCore(i.pn);
-        // same product: every word of yours is in its name, at most 2 extra words, and a bigger package
-        if(!(raw>o.raw*1.15||raw<o.raw*0.87)||!core.every(w=>cc.includes(w))||cc.filter(w=>!core.includes(w)).length>2)return null;const per=Math.round(o.per*raw/o.raw*10)/10,pr=+(livePr(i)||i.pr);return{id:String(i.id),pn:i.pn,per,pr,up:pr/per,big:raw>o.raw}}).filter(Boolean);
-      // bigger sizes only when they cost less per gram/item (up to 2); one smaller size, the cheapest, for short lists
-      const big=C.filter(c=>c.big&&c.up<cur*0.97).sort((a,b)=>a.up-b.up).slice(0,2),sm=C.filter(c=>!c.big).sort((a,b)=>a.pr-b.pr).slice(0,1);
-      [...sm,...big].forEach(c=>B.found.push({k:o.x.key,n:o.x.n,u:o.x.u,base:o.l,cur,on:true,...c}))}catch(e){B.err="Couldn't reach Walmart right now. Try again in a bit.";break}
-    await new Promise(r=>setTimeout(r,250))}
-  if(SH.bulk===B){B.busy=false;if(SH.view==='bulk')shRender()}}
-function bulkHtml(){const B=SH.bulk;if(!B)return'';const uw=(u,v)=>WTU.includes(String(u||'').toLowerCase())?u:unitLabel(u||'item',v),per=(u,v)=>/^(g|ml)$/i.test(u)?upMoney(v*28.35)+' per oz':upMoney(v)+' per '+esc(uw(u,1));
-  let h=`<p class="note" style="margin:0 2px 10px">Other package sizes of the products already on your list, from Walmart. Pick the ones to add. Each time, the list buys the mix of sizes that costs the least for what you need.</p>`;
-  if(B.busy)h+=`<p class="note">Checking ${B.i} of ${B.n}…</p>`;if(B.err)h+=`<p class="note" style="color:var(--warn)">${esc(B.err)}</p>`;
-  if(!B.busy&&!B.found.length&&!B.err)h+='<p class="note">No other sizes of these products found.</p>';
-  h+=B.found.map((o,i)=>{const pct=Math.round((1-o.up/o.cur)*100);return`<button class="row" data-sh="bulktog" data-i="${i}" style="all:unset;display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);width:100%;cursor:pointer"><span style="font-size:20px">${o.on?'☑':'☐'}</span><span style="flex:1;min-width:0"><b>${esc(o.n.split(',')[0])}</b><br><span class="note">Now: ${esc(o.base.pn)} · $${(+o.base.pr).toFixed(2)} · ${per(o.u,o.cur)}</span><br><span style="color:var(--ok)">${o.big?'Bigger':'Smaller'}: ${esc(o.pn)} · $${o.pr.toFixed(2)} · ${per(o.u,o.up)}${o.big?` · ${pct}% less per ${/^(g|ml)$/i.test(o.u)?'oz':esc(uw(o.u,1))}`:' · for short lists'}</span></span></button>`}).join('');
-  const n=B.found.filter(o=>o.on).length;
-  if(B.found.length)h+=`<button class="btn pri wide" data-sh="bulkadd" style="margin-top:12px"${n?'':' disabled'}>Add ${n} size${n===1?'':'s'}</button><p class="note" style="margin-top:6px">Prices and product info from Walmart.com. Prices can change.</p>`;
-  return h+`<button class="btn wide" data-sh="close" style="margin-top:8px">${B.found.length?'Not now':'Done'}</button>`}
-function bulkAdd(){const B=SH.bulk;if(!B)return;const st=SK(),p=curPlan();let n=0;
-  B.found.filter(o=>o.on).forEach(o=>{const k=wmNk(o.n),a={id:o.id,per:o.per,u:o.u,pr:o.pr,pn:o.pn,prAt:Date.now()},base=(M[st.gk]||{})[k]||FAM[st.pk][k]||o.base,add=L=>[...(Array.isArray(L)?L:[]).filter(x=>x&&String(x.id)!==o.id),a];
-    const own=wmOf(p.shop)[o.k];if(own&&Array.isArray(own.alt))own.alt=add(own.alt);
-    wmRemember(o.n,{...base,pr:base.prAt?livePr(base):base.pr,alt:add(base.alt||wmAlt(o.n))});n++});
-  SH.bulk=null;msave();renderMeals();closeSheet();toast(n?`Added ${n} package size${n===1?'':'s'}. Your list now buys whichever mix costs least.`:'Nothing added')}
+let bulkBusy=false;
+async function bulkAuto(p){if(bulkBusy||!(typeof AC!=='undefined'&&AC&&AC.token)||SK().pk!=='wm')return;const SZ=M.szAlt=M.szAlt||{},now=Date.now();
+  const rows=bulkRows(p,shopList(p)).filter(o=>!(Array.isArray(o.l.alt)&&o.l.alt.length)&&!(SZ[o.l.id]&&now-SZ[o.l.id].at<7*864e5)).slice(0,25);if(!rows.length)return;bulkBusy=true;let ch=0;
+  try{for(const o of rows){const core=bulkCore(o.l.pn),q=o.l.pn.replace(/,?\s*\d+(?:\.\d+)?\s*(?:-\s*)?(?:fl\.?\s*oz|oz|ounces?|lbs?|pounds?|kg|g|ml|l|gal(?:lons?)?|ct|count|pack)\b.*$/i,'').trim().slice(0,80)||o.x.n;
+    const r=await fetch('/api/wmapi?n=25&q='+encodeURIComponent(q),{headers:{authorization:'Bearer '+AC.token}}).catch(()=>null);if(!r||!r.ok)break;
+    const d=await r.json().catch(()=>({})),cur=o.l.pr/o.per,seen=[];
+    const C=(d.items||[]).filter(i=>i&&+i.pr>0&&i.available!==false&&i.seller==='Walmart'&&String(i.id)!==String(o.l.id)).map(i=>{const t=[i.pn,i.size].filter(Boolean).join(' '),raw=bulkRaw(t,o.x.u),cc=bulkCore(i.pn);
+      // same product: every word of yours (milkfat % too) is in its name, at most 2 extra words, a different size
+      if(!(raw>o.raw*1.03||raw<o.raw*0.97)||!core.every(w=>cc.includes(w))||cc.filter(w=>!core.includes(w)).length>2||cc.some(w=>/%$/.test(w)&&!core.includes(w)))return null;
+      return{id:String(i.id),pn:i.pn,per:Math.round(o.per*raw/o.raw*10)/10,u:o.x.u,pr:+(livePr(i)||i.pr),prAt:Date.now()}}).filter(Boolean).sort((a,b)=>a.pr-b.pr)
+      .filter(c=>{if(seen.some(v=>Math.abs(v-c.per)<=0.03*Math.max(v,c.per)))return false;seen.push(c.per);return true}).sort((a,b)=>a.per-b.per).slice(0,6);
+    SZ[o.l.id]={at:Date.now(),alt:C};if(C.length)ch++;await new Promise(r=>setTimeout(r,1200))}}
+  finally{bulkBusy=false}
+  msave();if(ch&&mSub==='shop'&&!mEdit&&$('#meals'))renderMeals()}
 async function cheapRun(){const c=SH.cheap;if(!c)return;const q=c.q;c.loading=true;c.err='';shRender();
   try{const r=await fetch('/api/wmapi?n=20&q='+encodeURIComponent(q),{headers:{authorization:'Bearer '+AC.token}}),d=await r.json().catch(()=>({}));if(SH.cheap!==c||c.q!==q)return;
     if(!r.ok)throw new Error(r.status===429?'Walmart is busy right now. Try again in a minute.':"Couldn't reach Walmart right now. Try again in a bit.");
@@ -2869,8 +2855,6 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
     if(a==='boff')delete m.bt;else m.bt={n:Math.max(0.5,+SH.bn||1),g:+SH.bg>0?Math.round(+SH.bg):0,t:a==='bnew'||!m.bt||!m.bt.t?todayIso:m.bt.t};
     const r=M.days[todayIso];if(r&&r.fac)m.items.forEach(x=>{if(!r.eaten[x.id])delete r.fac[x.id]});
     msave();closeSheet();renderMeals();toast(a==='boff'?`${m.n} is back to normal portions`:a==='bnew'?'New batch started. Portions left reset':'Batch saved. Each day shows how much to eat');return}
-  if(a==='bulkadd'){bulkAdd();return}
-  if(a==='bulktog'){const o=SH.bulk&&SH.bulk.found[+b.dataset.i];if(o){o.on=!o.on;shRender()}return}
   if(a==='cheapgo'){const e=$('#cheapQ'),c=SH.cheap;if(c&&e&&e.value.trim()){c.q=e.value.trim();c.items=null;c.used=null;cheapRun()}return}
   if(a==='cheapuse'){cheapUse(+b.dataset.i);return}
   if(a==='mswty'){SH.msw.ty=b.dataset.v;SH.msw.more={};shRender();$('#sheet .sbox').scrollTop=0;return}
@@ -2941,7 +2925,7 @@ const wmOf=s=>{const k=SK().pk;return s[k]||(s[k]={})};
 const wmNk=n=>String(n).toLowerCase().replace(/\s*\((raw|cooked|dry|uncooked)\)\s*/g,' ').replace(/\s+/g,' ').trim();
 const FAM={wm:{},sc:{}};
 // other package sizes of the same food (a single lemon next to the 20-bag), shared in the food library as alt:[{id,per,u,pr,pn}]
-const wmAlt=n=>{const k=wmNk(n),a=[(M[SK().gk]||{})[k],FAM[SK().pk][k]].find(o=>o&&Array.isArray(o.alt)&&o.alt.length);return a?a.alt:undefined};
+const wmAlt=(n,id)=>{const k=wmNk(n),a=[(M[SK().gk]||{})[k],FAM[SK().pk][k]].find(o=>o&&Array.isArray(o.alt)&&o.alt.length&&(id==null||String(o.id)===String(id)||o.altFor===String(id)));return a?a.alt:undefined};
 // Live prices: the shared library is refreshed daily from Walmart's API (pr = today's price incl. sales, prAt = when).
 // Use today's price only while it's under 3 days old; after that fall back to the regular price (reg) so the budget never runs low.
 const PR_FRESH=3*864e5;
@@ -2952,7 +2936,8 @@ const wmLive=(l,n)=>{if(!l)return l;const f=FAM[SK().pk][wmNk(n)],sh=f&&f.id===l
   return sh.prAt?Object.assign(o,{pr:livePr(sh),live:Date.now()-sh.prAt<PR_FRESH?1:0}):o};
 // an old-style link (just a product id: no size, price, name or macros, saved before links carried them) gives way to the shared library's entry for that food
 const wmBare=l=>!!l&&!(+l.per>0)&&!(+l.pr>0)&&!l.pn&&!l.mac;
-const wmGet=(s,k,n)=>{const mine=(M[SK().gk]||{})[wmNk(n)],g=mine&&!wmBare(mine)?mine:FAM[SK().pk][wmNk(n)]||mine;let own=wmOf(s)[k];if(wmBare(own)&&g&&!wmBare(g))own=null;if(own)return wmLive(own.alt||!wmAlt(n)?own:{...own,alt:wmAlt(n)},n);return g?wmLive({id:g.id,qty:g.qty||1,per:g.per,u:g.u,pr:g.prAt?livePr(g):g.pr,mac:g.mac,pn:g.pn,wt:g.wt,ppl:g.ppl,wtG:g.wtG,alt:g.alt||wmAlt(n),auto:1},n):null};
+const wmGet=(s,k,n)=>{const mine=(M[SK().gk]||{})[wmNk(n)],g=mine&&!wmBare(mine)?mine:FAM[SK().pk][wmNk(n)]||mine;let own=wmOf(s)[k];if(wmBare(own)&&g&&!wmBare(g))own=null;if(own)return wmLive(own.alt&&own.alt.length?own:wmAlt(n,own.id)?{...own,alt:wmAlt(n,own.id)}:szOf(own)?{...own,alt:szOf(own)}:own,n);return g?wmLive({id:g.id,qty:g.qty||1,per:g.per,u:g.u,pr:g.prAt?livePr(g):g.pr,mac:g.mac,pn:g.pn,wt:g.wt,ppl:g.ppl,wtG:g.wtG,alt:g.alt&&g.alt.length?g.alt:wmAlt(n,g.id)||szOf(g),auto:1},n):null};
+const szOf=l=>{const z=l&&(M.szAlt||{})[l.id];return z&&z.alt&&z.alt.length?z.alt:undefined};
 // Sold by weight (fresh meat): raw grams to buy for what the plan needs, or 0 when it isn't priced by weight.
 // Cooked foods (per = cooked grams from one package) scale up by the package's raw weight ÷ its cooked yield.
 function wtNeed(l,n,u,need){if(!l||!l.wt||!(+l.ppl>0)||!(+l.wtG>0)||!(need>0)||String(u||'').toLowerCase()!=='g')return 0;
@@ -3083,7 +3068,7 @@ async function wmFamLoad(){try{for(const st of Object.values(STORES)){const r=aw
 setTimeout(wmFamLoad,1500);
 function wmPut(body){if(typeof AC!=='undefined'&&AC&&AC.token)return fetch(SK().api,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+AC.token},body:JSON.stringify(body)});return Promise.reject()}
 function wmRemember(n,l){const k=wmNk(n),v={id:l.id,qty:l.qty||1},st=SK();if(l.per>0){v.per=l.per;v.u=l.u||''}if(l.pr>0)v.pr=l.pr;if(l.mac)v.mac=l.mac;if(l.pn)v.pn=l.pn;
-  {const old=(M[st.gk]||{})[k]||FAM[st.pk][k],a=Array.isArray(l.alt)?l.alt:old&&Array.isArray(old.alt)&&(old.u||'')===(v.u||'')?old.alt:null;if(a){const al=a.filter(o=>o&&String(o.id)!==String(v.id));if(al.length)v.alt=al}}(M[st.gk]||(M[st.gk]={}))[k]=v;
+  {const old=(M[st.gk]||{})[k]||FAM[st.pk][k],a=Array.isArray(l.alt)?l.alt:old&&Array.isArray(old.alt)&&(old.u||'')===(v.u||'')&&String(old.id)===String(v.id)?old.alt:null;if(a){const al=a.filter(o=>o&&String(o.id)!==String(v.id));if(al.length)v.alt=al}}(M[st.gk]||(M[st.gk]={}))[k]=v;
   wmPut({n:k,...v}).then(()=>FAM[st.pk][k]=v).catch(()=>{})}
 const wmId=v=>SK().id(v);
 const wmUrl=(n,l)=>l?SK().url(l.id):SK().find(n);
@@ -3195,7 +3180,7 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     <div class="seg" style="margin:0 0 8px">${Object.entries(STORES).map(([k,v])=>`<button data-act="store" data-s="${k}" aria-pressed="${M.store===k}">${esc(v.nm)}</button>`).join('')}</div>
     <p class="note" style="margin:0 0 8px">${!sl.length&&!s.extra.length?`Add foods to your plan or items below, then link each one to a ${esc(st.nm)} product once.`:unl?how:sams?"Every item is linked. Sam's Club doesn't let apps fill the whole cart at once, so tap below to open each item, set the amount shown and tap Add to cart. Pick Delivery at checkout.":'Every item is linked. Tap below to fill your cart, then pick a pickup time at checkout.'}</p>
     ${sams&&unl&&linked.length?`<p class="note" style="margin:0 0 8px">Sam's Club doesn't let apps fill the cart at once, so the button opens one item at a time. Set the amount shown and tap Add to cart.</p>`:''}
-    ${costLine}${bulkBtn(p,sl)}${act}
+    ${costLine}${act}
     <a class="btn wide" href="${st.cart}" target="_blank" rel="noopener">Open ${esc(st.nm)} cart</a></div><div class="meal">`);
   h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${(()=>{const l=wmGet(s,x.key,x.n)||Object.values(STORES).map(st=>linkAt(st,s,x.key,x.n)).find(Boolean);const b=l&&wmGet(s,x.key,x.n)&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,pns=b&&(b.parts.length>1||!b.parts[0].main)?[...new Set(b.parts.map(p=>p.pn).filter(Boolean))]:null;return pns&&pns.length?`<small style="display:block">🛒 ${pns.map(esc).join(' + ')}</small>`:l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>${esc(qty(x))}${w.tag}${(()=>{const l=wmGet(s,x.key,x.n),b=l&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,mx=b&&(b.parts.length>1||!b.parts[0].main),pu=mx?null:upOf(x),c=bc(x);return c==null?'':`${pu==null?'':` · ${upMoney(pu)}/${esc(uw(x))}`} · <b>${money(c)}</b>`})()}</small>${shopWhy(s,x,d)}</div><button class="ico swb" data-act="shopswap" aria-label="Swap ${esc(x.n)} in your plan">⇄</button>${w.btns}</div>${w.form}`}).join('');
   h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>Added by you${w.tag}${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&+l.pr>0?` · <b>${money(l.pr*(l.qty||1))}</b>`:''})()}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
@@ -4336,6 +4321,7 @@ function renderMeals(){const p=curPlan();sugDot();
   h+=`<div class="seg seg5"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping</button><button data-sub="nut" aria-pressed="${!mEdit&&mSub==='nut'}">Nutrients</button><button data-sub="rec" aria-pressed="${!mEdit&&mSub==='rec'}">Recipes</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
   if(!mEdit&&mSub==='day'){if(!allItems(p).length)h+=`<div class="ctip" style="flex-wrap:wrap"><img src="${poseSrc('fuel')}" alt=""><p><b>Let's set up your meals.</b> Answer a few quick questions and FORM builds a plan that hits your calories and protein, with a shopping list. Or add your own foods.</p><button class="btn pri wide" data-act="mbgo">✨ Build my meal plan</button></div>`;
     else h+=ctipHtml('meals','fuel','<b>Tap a food when you eat it.</b> Ate something else? Use Log food or Scan barcode and the rest of your day re-portions to keep you on target.')}
+  if(!mEdit&&mSub==='shop')setTimeout(()=>bulkAuto(p),400);
   $('#meals').innerHTML=h+(mEdit?editHtml(p):mSub==='shop'?shopHtml(p):mSub==='nut'?nutHtml(p):mSub==='rec'?srHtml():dayHtml(p));
 }
 // ---------- Social media recipes: recipes saved from Instagram / Facebook posts (Share › Save to FORM, or paste a link), kept as written with
@@ -4463,7 +4449,6 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
     case'state':{const x=allItems(p).find(i=>i.id===row.dataset.id);if(x){setState(x,b.dataset.st);toast(`Weighing ${x.n.split(',')[0]} ${x.st}: ${fmt(x.q)} g`)}break}
     case'qty':{SH.qid=row.dataset.id;SH.qn=null;SH.qg=null;openSheet('qty');return}
     case'shopswap':{const k=t.closest('[data-shop]').dataset.shop,x=allItems(p).find(y=>(y.n+'|'+y.u).toLowerCase()===k);if(!x){toast('That food is no longer in this plan');return}SH.q='';openSheet('search');SH.swapFor=x.id;SH.swapPerm=true;SH.swapAll=k;shRender();return}
-    case'bulkfind':{openSheet('bulk');bulkRun(p);break}
     case'cheapit':{const r0=rec(),x=allItems(p).find(y=>y.id===t.closest('[data-id]').dataset.id),sw=x&&mSwap(r0,x);if(!sw)return;if(!(typeof AC!=='undefined'&&AC&&AC.token)){toast('Sign in to search Walmart');return}SH.cheap={n:sw.n,q:cheapQ(sw.n),u:'g'};openSheet('cheap');cheapRun();return}
     case'mswap':{const el=t.closest('[data-meal]'),mi=t.closest('[data-mi]'),m=el?p.meals.find(x=>x.id===el.dataset.meal):mi?p.meals[+mi.dataset.mi]:null;if(!m)return;SH.msw={mid:m.id,ty:mswTy(m),more:{}};openSheet('msw');return}
     case'batch':{const m=p.meals.find(x=>x.id===t.closest('[data-meal]').dataset.meal);if(!m)return;SH.bm=m.id;SH.bn=m.bt?+m.bt.n:batchGuess(p,m).list;SH.bg=m.bt&&+m.bt.g>0?+m.bt.g:'';openSheet('batch');return}

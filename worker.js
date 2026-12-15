@@ -434,7 +434,9 @@ async function catWhey(env) {
 // food's name in the title, and no form word like powder/sauce/frozen/organic that the saved product doesn't have), sold in the same unit.
 // They go in the food's alt list (up to 6, cheapest per size); the shopping list then buys the mix with the lowest total for the amount needed.
 // Progress is kept in D1 (jobstate), and the food library is only written when a food's sizes change.
-const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|jumbo|extra[- ]large|medium|small|boiled|liquid|whites?|yolks?|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety|black|pink|himalayan|sea|coarse|grinder|dark|avocado|olive|potted|plant|bulbs?|heads?|yellow|burrito|fajita|street|super size|king size|no sugar added|simply)\b/g;
+const ALT_FORM = /\b(powder(?:ed)?|salt|seasoning|sauce|bread|dried|dehydrated|frozen|canned|chips?|flakes?|paste|juice|oil|butter|spread|dressing|soup|mix|flavou?red|sugar[- ]free|diet|zero|light|lite|reduced|low[- ]fat|fat[- ]free|organic|roasted|toasted|smoked|seasoned|marinated|breaded|whole wheat|gluten[- ]free|keto|unsweetened|sweetened|vanilla|chocolate|strawberry|honey|cinnamon|garlic|onion|spicy|hot|mild|bbq|ranch|cheddar|mozzarella|parmesan|shredded|sliced|grated|crumbles|cubes?|whipped|jumbo|extra[- ]large|medium|small|boiled|liquid|whites?|yolks?|instant|minute|microwave|kids?|mini|bites?|sticks?|bars?|snack|cups?|pouch(?:es)?|single[- ]serve|variety|black|pink|himalayan|sea|coarse|grinder|dark|avocado|olive|potted|plant|bulbs?|heads?|yellow|burrito|fajita|street|super size|king size|no sugar added|simply|quick|wondra|self[- ]rising|cake|pastry|nonfat|non[- ]fat|fat free|whole milk)\b/g;
+// milkfat / lean percentages (2% vs 4% cottage cheese, 93/7 vs 80/20 beef) must match: they're different foods with different macros
+const altPct = t => [...new Set((String(t || '').toLowerCase().match(/\d+(?:\.\d+)?\s*%|\b\d{2}\s*\/\s*\d{1,2}\b/g) || []).map(x => x.replace(/\s/g, '')))];
 const altWords = t => String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(?:es|s)$/, ''));
 // unit families: grams, millilitres, slices, or a count (eggs, rolls, patties...)
 const altCls = u => { u = String(u || '').toLowerCase(); return u === 'g' ? 'g' : u === 'ml' ? 'ml' : /slice/.test(u) ? 'slice' : 'ct'; };
@@ -446,7 +448,7 @@ async function altStep(env) {
   const row = await env.CATALOG.prepare("SELECT v FROM jobstate WHERE k='alt'").first().catch(() => null);
   let st = row ? JSON.parse(row.v) : null;
   // v2 (2026-12-13): counts too, 5 a minute, counted foods first. Redeployed 2026-12-13 after the first build sat in Cloudflare's queue.
-  if (!st || st.v !== 6) st = { v: 6, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight; v5: more form words (black sesame, pink salt, garlic bulb, potted herb, tortilla sizes); v6: single lemons ("Fresh Bulk" = 1 piece, pinned id)
+  if (!st || st.v !== 7) st = { v: 7, i: 0, pass: 0, at: 0, done: 0 }; // v3: single produce ("Each") and "about N" bags count as pieces; v4: tsp/tbsp/scoop/bottle foods convert other sizes by weight; v5: more form words (black sesame, pink salt, garlic bulb, potted herb, tortilla sizes); v6: single lemons ("Fresh Bulk" = 1 piece, pinned id)
   const save = () => env.CATALOG.prepare("INSERT OR REPLACE INTO jobstate (k,v) VALUES ('alt',?)").bind(JSON.stringify(st)).run();
   if (st.done && Date.now() - st.at >= 7 * 864e5) { st.i = 0; st.done = 0; st.pass++; } // re-check every food once a week
   const lib0 = (await env.FORM_KV.get('wmlib', 'json')) || {};
@@ -468,14 +470,14 @@ async function altStep(env) {
     // how many of this food's units are in one gram/mL of its saved package (from the package size in its name), for non-count units
     const mz = cls === 'ct' && !/\b(each|about\s+\d+)\b/i.test(String(v.pn || '')) ? wmPack(String(v.pn || '').replace(/\([^)]*[≈~][^)]*\)/g, ' '), '') : null;
     const conv = mz && /^(g|mL)$/.test(mz.u) && mz.per > 0 ? { u: mz.u, f: +v.per / mz.per } : null;
-    const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []);
+    const need = [...new Set(altWords(q))], mainForms = new Set((String(v.pn || '') + ' ' + k).toLowerCase().match(ALT_FORM) || []), mainPct = altPct(String(v.pn || '') + ' ' + k);
     let items = (await r.json()).items || [];
     const pin = (ALT_PIN[k] || []).filter(id => !items.some(it => String(it.itemId) === id));
     if (pin.length) { const pr = await fetch(WM_API + `items?ids=${pin.join(',')}`, { headers: await wmHeaders(env) }).catch(() => null);
       if (pr && pr.ok) items = items.concat((await pr.json()).items || []); }
     const cands = items.filter(it => it.itemId && String(it.itemId) !== String(v.id) && !it.marketplace && +it.salePrice > 0 && it.availableOnline !== false
         && !/^\s*(\(\s*\d+\s*(pack|pk|ct|count)\s*\)|\d+\s*x\s*\|)/i.test(it.name || '') && !/pack of \d|\(\d+\s*pack\)/i.test(it.name || ''))
-      .filter(it => { const tw = new Set(altWords(it.name)); return (ALT_PIN[k] || []).includes(String(it.itemId)) || (need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f))); })
+      .filter(it => { const tw = new Set(altWords(it.name)); return (ALT_PIN[k] || []).includes(String(it.itemId)) || (need.every(w => tw.has(w)) && ((it.name || '').toLowerCase().match(ALT_FORM) || []).every(f => mainForms.has(f)) && altPct(it.name).every(x => mainPct.includes(x)) && mainPct.every(x => altPct(it.name).includes(x) || !altPct(it.name).length)); })
       .map(it => { const w = wmItem(it);
         // produce sold singly ("Fresh Lemon, Each") is 1 piece; a bag that says "(about 10 lemons)" is that many pieces
         if (cls === 'ct') { const ab = String(it.name || '').match(/\babout\s+(\d+)\b/i);
