@@ -86,13 +86,13 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
    r.extras.push({id:'x1',n:'Protein bar',q:1,u:'bar',cal:200,p:20,c:22,f:7});const txt=h=>h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' '),num=v=>+String(v).replace(/,/g,'');
    const H=dayHtml(p),doc=new DOMParser().parseFromString('<div>'+H+'</div>','text/html');let hsum=0;const mvs=[];
    doc.querySelectorAll('.meal[data-meal]').forEach(md=>{const hd=md.querySelector(':scope > .mtot');if(!hd)return;const mv=[...hd.querySelectorAll('b,i')].map(e=>num(e.textContent.replace(/[^\\d,.]/g,'')));const hc=mv[0];hsum+=hc;mvs.push(mv);
-     let rs=0;md.querySelectorAll(':scope > .fi').forEach(fi=>{const m2=fi.textContent.match(/([\\d,.]+) cal ·/);if(m2&&!fi.classList.contains('skp'))rs+=num(m2[1])});
+     let rs=0;md.querySelectorAll(':scope > .fi').forEach(fi=>{const m2=fi.textContent.match(/([\\d,.]+) cal ·/);if(m2&&!fi.classList.contains('skp'))rs+=num(m2[1])});const sz=md.querySelector(':scope > .sznote'),szm=sz&&sz.textContent.match(/([\\d,.]+) cal ·/);if(szm)rs+=num(szm[1]);
      ok(Math.abs(hc-rs)<=0.11*Math.max(1,md.querySelectorAll(':scope > .fi').length),'Day view: '+md.querySelector('h3').textContent+' header '+hc+' cal ≠ rows '+rs.toFixed(1))});
    const pj=projDay(p,r,dayGoal(p,todayIso).g).tot.cal;ok(Math.abs(hsum+200-pj)<=mvs.length,'Day view: meal totals + extras '+(hsum+200).toFixed(1)+' ≠ end-of-day '+pj.toFixed(1));
    // Day total card = every meal total + Other food, exactly; and ≈ the end-of-day projection for cal, P, C, F
-   {const PJ=projDay(p,r,dayGoal(p,todayIso).g).tot,dt=[...doc.querySelectorAll('.dtg b')].map(e=>num(e.textContent.replace(/[^\\d,.]/g,''))),om=doc.querySelector('.meal:not([data-meal]) > .mtot'),ov=om?[...om.querySelectorAll('b,i')].map(e=>num(e.textContent.replace(/[^\\d,.]/g,''))):[0,0,0,0];
+   {const PJ=projDay(p,r,dayGoal(p,todayIso).g).tot,dt=['cal','p','c','f'].map(k=>doc.querySelector('[data-tot='+k+']')).map(e=>e?num(e.textContent.replace(/[^\\d,.]/g,'')):NaN),om=doc.querySelector('.meal:not([data-meal]) > .mtot'),ov=om?[...om.querySelectorAll('b,i')].map(e=>num(e.textContent.replace(/[^\\d,.]/g,''))):[0,0,0,0];
     ['cal','p','c','f'].forEach((k,i)=>{const sm=mvs.reduce((a,v)=>a+v[i],0)+ov[i];ok(dt[i]===sm,'Day total '+k+' '+dt[i]+' ≠ meals + other food '+sm);ok(Math.abs(dt[i]-PJ[k])<=mvs.length+1,'Day total '+k+' '+dt[i]+' ≠ end-of-day '+PJ[k].toFixed(1))})}
-   const ate=eatenTotals(p,r),rm=txt(H).match(/([\\d,]+) of ([\\d,]+) cal/);ok(rm&&num(rm[1])===Math.round(ate.cal),'Day view ring '+(rm&&rm[1])+' ≠ eaten '+Math.round(ate.cal));
+   const ate=eatenTotals(p,r),rm=txt(H).match(/cal · ([\\d,]+) eaten/);ok(rm&&num(rm[1])===Math.round(ate.cal),'Day view ring '+(rm&&rm[1])+' ≠ eaten '+Math.round(ate.cal));
    const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),hl=hm.match(/([\\d,]+) cal (left|over)/),g=dayGoal(p,todayIso).g;ok(hl&&num(hl[1])===Math.abs(Math.round(g.cal-ate.cal)),'Home food card '+(hl&&hl[0])+' vs '+Math.round(g.cal-ate.cal));
    const ne=nutSum(eatenList(p,r));ok(Math.abs(ne.kcal-ate.cal)<0.5,'Nutrients eaten calories '+ne.kcal.toFixed(1)+' ≠ eaten '+ate.cal.toFixed(1));
    const ns=nutSum(planList(p));ok(Math.abs(ns.kcal-addUp(items).cal)<0.5,'Nutrients plan calories '+ns.kcal.toFixed(1)+' ≠ plan '+addUp(items).cal.toFixed(1));
