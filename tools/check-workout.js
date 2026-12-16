@@ -40,4 +40,8 @@ const S={profile:{name:'Tester',age:24,weight:180,ft:6,inch:0,sex:'m',goal:'musc
     const thu=o.plan.Thu.ex.find(n=>n.startsWith('Romanian'));ok(o.lib[thu].log===1&&o.lib[thu].ow===185,'adding RDL to Monday took Thursday\'s numbers')}
   // 5. skipping a move today takes its time off today's estimate
   {const o=JSON.parse(await run('2026-12-15T18:00:00-07:00',`sel='Tue';const a=arrange('Tue').mins;S.skipEx={date:todayIso,day:'Tue',map:{'Chest Fly':1}};JSON.stringify([a,arrange('Tue').mins])`));ok(o[1]<o[0],'skipping did not shorten the workout: '+o)}
+  // 6. filling a longer workout never adds a move that's already on today or on another day (it would share that day's numbers)
+  {const o=JSON.parse(await run('2026-12-18T18:00:00-07:00',`sel='Fri';dayCfg('Fri').min=120;const A=arrange('Fri');JSON.stringify({fill:A.fill,lib:Object.keys(S.lib)})`));
+    const wk=new Set(Object.values(S.plan).flatMap(d=>d.ex.map(n=>n.replace(/ · \w+$/,''))));ok(o.fill.length>0,'nothing filled at 120 min');ok(!o.fill.some(n=>wk.has(n)),'fill reused a planned exercise: '+o.fill);
+    ok(o.lib.every(n=>S.lib[n]||o.fill.includes(n)),'fill left empty records: '+o.lib.filter(n=>!S.lib[n]&&!o.fill.includes(n)))}
   console.log('Checks passed: '+R.pass+'\nChecks failed: '+R.fail.length+(R.fail.length?'\n  '+R.fail.join('\n  '):''));await b.close();process.exit(R.fail.length?1:0)})();
