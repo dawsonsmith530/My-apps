@@ -635,9 +635,12 @@ function unsplitSkills(){let changed=false;
 // and a copy whose day was removed is kept as "Name · Day" so none of its numbers are lost.
 function splitRepeats(){
   let changed=unsplitSkills();
-  const occ={};ORDER.forEach(d=>((S.plan[d]||{}).ex||[]).forEach((n,i)=>{const b=repBase(n);if(isSkillGoal(b))return;(occ[b]=occ[b]||[]).push({d,i,n})}));
+  // a this-week-only day swap ("Train today") moves a workout to another weekday for a few days: its exercises keep their own
+  // records (numbers, history, names) as if still on their home day, so nothing gets renamed or starts blank
+  const home={};ORDER.forEach(d=>home[d]=d);(S.dswaps||[]).forEach(x=>{if((S.style||'gym')===x.st&&home[x.a]&&home[x.b])[home[x.a],home[x.b]]=[home[x.b],home[x.a]]});
+  const occ={};ORDER.forEach(pd=>((S.plan[pd]||{}).ex||[]).forEach((n,i)=>{const b=repBase(n);if(isSkillGoal(b))return;(occ[b]=occ[b]||[]).push({d:home[pd],pd,i,n})}));
   Object.keys(occ).forEach(b=>{
-    const days=[...new Set(occ[b].map(o=>o.d))],keyOf=d=>d===days[0]?b:b+' · '+d;
+    const days=[...new Set(occ[b].map(o=>o.d))].sort((x,y)=>ORDER.indexOf(x)-ORDER.indexOf(y)),keyOf=d=>d===days[0]?b:b+' · '+d;
     const want=occ[b].map(o=>keyOf(o.d));
     if(!occ[b].some((o,k)=>o.n!==want[k])&&days.every(d=>S.lib[keyOf(d)])){days.forEach(d=>{const e=S.lib[keyOf(d)];if(e&&!e._d)e._d=d});return}
     const cand=Object.keys(S.lib).filter(k=>k===b||(repBase(k)===b&&k!==b));
@@ -649,13 +652,18 @@ function splitRepeats(){
     const byDay={};cand.forEach(k=>{if(!byDay[dayOf[k]])byDay[dayOf[k]]=k});
     const old={};cand.forEach(k=>{old[k]=S.lib[k];delete S.lib[k]});
     const tmpl=old[b]||old[cand[0]]||{sets:blankSets(),log:[],real:true};
-    const used=new Set();
-    days.forEach(d=>{const k=byDay[d];let e;
-      if(k){e=old[k];used.add(k)}
+    // each exercise keeps the record it already uses (its numbers move with the workout when days swap for good);
+    // only a new or doubled-up entry falls back to that weekday's old copy, or starts clean
+    const used=new Set(),pick={},byName={};occ[b].forEach(o=>(byName[o.n]=byName[o.n]||[]).push(o));
+    Object.keys(byName).forEach(n=>{if(!old[n])return;const L=byName[n],o=L.find(x=>x.d===dayOf[n])||L[0];if(!pick[o.d]){pick[o.d]=n;used.add(n)}});   // a name on two days: the day it belongs to keeps it
+    days.forEach(d=>{if(!pick[d]&&byDay[d]&&!used.has(byDay[d])){pick[d]=byDay[d];used.add(byDay[d])}});
+    const disp=S.disp||{};
+    days.forEach(d=>{const k=pick[d];let e;
+      if(k){e=old[k];if(disp[k]!=null&&k!==keyOf(d)&&disp[keyOf(d)]==null){disp[keyOf(d)]=disp[k];delete disp[k]}}
       else{e=JSON.parse(JSON.stringify(tmpl));e.sets=(e.sets||[]).map(s=>({...s,cw:'',cr:''}));e.log=[];e.hist=[];delete e.live}
       e._d=d;S.lib[keyOf(d)]=e});
     cand.filter(k=>!used.has(k)).forEach(k=>{const d=dayOf[k]||'old';let nk=b+' · '+d,i=2;while(S.lib[nk])nk=b+' · '+d+' ('+(i++)+')';old[k]._d=old[k]._d||d;S.lib[nk]=old[k]});
-    occ[b].forEach((o,k)=>{S.plan[o.d].ex[o.i]=want[k]});
+    occ[b].forEach((o,k)=>{S.plan[o.pd].ex[o.i]=want[k]});
     changed=true;
   });
   return changed;
@@ -1147,7 +1155,7 @@ function arrange(day=sel,date=todayIso){const base=baseShown(day,date),cfg=dayCf
   // 1) under the time you picked? fill it (your own plans and AI plans only)
   const fz=cfg.freeze&&cfg.freeze.date===date&&cfg.freeze.min===cfg.min?cfg.freeze.list.filter(n=>S.lib[n]&&!base.includes(n)):null;
   const fill=cfg.min&&cfg.all!==date&&base.length&&fillable()&&!editing?(fz||computeFill(day,base,cfg,l=>pairUnits(l,cfg),unitsTime)):[];
-  const list=base.concat(fill);
+  const sk0=skipMap(day,date),list=base.concat(fill).filter(n=>!sk0[n]);   // moves skipped today don't count toward today's time or supersets
   // 2) supersets
   let units=pairUnits(list,cfg);
   const uT=u=>u.length===2?pairTime(u[0],u[1]):exTime(u[0]);
@@ -1261,7 +1269,7 @@ if(!(S.imports||[]).includes('or-to-swap-v1')){Object.values(S.plan).forEach(d=>
   S.imports=[...(S.imports||[]),'or-to-swap-v1'];save()}
 let sel=todayKey, editing=false;const openNotes=new Set();
 // your own name for an exercise. Only you see it: it lives in your own data, never in shared family data.
-const dn=n=>(S.disp&&S.disp[n])||n;
+const dn=n=>(S.disp&&S.disp[n])||repBase(n);   // a repeat's day copy ("Lateral Raise · Fri") shows its plain name: the day is already on screen
 
 function stuckInfo(ex){const l=ex.log;if(!l.length)return null;const t=top(l[l.length-1]);let n=0;
   for(let i=l.length-1;i>=0&&top(l[i])===t;i--)n++;return{w:t,n}}
@@ -1880,6 +1888,7 @@ function addExName(raw){raw=String(raw||'').trim();if(!raw)return;
 const MKEY='liftlog-meals-v1';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const fmt=n=>(Math.round((+n||0)*10)/10).toLocaleString();
+const fmtQ=n=>{const v=+n||0;return v>0&&v<0.05?String(Math.max(0.01,Math.round(v*100)/100)):fmt(v)};   // amounts: a pinch of pepper reads 0.04 tsp, not 0 tsp
 const it=(n,q,u,cal,p,c,f)=>({id:uid(),n,q,u,cal,p,c,f});
 const NOPL=['g','oz','ml','lb','kg','tbsp','tsp','medium','large','small'];
 const unitLabel=(u,q)=>!u?'':(q!==1&&!NOPL.includes(u)?(/(?:^|[^a-z])(lea|loa|hal)f$/.test(u)?u.slice(0,-1)+'ves':/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':/(ch|sh|s|x)$/.test(u)?u+'es':u+'s'):u);
@@ -1892,7 +1901,7 @@ const SPOON_G=[[/pepper flakes|red pepper flake/i,86],[/cayenne/i,86],[/black pe
 const CUP_G=[...SPOON_G,[/cottage/i,226],[/yogurt/i,245],[/ice cream/i,132],[/buttermilk/i,245],[/cream/i,238],[/honey/i,340],[/maple/i,322],[/peanut butter/i,258],[/brown sugar/i,213],[/butter/i,227],[/sugar/i,200],[/\boats?\b|oatmeal/i,80],[/flour/i,120],[/cooked rice|rice,? cooked/i,158],[/rice/i,185],[/cheese/i,113],[/milk/i,245],[/\boil\b/i,218],[/water/i,237]];   // approximate grams in 1 US cup
 const CUP_UNIT={cup:1,cups:1,tbsp:1/16,tsp:1/48};   // tbsp = cup/16, tsp = cup/48
 const BATTER_G=60;   // ¼ cup of pancake batter, roughly (the recipe's own portion)
-const amt=x=>{const base=`${fmt(x.q)} ${unitLabel(x.u,+x.q)}`.trim();if(S.noGrams)return base;const q=+x.q||0,u=String(x.u||'').toLowerCase(),per=CUP_UNIT[u];
+const amt=x=>{const base=`${fmtQ(x.q)} ${unitLabel(x.u,+x.q)}`.trim();if(S.noGrams)return base;const q=+x.q||0,u=String(x.u||'').toLowerCase(),per=CUP_UNIT[u];
   if(!(q>0))return base;if(/pancake/i.test(x.n)&&!per)return `${base} (≈${Math.round(q*BATTER_G)} g batter)`;
   if(!per)return base;const r=CUP_G.find(([re])=>re.test(x.n));if(!r)return base;const g=r[1]*per*q;return`${base} (${g<10?fmt(Math.round(g*10)/10):Math.round(g)} g)`};
 // count foods (patties, slices, buns…) can be stepped up/down; macros stay per piece
@@ -2183,10 +2192,14 @@ function pending(){if(S.sample||!coachOn())return null;const t=trend(),W=t.avg,g
     const why=wf?`Waist up ${fmt(wf.dIn)} in over ${fmt(wf.dW)} lb, more than 1 in per 10 lb`:`From ${ad.s.n} logged days and your weight trend (${t.rate>=0?'+':''}${fmt(Math.round(t.rate*100)/100)} lb/week), you burn about ${fmt(Math.round(ad.burn/10)*10)} cal a day. To gain ${fmt(Math.round(ad.need*100)/100)} lb/week toward ${GOALW} lb, you need about ${fmt(Math.round(ad.target/10)*10)}`;
     if(dc||f!==cur.f||mileHit)return{kind:mileHit?'mile':'adapt',mile:m5,dc,why,adaptive:true};return null}
   if(mileHit){const m=m5,df=fatFor(W)-curPlan().goal.f;return{kind:'mile',mile:m,dc:Math.max(0,25-Math.round(Math.max(0,df)*9/4)),why:`Hit ${m} lb: about +100 calories from the table`}}
-  const d=decide(t);if(d&&!d.maint&&(d.dc||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO)))return{kind:'rate',...d,why:d.dc?d.why:'Fat stepped up with your body weight'};return null}
+  const d=decide(t);if(d&&!d.maint&&(d.dc||M.plans.some(p=>p.goal.f!==fatFor(W)||p.goal.p!==PRO))){
+    // "−25 g carbs" must really mean about 100 fewer calories: when protein or fat step up at the same time, carbs make up for them
+    // (otherwise "ease off" ended with the same or more calories)
+    let dc=d.dc;if(dc){const cur=curPlan().goal,step=Math.round(((PRO-cur.p)*4+(fatFor(W)-cur.f)*9)/4);dc=d.dc-step;if(d.dc<0&&dc>-1)dc=-1;if(d.dc>0&&dc<1)dc=1}
+    return{kind:'rate',...d,dc,why:d.dc?d.why:'Fat stepped up with your body weight'}}return null}
 function suggestHtml(p){const s=pending();if(!s)return'';const W=trend().avg,cur=p.goal,nw=mk(PRO,fatFor(W),Math.max(0,cur.c+s.dc)),pc0=portionChanges(p,nw),_c=pc0.length?(nw.cal=Math.round(previewTotals(p,pc0).cal)):0,dcal=nw.cal-cur.cal,sg=x=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x));
   const same=nw.c===cur.c&&nw.f===cur.f&&nw.p===cur.p;
-  const head=s.kind==='goal'?`🏆 You made it to ${GOALW} lb!`:s.kind==='mile'?`🎉 You hit ${s.mile} lb!`:s.kind==='adapt'?'📊 Your numbers are in':s.dc>0?'📈 Time for more fuel':s.dc<0?'⚖️ Time to ease off a little':'🔧 Small macro update';
+  const head=s.kind==='goal'?`🏆 You made it to ${GOALW} lb!`:s.kind==='mile'?`🎉 You hit ${s.mile} lb!`:s.kind==='adapt'?'📊 Your numbers are in':s.dc>0&&dcal>0?'📈 Time for more fuel':s.dc<0&&dcal<0?'⚖️ Time to ease off a little':'🔧 Small macro update';
   const body=s.kind==='goal'?`Huge work. You reached your goal. To hold your weight here, cut about 250 calories, mostly from carbs.`
     :s.kind==='mile'&&s.adaptive?`That's another 5 lb on the scale. Nice work! ${esc(s.why)}.${same?' You are already eating right on target, so no change is needed.':''}`
     :s.kind==='adapt'?`${esc(s.why)}.`
@@ -2222,7 +2235,7 @@ function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(
     <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 6px">
       <div style="background:var(--bg)"><small>Gaining</small><b>${t.rate==null?'—':sg(t.rate)}</b><small>lb / week</small></div>
       <div style="background:var(--bg)"><small>Target</small><b>${g.maint?'Hold':`${LOW}–${HIGH}`}</b><small>${g.maint?`at ${GOALW} lb`:'lb / week'}</small></div>
-      <div style="background:var(--bg)"><small>Avg weight</small><b>${t.avg==null?'—':fmt(t.avg)}</b><small>last 7 weigh-ins</small></div></div>
+      <div style="background:var(--bg)"><small>Avg weight</small><b>${t.avg==null?'—':fmt(t.avg)}</b><small>7-day average</small></div></div>
     <p class="note" style="margin:4px 0">${st}</p>${act}
     <form class="add" id="gForm" style="margin:8px 0"><input name="w" type="number" step="0.1" inputmode="decimal" placeholder="Weight (lb)" aria-label="Today's weight in pounds"><input name="waist" type="number" step="0.25" inputmode="decimal" placeholder="Waist (in)" aria-label="Waist in inches, optional"><button class="btn pri">Log</button></form>
     <p class="note" style="margin:0 0 6px">Waist is optional. Measure at your belly button every 2 weeks.${wl?` Last: ${fmt(wl.in)} in on ${nice(wl.date)}.`:''}</p>`;
@@ -2248,7 +2261,7 @@ function dayHtml(p){
   // will today's food (eaten + what's left, after auto-resizing) miss the goal? Then the ring turns amber and says by how much.
   const endT=projDay(p,r,g).tot,miss=mDate>=todayIso&&allItems(p).length&&['cal','p','c','f'].some(k=>offMac(k,endT[k],g[k]));
   h+=`<div class="meal ringbox"><div class="ring"><svg viewBox="0 0 150 150"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${miss?'#f6c77a':'#6fe39a'}"/><stop offset="1" stop-color="${miss?'#f0a845':'#4cc483'}"/></linearGradient></defs><circle cx="75" cy="75" r="64" fill="none" stroke="${miss?'#5c4422':'#26262c'}" stroke-width="12"/>${pc>0?`<circle cx="75" cy="75" r="64" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><b>${Math.round(pc*100)}%</b><span class="cap" style="margin-top:4px">eaten</span></div></div>
-    <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small>${miss?`<small style="display:block;margin-top:6px;color:var(--warn);font-weight:600">⚠ Today's food ends ${esc(endLine(endT,g))}</small>`:''}</div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
+    <div><span class="cap" style="color:${overC?'var(--warn)':'var(--ok)'}">${overC?'Over goal':'Calories left'}</span><div class="bignum">${fmt(Math.round(Math.abs(rem.cal)))}</div><small style="color:var(--mute)">${fmt(Math.round(ate.cal))} of ${fmt(g.cal)} cal</small>${miss?`<small style="display:block;margin-top:6px;color:var(--warn);font-weight:600">⚠ ${mDate===todayIso?'Today':'That day'}'s food ends ${esc(endLine(endT,g))}</small>`:''}</div></div>${dg.tag?`<p class="note" style="margin:-4px 4px 8px">${dg.tag}</p>`:''}`;
   h+=yHtml();
   h+=`<div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['p','Protein'],['c','Carbs'],['f','Fat']].map(([k,l])=>{const left=rem[k],over=left<-0.05,pct=g[k]?Math.min(100,ate[k]/g[k]*100):0;
     return`<div class="m-${k}${over?' over':''}"><span class="cap">${l}</span><b>${fmt(Math.round(Math.abs(left)))}g</b><small>${over?'over':'left'}</small><div class="meter"><i class="${pct>=99.5?'done':''}" style="width:${pct}%"></i></div><small>${fmt(Math.round(ate[k]))} / ${fmt(g[k])}g</small></div>`}).join('')}</div>`;
@@ -2259,7 +2272,7 @@ function dayHtml(p){
   // big re-portions (25%+ of the planned amount) get called out; small ones just quietly change the number
   const bIds=new Set(p.meals.filter(m=>m.bt).flatMap(m=>m.items.map(x=>x.id))),big=allItems(p).filter(x=>!bIds.has(x.id)&&live[x.id]!=null&&!r.eaten[x.id]&&!isAcc(x)&&Math.abs(live[x.id]-1)>=0.25).map(x=>`${esc(x.n.split(',')[0])} ${fmt(x.q)} → ${fmt(Math.round(x.q*live[x.id]))} ${esc(unitLabel(x.u,x.q*live[x.id]))}`);
   if(M.balance&&big.length)h+=`<div class="meal" style="padding:10px 14px;margin-bottom:10px;border-color:#f0b45e66"><p class="note" style="margin:0;color:var(--ink)"><b>Heads up: bigger portion change today.</b> To keep you on target: ${big.join(' · ')}.</p></div>`;
-  h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 2px"><p class="note" style="margin:0">${M.balance?(nAdj?`⚖️ ${nAdj} unchecked portion${nAdj===1?'':'s'} adjusted so today still hits your macros.`:'⚖️ Portions auto-adjust when you log off-plan food.'):'Auto-adjust portions is off.'}</p><button class="btn sm" data-act="balance" aria-pressed="${M.balance}">${M.balance?'On':'Off'}</button></div>`;
+  h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 2px"><p class="note" style="margin:0">${M.balance?(nAdj?`⚖️ ${nAdj} unchecked portion${nAdj===1?'':'s'} adjusted so ${mDate===todayIso?'today':'that day'} still hits your macros.`:'⚖️ Portions auto-adjust when you log off-plan food.'):'Auto-adjust portions is off.'}</p><button class="btn sm" data-act="balance" aria-pressed="${M.balance}">${M.balance?'On':'Off'}</button></div>`;
   const DC=dayCost(p,r,F);h+=costHtml(p,r,F);
   h+=`<div class="row" style="flex-wrap:nowrap;margin:8px 0"><button class="btn pri" style="flex:1" data-act="logfood">🔍 Log food</button><button class="btn" style="flex:1" data-act="scanfood">▦ Scan barcode</button></div>`;
   if(mDate===todayIso)h+=`<button class="btn wide" data-act="treat" style="margin:0 0 8px">🍦 Plan a treat <span style="color:var(--mute);font-weight:400">· see how it fits first</span></button>`;
@@ -3931,6 +3944,10 @@ function macroTargets(MB){const kg=(+MB.w||170)/2.2046,cm=+MB.ft?(+MB.ft*12+(+MB
   if(g==='fat')adj=Math.max(adj,-Math.round(tdee*0.25));let cal=Math.max(f?1200:1500,tdee+adj);
   const hm=cm/100,pk=Math.min(kg,27*hm*hm),ppk={fat:2,muscle:1.8,recomp:2,health:1.4,perf:1.6}[g]||1.6;   // protein from body weight, capped near a healthy weight
   const P=Math.round(pk*ppk/5)*5,F=Math.round(Math.max(kg*0.5,cal*({fat:.25,muscle:.25,recomp:.25,health:.3,perf:.22}[g]||.25)/9)/5)*5,C=Math.max(50,Math.round((cal-4*P-9*F)/4/5)*5);
+  // the weight coach manages protein (your set amount) and fat (steps up with body weight): a new plan starts on those, so the coach
+  // doesn't ask to change it the moment it's made. Calories stay the same; carbs fill the rest.
+  if(typeof coachOn==='function'&&coachOn()&&!S.sample){const W=avgW()||+MB.w||170,P2=PRO,F2=fatFor(W),C2=Math.max(50,Math.round((cal-4*P2-9*F2)/4/5)*5);
+    return{cal:Math.round((4*P2+4*C2+9*F2)/10)*10,p:P2,c:C2,f:F2,tdee:Math.round(tdee/10)*10,adj:Math.round(adj),ppl:Math.round(P2/(+MB.w||170)*100)/100,coach:true}}
   return{cal:Math.round((4*P+4*C+9*F)/10)*10,p:P,c:C,f:F,tdee:Math.round(tdee/10)*10,adj:Math.round(adj),ppl:Math.round(P/(+MB.w||170)*100)/100}}
 const mbBan=()=>{const ban=new Set();Object.keys(MB.diet).forEach(k=>MB.diet[k]&&MB_DIET[k][1].forEach(t=>ban.add(t)));
   const words=MB.free.toLowerCase().split(/[,;]+|\band\b/).map(x=>x.trim()).filter(x=>x.length>2);
@@ -3980,7 +3997,7 @@ function mbOpts(si){const [ty,,sh]=mbSlots()[si],T={p:MB.tg.p*sh,c:MB.tg.c*sh,f:
   return MB_T[ty].map(t=>{const p=mbResolve(t);if(p&&t.r){if(p.length!==t.length||p.some((x,j)=>x[1]!==t[j][1]))return null;p.r=t.r}return p}).filter(Boolean).filter(parts=>{const sig=parts.map(x=>x[1]).join();if(seen.has(sig))return false;seen.add(sig);return true})
     .map((parts,i)=>({parts,i,r:parts.r,sc:parts.reduce((a,[r,k])=>a+(MB.pref[k]===1?3:0),0)-i*0.01,...mbSize(parts,T)})).sort((a,b)=>b.sc-a.sc)}
 const mbName=o=>{if(o.r)return o.r.n;const L=o.items.map(x=>FD[x.k].s);const t=L.length>1?L.slice(0,-1).join(', ')+' & '+L[L.length-1]:L[0]||'';return t[0].toUpperCase()+t.slice(1)};
-const mbAmt=x=>{const d=FD[x.k];return d.u?`${fmt(x.q)} ${unitLabel(d.u,x.q)}`:`${fmt(x.q)} g`};
+const mbAmt=x=>{const d=FD[x.k];return d.u?`${fmtQ(x.q)} ${unitLabel(d.u,x.q)}`:`${fmtQ(x.q)} g`};
 function mbChosen(){const S2=mbSlots();return S2.map((s,si)=>{const L=mbOpts(si);if(!L.length)return null;let k=MB.pick[si];
   if(k==null){// different protein for lunch and dinner by default
     const prev=si>0&&s[0]==='m'?mbChosenAt(si-1):null,pk=o=>(o.items.find(x=>FD_GRP[0].includes(x.k))||{}).k;k=0;if(prev){const j=L.findIndex(o=>pk(o)!==pk(prev));if(j>0)k=j}MB.pick[si]=k}
@@ -4034,7 +4051,7 @@ function mbHtml(){const st=MB.step,nav=(next,lbl)=>`<div class="row" style="flex
     +`<span class="cap" style="margin:14px 0 6px">Allergies or anything else to avoid</span><input class="txt" data-mbf="free" placeholder="e.g. peanuts, shellfish" value="${esc(MB.free)}">`+nav('n4');
   if(st===4){const t=MB.tg,g=MB.goal,adjTxt=g==='fat'?`−${fmt(-t.adj)} cal a day for about ${MB.pace==='gentle'?'½':'1'} lb of fat loss a week.`:g==='muscle'?`+${fmt(t.adj)} cal a day for slow, lean gains (about ¼–½ lb a week).`:g==='recomp'?`About 10% under maintenance, so you lose fat while high protein and lifting build muscle.`:'Right at maintenance to keep your weight steady.';
     return dots+`<p class="mbq">Your daily targets</p><div class="mac mbtg">${[['cal','Calories',''],['p','Protein','g'],['c','Carbs','g'],['f','Fat','g']].map(([k,l,u])=>`<label><small>${l}</small><input data-mbf="tg.${k}" type="number" inputmode="numeric" value="${t[k]}">${u?`<small>${u}</small>`:'<small>cal</small>'}</label>`).join('')}</div>
-    <ul class="mbwhy"><li>You burn about <b>${fmt(t.tdee)} cal</b> a day.</li><li>${adjTxt}</li><li>Protein: <b>${t.ppl} g per lb</b> of body weight to ${g==='muscle'||g==='recomp'?'build':'protect'} muscle.</li><li>Fat: ${g==='health'?'30':g==='perf'?'about 22':'25'}% of calories. Carbs fill the rest to fuel your training.</li></ul>
+    <ul class="mbwhy"><li>You burn about <b>${fmt(t.tdee)} cal</b> a day.</li><li>${adjTxt}</li>${t.coach?`<li>Protein: <b>${fmt(t.p)} g</b>, the amount your weight coach keeps you on (${t.ppl} g per lb).</li><li>Fat: <b>${fmt(t.f)} g</b>, which steps up 5 g every 10 lb you gain. Carbs fill the rest to fuel your training.</li>`:`<li>Protein: <b>${t.ppl} g per lb</b> of body weight to ${g==='muscle'||g==='recomp'?'build':'protect'} muscle.</li><li>Fat: ${g==='health'?'30':g==='perf'?'about 22':'25'}% of calories. Carbs fill the rest to fuel your training.</li>`}</ul>
     <details class="mbdet"><summary>How these are worked out</summary><p class="note">Resting burn uses the Mifflin-St Jeor equation, multiplied by your activity level. Protein follows sports nutrition guidance of 1.4–2.2 g per kg of body weight a day, higher when cutting. Fat stays in the 20–35% range recommended by the Dietary Guidelines. These are starting points: check your weekly weight trend after 2–3 weeks and adjust by 100–200 calories if needed.</p></details>
     <p class="note" style="margin:8px 2px 0">You can change any number. Calories update from your macros.</p>`+nav('n5','Pick my meals')}
   if(st===5){const S2=mbSlots(),ch=mbDay(),tot=ch.reduce((a,o)=>o?{cal:a.cal+o.cal,p:a.p+o.p,c:a.c+o.c,f:a.f+o.f}:a,{cal:0,p:0,c:0,f:0}),t=MB.tg;
@@ -4709,7 +4726,7 @@ function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={
   if(!S.swap||S.swap.date!==todayIso||S.swap.day!==sel)S.swap={date:todayIso,day:sel,map:{}};S.swap.map[main]=name;if(S.visit&&S.visit.day===sel)S.visit.snap[name]=vals(S.lib[name]);save()}
 // keep a swap for good: the backup takes the main exercise's place on every day, and the old main becomes its backup
 function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],Mn=S.lib[m];
-  Object.values(S.plan).forEach(d=>{d.ex=d.ex.map(x=>repBase(x)===m?alt+x.slice(m.length):x)});
+  {const P=S.plan[S.swap.day];if(P)P.ex=P.ex.map(x=>x===m?alt:x)}   // only the day you replaced it on: other days keep their own exercise
   A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
   if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
@@ -4910,7 +4927,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='bwuse'){const st=HX.bw;if(HX.bwd.length<2)return;captureOld();setTimeout(askKeep,500);(S.bwDays=S.bwDays||{})[st]=HX.bwd.slice();if(S.plans)delete S.plans[st];setStyle(st,S.style===st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`${STYLES[st][0]} is on`);return}
   if(a==='sty'){const st=b.dataset.st;captureOld();setStyle(st);setTimeout(askKeep,500);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
-  if(a==='useswap'){let id=b.dataset.id;const x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;if(b.dataset.own&&!S.lib[name]){const bs=exOf(HX.name);id=(EXDB&&matchEx(name))||(bs&&bs.id)||undefined}doSwap(HX.name,name,id);if(HX.swapPerm){const was=makeMain(name);HX.swapPerm=false;closeHow();renderDay();toast(`${name} replaces ${was} in your plan`);return}closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
+  if(a==='useswap'){let id=b.dataset.id;const x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;if(b.dataset.own&&!S.lib[name]){const bs=exOf(HX.name);id=(EXDB&&matchEx(name))||(bs&&bs.id)||undefined}doSwap(HX.name,name,id);if(HX.swapPerm){const was=makeMain(name);HX.swapPerm=false;closeHow();renderDay();toast(`${name} replaces ${dn(repBase(was||''))} on ${FULL[sel]}s`);return}closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='skipex'){const n=HX.name;if(!S.skipEx||S.skipEx.date!==todayIso||S.skipEx.day!==sel)S.skipEx={date:todayIso,day:sel,map:{}};S.skipEx.map[n]=1;save();closeHow();renderDay();toast(`Skipping ${n} today`);return}
   if(a==='rmex'){if(!HX.rmArm){HX.rmArm=true;hxRender();return}HX.rmArm=false;const n=HX.name,b=baseOf(n);if(b){S.plan[sel].ex=S.plan[sel].ex.filter(x=>x!==b);save();closeHow();renderDay();renderDays&&renderDays();toast(`Removed ${n} from ${FULL[sel]}`)}return}
   if(a==='setadd'||a==='setrm'){chgSets(HX.name,a==='setadd'?1:-1);hxRender();renderDay();return}
@@ -5339,7 +5356,7 @@ function renderProgress(){const s=$('#exSel');if(!progDay){progDay=todayKey;cons
   if(!names.length){$('#pstats').innerHTML='';$('#ptip').innerHTML='';svg.innerHTML='';return}
   const d=series(cur),st={n:S.lib[cur]?Math.max(...S.lib[cur].sets.map(x=>x.n||0)):0};
   const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;const asT=bwOK(bx)&&d.length&&d[d.length-1].w<0,dl0=d.length?+(d[d.length-1].w-d[0].w).toFixed(1):0;$('#pstats').innerHTML=d.length?(asT?[[`${fmt(-d[d.length-1].w)} lb`,'Assist on top set'],[`${fmt(Math.abs(dl0))} lb`,`${dl0>=0?'Less':'More'} assist since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']]:[[tw(d[d.length-1].w)+(repMode(cur,d)?` × ${d[d.length-1].r}`:''),'Current top set'],(repMode(cur,d)?[`${d[d.length-1].r-d[0].r>=0?'+':''}${d[d.length-1].r-d[0].r} reps`,`Since ${nice(d[0].date)}`]:[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`]),[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']]).map(([b,x])=>`<div class="stat"><b${String(b).length>7?` style="font-size:${String(b).length>10?16:20}px"`:''}>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
-  $('#ptip').innerHTML=ctipHtml('prog','proud','<b>Every lift gets its own chart.</b> Pick an exercise above. Each point is your heaviest set from a session, so the line climbs as you get stronger.');
+  $('#ptip').innerHTML=ctipHtml('prog','proud','<b>Every lift gets its own chart.</b> Pick a day and exercise below. Each point is your heaviest set from a session, so the line climbs as you get stronger.');
   draw()}
 const svg=$('#chart');
 $('#pDays').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;progDay=b.dataset.pd;$('#exSel').value='';renderProgress()});
@@ -5448,7 +5465,7 @@ function renderHome(){const el=$('#home');if(!el)return;
   if(!S.gymOff&&gymHas())h+=`<button class="hmc hmgym" data-hm="pass"><span class="hmi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9v6M10 9v6M13 9v6M16.5 9v6"/></svg></span><span><b>Gym pass</b><small>Tap to show it at the door</small></span><span class="hmar">›</span></button>`;
   // today's workout
   const logDates=new Set();Object.values(S.lib||{}).forEach(x=>(x&&x.log||[]).forEach(l=>{if(l&&l.date&&(l.w||[]).some(v=>v!==''&&v!=null))logDates.add(l.date)}));Object.entries(S.mobDone||{}).forEach(([d,o])=>{if(o&&Object.values(o).some(Boolean))logDates.add(d)});
-  if(!rest){const XS=list.map(x=>exState(x,todayIso).st),done=XS.filter(v=>v==='done').length,go=XS.some(v=>v!=='todo'),all=done>=list.length;
+  if(!rest){const XS=list.map(x=>exState(x,todayIso).st),done=XS.filter(v=>v==='done').length,go=XS.some(v=>v!=='todo')||logDates.has(todayIso),all=done>=list.length;   // sets logged today on a move you then swapped out still mean the workout has started
     h+=`<div class="hmc hmwk"><span class="cap">Today's workout</span><h3>${esc(p.label||FULL[todayKey])}</h3><p class="hmm">${list.length} exercise${list.length>1?'s':''}${mins?` · about ${mins} min`:''}</p>
       ${go?`<div class="hmbar"><i style="width:${Math.round(done/list.length*100)}%"></i></div><small class="hmp">${all?'All done. Nice work.':`${done} of ${list.length} done`}</small>`:''}
       <button class="btn pri wide" data-hm="go">${all?'View workout':go?'Keep going':'Start workout'}</button>`}
@@ -5467,7 +5484,7 @@ function renderHome(){const el=$('#home');if(!el)return;
       h+=`<button class="hmc" data-hm="meals"><span class="cap">Food</span><div class="hmmini"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="#26262c" stroke-width="6"/>${pc>0?`<circle cx="23" cy="23" r="18" fill="none" stroke="var(--ok)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*pc).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><div><div class="hmn">${fmt(Math.abs(left))}</div><span class="hms">${left<0?'cal over':'cal left'}</span></div></div><span class="hms" style="margin-top:8px">${pl>0?`${fmt(pl)} g protein to go`:'Protein goal hit ✓'}</span></button>`}
     else h+=`<button class="hmc" data-hm="meals"><span class="cap">Food</span><div class="hmn" style="font-size:18px;margin-top:8px">Meal plan</div><span class="hms">Build one in about 2 minutes</span></button>`}
   {const b=bwSorted(),lt=b.find(x=>x.date===todayIso),last=b[b.length-1],a=avgW();
-    h+=`<div class="hmc" data-hm="weight"><span class="cap">Weight</span>${last?`<div class="hmn" style="margin-top:8px">${fmt(last.w)}<small style="font-size:13px;font-weight:600;color:var(--mute)"> lb</small></div><span class="hms">${lt?'Logged today':`Last: ${nice(last.date)}`}${a&&GOALW&&HASGOAL?(Math.abs(GOALW-a)<1?' · at goal':` · ${fmt(Math.abs(Math.round((GOALW-a)*10)/10))} lb to goal`):''}</span>`:'<span class="hms" style="margin-top:8px">No weigh-ins yet</span>'}
+    h+=`<div class="hmc" data-hm="weight"><span class="cap">Weight</span>${last?`<div class="hmn" style="margin-top:8px">${fmt(last.w)}<small style="font-size:13px;font-weight:600;color:var(--mute)"> lb</small></div><span class="hms">${lt?'Logged today':`Last: ${nice(last.date)}`}${a&&GOALW&&HASGOAL?(Math.abs(GOALW-a)<1?' · at goal':` · ${fmt(Math.abs(Math.round((GOALW-a)*10)/10))} lb to goal${Math.abs(a-last.w)>=0.05?` (7-day avg ${fmt(a)})`:''}`):''}</span>`:'<span class="hms" style="margin-top:8px">No weigh-ins yet</span>'}
       ${lt?'':`<form class="hmlog" data-hm-form="1"><input type="number" step="0.1" inputmode="decimal" placeholder="Today" aria-label="Today's weight in pounds"><button class="btn pri">Log</button></form>`}</div>`}
   h+=`</div>`;
   el.innerHTML=h}
