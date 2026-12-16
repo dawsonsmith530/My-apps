@@ -4679,13 +4679,24 @@ function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n
   const savedHtml=saved.map(n=>{const e=S.lib[n],x=EXDB&&(e.db?EXDB.byId[e.db]:EXDB.byId[matchEx(n)]),l=e.log[e.log.length-1];
     return`<div class="fi" data-hx="useswap" data-n="${esc(n)}"><div class="fn"><b>${esc(n)}</b><small>${x?esc(musText(x))+tierTag(matchTier(base,x,main,n)):'Saved backup'}${l?` · last ${l.w.map((w,j)=>w===''?'':`${+w===0?'BW':w}×${l.r[j]}`).filter(Boolean).join(', ')}`:''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}).join('');
   let sug=[];if(EXDB){const pool=EXDB.filter(x=>!['stretching','cardio'].includes(x.ct)&&x.id!==(base&&base.id)&&!saved.some(n=>S.lib[n].db===x.id)).map(x=>({x,t:base?matchTier(base,x,main,x.n):0}));
-    if(q)sug=pool.filter(o=>norm(o.x.n+' '+o.x.pm.join(' ')+' '+o.x.eq).includes(q)).sort((a,b)=>b.t-a.t).slice(0,30);
+    if(q){// match word by word so extra words ("with twist") still find the close ones; best word overlap first
+      const w=swWords(q),need=Math.max(1,Math.ceil(w.length/2)),hay=o=>norm(o.x.n+' '+o.x.pm.join(' ')+' '+o.x.eq+' '+(aliasTxt()[o.x.id]||''));
+      sug=pool.map(o=>{const h=hay(o);return{...o,s:h.includes(q)?99:w.filter(t=>h.includes(t)).length}}).filter(o=>o.s>=need).sort((a,b)=>b.s-a.s||b.t-a.t||a.x.n.length-b.x.n.length).slice(0,30)}
     else{const by=t=>pool.filter(o=>o.t===t).sort((a,b)=>EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
   return`${saved.length?`<span class="cap" style="margin:4px 0">Your backups</span>${savedHtml}`:''}
     <span class="cap" style="margin:14px 0 4px">${base?`Works the same muscles: ${esc(base.pm.map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
     <input id="swQ" class="txt" type="search" placeholder="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
-    <div id="swRes">${sug.map(({x,t})=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${esc(musText(x))}${tierTag(t)}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(EXDB?'<p class="note">No matches. Try searching.</p>':'<p class="note">Loading exercises…</p>')}</div>
+    <div id="swRes">${swNewRow(main,saved,sug)}${sug.map(({x,t})=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${esc(musText(x))}${tierTag(t)}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(!EXDB?'<p class="note">Loading exercises…</p>':q?'<p class="note" style="margin:6px 2px">Nothing in the library matches. Add it above as your own.</p>':'<p class="note">No matches. Try searching.</p>')}</div>
     <button class="btn wide" data-hx="backact" style="margin-top:10px">Cancel</button>`}
+const SWSTOP=new Set(['with','the','a','an','and','on','of','to','for','in','at','my']);
+const swWords=q=>{const w=norm(q).split(' ').filter(Boolean),k=w.filter(t=>!SWSTOP.has(t));return k.length?k:w};
+// typed name as a tidy title: "incline barbell bench press with twist" -> "Incline Barbell Bench Press with Twist"
+const swTitle=t=>String(t).trim().replace(/\s+/g,' ').split(' ').map((x,i)=>i&&SWSTOP.has(x.toLowerCase())?x.toLowerCase():x[0].toUpperCase()+x.slice(1)).join(' ');
+// "add your own": always offered once something is typed, unless it's already the exact name of a backup or the exercise being replaced
+function swNewRow(main,saved,sug){const raw=String(HX.q||'').trim();if(!raw)return'';const nm=swTitle(raw),lq=nm.toLowerCase();
+  if(lq===main.toLowerCase()||saved.some(n=>n.toLowerCase()===lq))return'';
+  const have=Object.keys(S.lib).find(n=>n.toLowerCase()===lq),hit=sug.find(o=>o.x.n.toLowerCase()===lq);if(hit&&!have)return'';
+  return`<div class="fi" data-hx="useswap" data-n="${esc(have||nm)}" data-own="1"><div class="fn"><b style="color:var(--ok)">＋ Add “${esc(have||nm)}”</b><small>${have?'Already in your exercises. Use it here.':'As your own exercise. Starts with no numbers: you log it fresh.'}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}
 function doSwap(main,name,id){if(!S.lib[name]){const m=S.lib[main];S.lib[name]={sets:m.sets.map(()=>({ow:'',or:'',cw:'',cr:''})),log:[],db:id||undefined,sec:m.sec,real:true}}autoBW(name,S.lib[name]);
   const m=S.lib[main];m.alts=[...new Set([...(m.alts||[]),name])];if(S.visit&&S.visit.day===sel){commitEx(main);if(S.visit.cur===main)S.visit.cur=null}
   if(!S.swap||S.swap.date!==todayIso||S.swap.day!==sel)S.swap={date:todayIso,day:sel,map:{}};S.swap.map[main]=name;if(S.visit&&S.visit.day===sel)S.visit.snap[name]=vals(S.lib[name]);save()}
@@ -4892,7 +4903,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='bwuse'){const st=HX.bw;if(HX.bwd.length<2)return;captureOld();setTimeout(askKeep,500);(S.bwDays=S.bwDays||{})[st]=HX.bwd.slice();if(S.plans)delete S.plans[st];setStyle(st,S.style===st);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`${STYLES[st][0]} is on`);return}
   if(a==='sty'){const st=b.dataset.st;captureOld();setStyle(st);setTimeout(askKeep,500);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
-  if(a==='useswap'){const id=b.dataset.id,x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;doSwap(HX.name,name,id);if(HX.swapPerm){const was=makeMain(name);HX.swapPerm=false;closeHow();renderDay();toast(`${name} replaces ${was} in your plan`);return}closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
+  if(a==='useswap'){let id=b.dataset.id;const x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;if(b.dataset.own&&!S.lib[name]){const bs=exOf(HX.name);id=(EXDB&&matchEx(name))||(bs&&bs.id)||undefined}doSwap(HX.name,name,id);if(HX.swapPerm){const was=makeMain(name);HX.swapPerm=false;closeHow();renderDay();toast(`${name} replaces ${was} in your plan`);return}closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
   if(a==='skipex'){const n=HX.name;if(!S.skipEx||S.skipEx.date!==todayIso||S.skipEx.day!==sel)S.skipEx={date:todayIso,day:sel,map:{}};S.skipEx.map[n]=1;save();closeHow();renderDay();toast(`Skipping ${n} today`);return}
   if(a==='rmex'){if(!HX.rmArm){HX.rmArm=true;hxRender();return}HX.rmArm=false;const n=HX.name,b=baseOf(n);if(b){S.plan[sel].ex=S.plan[sel].ex.filter(x=>x!==b);save();closeHow();renderDay();renderDays&&renderDays();toast(`Removed ${n} from ${FULL[sel]}`)}return}
   if(a==='setadd'||a==='setrm'){chgSets(HX.name,a==='setadd'?1:-1);hxRender();renderDay();return}
