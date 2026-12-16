@@ -5783,6 +5783,22 @@ async function chgOpen(){chgArm=-1;const b=$('#chgB');$('#chg').hidden=false;doc
       (CHG.length?CHG.map((c,i)=>`<div class="hmc" style="display:block;margin:0 0 8px"><b>${esc(c.label||dn(c.n))}</b><small style="display:block;opacity:.7">between ${when(c.from)} and ${c.now?'now':when(c.to)}</small><ul style="margin:6px 0 8px 18px;padding:0">${c.L.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${c.old||c.plan?`<button class="btn" data-chg="put" data-i="${i}">${c.plan?`Put ${esc(c.label)} back`:'Put back'}</button>`:''}</div>`).join('')
         :'<p class="note">No changes. Your numbers are exactly as they were saved.</p>')}
   catch(e){b.innerHTML=`<p class="note">Couldn’t check right now: ${esc(e.message||'')}</p>`}}
+// one-time repair (Dec 15, 2026, 6:29 PM Boise): a sync change that evening emptied Dawson's Tuesday, then Monday.
+// Put every day's workout, day swaps and today-only swaps back exactly as his account saved them just before that change went live.
+// Logged sessions are never touched (they live on each exercise); an exercise missing since then comes back with its numbers.
+async function planFix(){try{if(!AC||!AC.token||(S.imports||[]).includes('plan-fix-1216')||!/^dawson\b/i.test(((S.profile||{}).name||'').trim()))return;
+  const CUT=Date.parse('2026-12-16T01:29:00Z'),{copies}=await api('history'),t=(copies||[]).map(c=>c.updated).filter(x=>x<CUT).sort((x,y)=>y-x)[0];if(!t)return;
+  const d=(await api('history?t='+t)).data;if(!d||!d.plan||!ORDER.some(k=>((d.plan[k]||{}).ex||[]).length))return;
+  if(S.visit&&S.visit.cur)commitEx(S.visit.cur);
+  // each day's exercises point at the record that day uses NOW (it holds tonight's sets), never at the older saved copy of it
+  const byDay={};Object.keys(S.lib).forEach(k=>{const e=S.lib[k];if(e&&e._d)byDay[repBase(k)+'|'+e._d]=k});
+  ORDER.forEach(k=>{const P=d.plan[k];if(!P)return;const day=JSON.parse(JSON.stringify(P));
+    day.ex=(day.ex||[]).map(n=>{const b=repBase(n),cur=byDay[b+'|'+k]||(S.lib[n]&&(!S.lib[n]._d||S.lib[n]._d===k)?n:null);if(cur)return cur;
+      const o=(d.lib||{})[n];if(o&&!S.lib[n]){const x=JSON.parse(JSON.stringify(o));delete x.live;S.lib[n]=x}return n});
+    S.plan[k]=day});
+  ['dayCfg','dswaps','swap'].forEach(k=>{if(d[k]!==undefined)S[k]=JSON.parse(JSON.stringify(d[k]));else delete S[k]});
+  S.imports=[...(S.imports||[]),'plan-fix-1216'];save();renderAll();
+  toast(`Your workout days are back the way they were at ${new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}. Today's sets are kept.`)}catch(e){}}
 // put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
 let chgArm=-1;
 function chgPut(i){const c=CHG[i];if(c&&c.plan&&chgArm!==i){chgArm=i;const b=document.querySelector(`#chgB [data-chg=put][data-i="${i}"]`);if(b){b.textContent=`Tap again: make ${c.label} ${c.plan.day.ex.length?c.plan.day.ex.map(n=>dn(repBase(n))).slice(0,3).join(', ')+(c.plan.day.ex.length>3?'…':''):'a rest day'}`;b.classList.add('pri')}return}
@@ -5796,7 +5812,7 @@ function chgPut(i){const c=CHG[i];if(c&&c.plan&&chgArm!==i){chgArm=i;const b=doc
   save();renderAll();toast(`${dn(c.n)}: older numbers put back`);chgOpen()}
 $('#chg').addEventListener('click',e=>{const t=e.target.closest('[data-chg]');if(e.target.id==='chg'||t&&t.dataset.chg==='close'){$('#chg').hidden=true;document.body.style.overflow='';return}
   if(t&&t.dataset.chg==='put')chgPut(+t.dataset.i)});
-stampS();stampM();BOOT=false;stampS();stampM();acctUi();pullCheck();
+stampS();stampM();BOOT=false;stampS();stampM();acctUi();pullCheck().then(planFix);
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
 acGate();
