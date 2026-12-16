@@ -4147,7 +4147,7 @@ function mswOpts(p,m,ty){const T=mswTarget(p,m,ty),seen=new Set([mswSig(m.items)
     const t0=addUp(o.items),f=t0.cal>0?Math.min(2,Math.max(0.5,T.cal/t0.cal)):1,items=o.items.map(x=>{const y=JSON.parse(JSON.stringify(x));y.id=uid();delete y.pu;delete y.puq;if(Math.abs(f-1)>0.04&&+y.q>0){const nq=senseRound(y,y.q*f);if(nq>0&&nq!==+y.q)setQ(y,nq)}return y});
     mine.push({kind:'mine',n:mswName(o),from:`${o.n.replace(/^\S+\s/,'')} in ${pl.name}`,rec:o.rec,items})}));
   MB_T[ty].forEach(t=>{if(!t.every(([r,k])=>FD[k]))return;const parts=t.slice();parts.r=t.r;if(t.r&&seen.has('rec:'+t.r.n))return;const sz=mbSize(parts,{p:T.p,c:T.c,f:T.f}),sg=sz.items.map(x=>x.k).sort().join();if(seen.has(sg))return;seen.add(sg);
-    const items=mbToItems(sz.items);if(seen.has(mswSig(items)))return;const o={kind:t.r?'rec':'idea',n:mbName({...sz,r:t.r}),r:t.r,rec:t.r?(({n,src,url,st,v,t,d,mp,how})=>({n,src,url,st,v,t,d,mp,how}))(t.r):undefined,items};(t.r?recs:ideas).push(o)});
+    const items=mbToItems(t.r?sz.items.filter(x=>!x.side):sz.items);if(!items.length||seen.has(mswSig(items)))return;const o={kind:t.r?'rec':'idea',n:mbName({...sz,r:t.r}),r:t.r,rec:t.r?(({n,src,url,st,v,t,d,mp,how})=>({n,src,url,st,v,t,d,mp,how}))(t.r):undefined,items};(t.r?recs:ideas).push(o)});
   return{T,mine,recs,ideas,all:[...mine,...recs,...ideas]}}
 function mswHtml(){const S0=SH.msw,p=curPlan(),m=p.meals.find(x=>x.id===S0.mid);if(!m)return'<p class="note">That meal is no longer in this plan.</p>';
   const O=mswOpts(p,m,S0.ty);S0.L=O.all;const G=p.goal,ix=o=>O.all.indexOf(o);
@@ -4195,13 +4195,8 @@ function mswApply(i){const S0=SH.msw,o=S0&&S0.L&&S0.L[i],p=curPlan(),m=o&&p.meal
   if(G.cal>0||G.p>0){// size the plan's foods together so the day lands on the goals (recipes only as a whole); with no recipes in the plan, the even-share resize is used if it lands closer
     const nOff=t=>K.filter(k=>offMac(k,t[k],G[k])).length,dA=mswFit(p,m,G,true),dB=refitPlan(p,G,{dry:true}),tA=dA.tot,tB=dB.tot||addUp(allItems(p));
     whole=!p.meals.some(mswLock)&&(nOff(tB)<nOff(tA)||(nOff(tB)===nOff(tA)&&sc(tB)<sc(tA)*0.7));ch=whole?refitPlan(p,G):mswFit(p,m,G);
-    // still short on protein, carbs or fat with sensible portions? Add a simple side that supplies it (like the meal builder does), then fit again
-    for(let round=0;round<2;round++){const t=addUp(allItems(p)),short=['p','c','f'].filter(k=>G[k]>0&&t[k]<G[k]&&offMac(k,t[k],G[k]));if(!short.length)break;let added=false;
-      short.forEach(k=>{const have=new Set(allItems(p).map(x=>String(x.n).toLowerCase())),key=MB_TOP[k].find(q=>FD[q]&&!have.has(FD[q].n.toLowerCase()));if(!key)return;const d=FD[key],j={p:1,c:2,f:3}[k];
-        const snackish=MB_TOPAM.has(key),cand=(snackish?[m,...p.meals.filter(x=>mswTy(x)!=='m')]:[m,...p.meals.filter(x=>mswTy(x)==='m')]).filter(x=>x.items.length&&(snackish?mswTy(x)!=='m':mswTy(x)==='m')),host=cand.find(x=>!mswLock(x))||cand[0]||m;
-        const tt=addUp(allItems(p));let q=(G[k]-tt[k])/mbRate(key,j);q=Math.min(mbCap(k),Math.max(d.u?(d.half?0.5:1):Math.max(10,d.lo||0),d.u?Math.round(q*(d.half?2:1))/(d.half?2:1):Math.round(q/5)*5));
-        const x=mbToItems([{k:key,q}])[0];x.side=1;host.items.push(x);sides.push({n:x.n,meal:host.n,amt:amt(x)});added=true});
-      if(!added)break;const c2=mswFit(p,m,G),seen=new Map(ch.map(c=>[c.id,c]));c2.forEach(c=>{const o=seen.get(c.id);if(o)o.to=c.to;else ch.push(c)})}}
+    // Dawson (2026-12-16): a swap never adds foods. Only the meal you picked goes in, and the plan's existing foods are re-portioned.
+  }
   const mealOf={};p.meals.forEach(x=>x.items.forEach(y=>mealOf[y.id]=x));
   M.cleanUndo={pid:p.id,meals:before};msave();renderMeals();
   SH.mswd={pid:p.id,before,was,now:o.n,meal:m.n,t0,t1:addUp(allItems(p)),G,ch:ch.filter(c=>mealOf[c.id]&&mealOf[c.id]!==m).map(c=>{const y=allItems(p).find(z=>z.id===c.id),dc=y&&+y.q>0?Math.abs((+y.cal||0)*(1-c.from/c.to)):99;return{...c,meal:mealOf[c.id].n,tiny:!c.grp&&dc<10}}),whole,sides};SH.view='mswd';shRender();$('#sheet .sbox').scrollTop=0}
