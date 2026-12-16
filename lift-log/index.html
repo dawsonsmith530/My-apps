@@ -655,7 +655,8 @@ function splitRepeats(){
     // each exercise keeps the record it already uses (its numbers move with the workout when days swap for good);
     // only a new or doubled-up entry falls back to that weekday's old copy, or starts clean
     const used=new Set(),pick={},byName={};occ[b].forEach(o=>(byName[o.n]=byName[o.n]||[]).push(o));
-    Object.keys(byName).forEach(n=>{if(!old[n])return;const L=byName[n],o=L.find(x=>x.d===dayOf[n])||L[0];if(!pick[o.d]){pick[o.d]=n;used.add(n)}});   // a name on two days: the day it belongs to keeps it
+    Object.keys(byName).forEach(n=>{if(!old[n])return;const L=byName[n],o=L.find(x=>x.d===dayOf[n])||L[0];if(o.pd!==o.d&&old[n]._d===o.pd)return;   // a copy made for this week's swapped day (older versions did that) never stands in for the real one
+      if(!pick[o.d]){pick[o.d]=n;used.add(n)}});   // a name on two days: the day it belongs to keeps it
     days.forEach(d=>{if(!pick[d]&&byDay[d]&&!used.has(byDay[d])){pick[d]=byDay[d];used.add(byDay[d])}});
     const disp=S.disp||{};
     days.forEach(d=>{const k=pick[d];let e;
