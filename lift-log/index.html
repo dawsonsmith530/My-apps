@@ -664,9 +664,13 @@ function splitRepeats(){
 // If two copies of FORM (home-screen app, Safari, another phone) both changed, sync keeps the newer version of each piece
 // and every logged session from both, instead of one copy saving over the other.
 const MT_C={};
-function stampParts(mt,parts,t){Object.entries(parts).forEach(([id,v])=>{let x;try{x=v===undefined?'':JSON.stringify(v)}catch(e){return}if(id in MT_C&&MT_C[id]!==x)mt[id]=t;MT_C[id]=x})}
-function stampS(){if(!S)return;const mt=S._mt=S._mt||{},P={};Object.keys(S).forEach(k=>{if(k!=='lib'&&k!=='_mt')P['s:'+k]=S[k]});
-  Object.keys(S.lib||{}).forEach(n=>P['lib:'+n]=S.lib[n]);Object.keys(MT_C).forEach(id=>{if((id.startsWith('s:')||id.startsWith('lib:'))&&!(id in P))P[id]=undefined});stampParts(mt,P,Date.now())}
+// BOOT: while the app is starting up, nothing you did is changing, so startup tidy-ups never count as a newer change.
+// (Otherwise an old copy on another phone or in Safari could open, tidy itself, and win the sync over your real plan.)
+let BOOT=true;setTimeout(()=>{BOOT=false},0);
+function stampParts(mt,parts,t){Object.entries(parts).forEach(([id,v])=>{let x;try{x=v===undefined?'':JSON.stringify(v)}catch(e){return}if(!BOOT&&id in MT_C&&MT_C[id]!==x)mt[id]=t;MT_C[id]=x})}
+function stampS(){if(!S)return;const mt=S._mt=S._mt||{},P={};Object.keys(S).forEach(k=>{if(k!=='lib'&&k!=='_mt'&&k!=='plan')P['s:'+k]=S[k]});
+  Object.keys(S.plan||{}).forEach(d=>P['pl:'+d]=S.plan[d]);   // each day of the plan is its own piece: a change to Monday never carries an old Tuesday with it
+  Object.keys(S.lib||{}).forEach(n=>P['lib:'+n]=S.lib[n]);Object.keys(MT_C).forEach(id=>{if((id.startsWith('s:')||id.startsWith('lib:')||id.startsWith('pl:'))&&!(id in P))P[id]=undefined});stampParts(mt,P,Date.now())}
 function stampM(){if(typeof M!=='object'||!M)return;const mt=M._mt=M._mt||{},P={};Object.keys(M).forEach(k=>{if(k!=='plans'&&k!=='days'&&k!=='_mt')P['m:'+k]=M[k]});
   (M.plans||[]).forEach(p=>{if(p&&p.id)P['mp:'+p.id]=p});Object.keys(M.days||{}).forEach(k=>P['md:'+k]=M.days[k]);
   Object.keys(MT_C).forEach(id=>{if(/^(m|mp|md):/.test(id)&&!(id in P))P[id]=undefined});stampParts(mt,P,Date.now())}
@@ -674,6 +678,9 @@ const save=()=>{splitRepeats();stampS();try{localStorage.setItem(KEY,JSON.string
 splitRepeats();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),Math.max(1900,m.length*55))};
 
+// The one-time imports below were Dawson's own plan as he typed it in late Nov 2026. They ran once and must never run again:
+// re-running one would put that old plan and its old numbers back over the real ones. Existing data counts them all as done.
+if(!NEW){const had=S.imports||[];if(ALL_IMPORTS.some(t=>!had.includes(t)))S.imports=[...new Set([...had,...ALL_IMPORTS])]}
 // one-time (Nov 30, 2026): Dawson asked to reset his own split to exactly what he entered, and mark it as his.
 // Clears workout data and re-runs the original setup steps below. What was there before is kept as a "Before reset" saved plan.
 if(/^dawson\b/i.test(((S.profile||{}).name||'').trim())&&!(S.imports||[]).includes('dawson-reset-v1')){
@@ -5638,7 +5645,7 @@ async function pushNow(force){if(!AC||syncing)return;clearTimeout(syncT);syncT=n
   catch(e){if(e.status===401){AC.token=null;acGate()}else AC.err=e.message||'Couldn’t reach the server';acSave();acctUi()}finally{syncing=false}}
 // merge the account copy (c) with this phone's copy (l). base = when this phone last matched the account copy.
 function mgKeys(c,l,cm,lm,pre,base,both){const o={},has=(x,k)=>!!x&&Object.prototype.hasOwnProperty.call(x,k);
-  new Set([...Object.keys(c||{}),...Object.keys(l||{})]).forEach(k=>{if(pre==='s:'&&(k==='lib'||k==='_mt'||k==='meals'))return;if(pre==='m:'&&(k==='plans'||k==='days'||k==='_mt'))return;
+  new Set([...Object.keys(c||{}),...Object.keys(l||{})]).forEach(k=>{if(pre==='s:'&&(k==='lib'||k==='_mt'||k==='meals'||k==='plan'))return;if(pre==='m:'&&(k==='plans'||k==='days'||k==='_mt'))return;
     const id=pre+k,tc=cm[id]||0,tl=lm[id]||0,L=tl>tc,w=L?l:c,lo=L?c:l,tw=L?tl:tc,tlo=L?tc:tl;
     if(has(w,k))o[k]=both&&has(lo,k)&&(tlo>base||!tw&&!tlo)?both(w[k],lo[k]):w[k];
     else if(has(lo,k)&&!tw)o[k]=lo[k]});return o}
@@ -5646,6 +5653,7 @@ function mgKeys(c,l,cm,lm,pre,base,both){const o={},has=(x,k)=>!!x&&Object.proto
 const mgEx=(w,lo)=>{if(!w||!lo||!Array.isArray(w.log)||!Array.isArray(lo.log))return w;const have=new Set(w.log.map(x=>x.date)),add=lo.log.filter(x=>x&&!have.has(x.date)&&(x.w||[]).some(v=>v!==''&&v!=null));
   if(!add.length)return w;return{...w,log:[...w.log,...add].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}};
 function mergeData(c,l,base){const cm=c._mt||{},lm=l._mt||{},o=mgKeys(c,l,cm,lm,'s:',base);
+  if(c.plan||l.plan)o.plan=mgKeys(c.plan||{},l.plan||{},cm,lm,'pl:',base);
   o.lib=mgKeys(c.lib||{},l.lib||{},cm,lm,'lib:',base,mgEx);
   const mt={...cm};Object.entries(lm).forEach(([k,t])=>{if(!(mt[k]>=t))mt[k]=t});o._mt=mt;
   const a=c.meals,b=l.meals;if(a&&b){const am=a._mt||{},bm=b._mt||{},m=mgKeys(a,b,am,bm,'m:',base);
@@ -5727,7 +5735,16 @@ function chgDiff(a,b){const out=[];const A=a.lib||{},B=b.lib||{};
     (x.log||[]).forEach(e=>{const f=yl[e.date];if(!f){L.push(`session ${nice(e.date)} removed (${(e.w||[]).map((w,j)=>chgNum(w,(e.r||[])[j])).join(', ')})`);return}
       const d=[];(e.w||[]).forEach((w,j)=>{if(String(w??'')!==String((f.w||[])[j]??'')||String((e.r||[])[j]??'')!==String((f.r||[])[j]??''))d.push(`set ${j+1} ${chgNum(w,(e.r||[])[j])} → ${chgNum((f.w||[])[j],(f.r||[])[j])}`)});
       if(d.length)L.push(`session ${nice(e.date)}: ${d.join(', ')}`)});
-    if(L.length)out.push({n,L,old:x})});return out}
+    if(L.length)out.push({n,L,old:x})});
+  // which exercises are on each day, and in what order
+  const PA=a.plan||{},PB=b.plan||{},nm=n=>dn(repBase(n));
+  ORDER.forEach(d=>{const xa=(PA[d]||{}).ex||[],xb=(PB[d]||{}).ex||[];if(JSON.stringify(xa)===JSON.stringify(xb))return;const L=[];
+    const add=xb.filter(n=>!xa.includes(n)),rm=xa.filter(n=>!xb.includes(n));
+    if(add.length)L.push('added '+add.map(nm).join(', '));if(rm.length)L.push('removed '+rm.map(nm).join(', '));
+    if(!add.length&&!rm.length)L.push('order changed');
+    const lib={};xa.forEach(n=>{if((a.lib||{})[n])lib[n]=a.lib[n]});
+    out.push({n:FULL[d]+' workout',L,plan:{d,day:PA[d]||{label:'',ex:[]},lib},label:FULL[d]+' workout'})});
+  return out}
 async function chgOpen(){const b=$('#chgB');$('#chg').hidden=false;document.body.style.overflow='hidden';b.innerHTML='<p class="note">Checking your saved copies…</p>';
   try{const {copies}=await api('history');const day=t=>iso(new Date(t)),per={};(copies||[]).forEach(c=>{const d=day(c.updated);if(!per[d]||c.updated>per[d])per[d]=c.updated});
     const ts=Object.values(per).sort((x,y)=>x-y).slice(-14),docs=[];
@@ -5735,19 +5752,22 @@ async function chgOpen(){const b=$('#chgB');$('#chg').hidden=false;document.body
     stampS();docs.push({t:Date.now(),data:JSON.parse(bkText()),now:true});CHG=[];
     for(let i=1;i<docs.length;i++)chgDiff(docs[i-1].data,docs[i].data).forEach(c=>CHG.push({...c,from:docs[i-1].t,to:docs[i].t,now:docs[i].now}));
     const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    b.innerHTML=`<p class="note" style="margin:0 2px 10px">Every change to a Baseline, set count or logged session since ${docs.length>1?when(docs[0].t):'your first save'}. New sessions you logged aren't listed. If you didn't make a change, tap Put back.</p>`+
-      (CHG.length?CHG.map((c,i)=>`<div class="hmc" style="display:block;margin:0 0 8px"><b>${esc(dn(c.n))}</b><small style="display:block;opacity:.7">between ${when(c.from)} and ${c.now?'now':when(c.to)}</small><ul style="margin:6px 0 8px 18px;padding:0">${c.L.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${c.old?`<button class="btn" data-chg="put" data-i="${i}">Put back</button>`:''}</div>`).join('')
+    b.innerHTML=`<p class="note" style="margin:0 2px 10px">Every change to which exercises are on each day, a Baseline, a set count or a logged session since ${docs.length>1?when(docs[0].t):'your first save'}. New sessions you logged aren't listed. If you didn't make a change, tap Put back.</p>`+
+      (CHG.length?CHG.map((c,i)=>`<div class="hmc" style="display:block;margin:0 0 8px"><b>${esc(c.label||dn(c.n))}</b><small style="display:block;opacity:.7">between ${when(c.from)} and ${c.now?'now':when(c.to)}</small><ul style="margin:6px 0 8px 18px;padding:0">${c.L.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${c.old||c.plan?`<button class="btn" data-chg="put" data-i="${i}">${c.plan?`Put ${esc(c.label)} back`:'Put back'}</button>`:''}</div>`).join('')
         :'<p class="note">No changes. Your numbers are exactly as they were saved.</p>')}
   catch(e){b.innerHTML=`<p class="note">Couldn’t check right now: ${esc(e.message||'')}</p>`}}
 // put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
-function chgPut(i){const c=CHG[i];if(!c||!c.old)return;const o=JSON.parse(JSON.stringify(c.old));let e=S.lib[c.n];
+function chgPut(i){const c=CHG[i];if(c&&c.plan){const P=JSON.parse(JSON.stringify(c.plan));if(S.visit&&S.visit.day===P.d){commitEx(S.visit.cur);commitVisit()}
+    S.plan[P.d]=P.day;Object.entries(P.lib).forEach(([n,e])=>{if(!S.lib[n]){delete e.live;S.lib[n]=e}});   // exercises you had then come back with their numbers; nothing logged since is removed
+    save();if(P.d===sel&&!S.visit)startVisit();renderAll();toast(`${c.label}: put back the way it was`);chgOpen();return}
+  if(!c||!c.old)return;const o=JSON.parse(JSON.stringify(c.old));let e=S.lib[c.n];
   if(!e){S.lib[c.n]=o;delete o.live}else{
     (o.sets||[]).forEach((s,j)=>{if(e.sets[j]){e.sets[j].ow=s.ow;e.sets[j].or=s.or}else e.sets.push({...s,cw:'',cr:''})});
     (o.log||[]).forEach(L=>{delete L.live;const k=e.log.findIndex(x=>x.date===L.date);if(k>=0)e.log[k]=L;else e.log.push(L)});e.log.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
   save();renderAll();toast(`${dn(c.n)}: older numbers put back`);chgOpen()}
 $('#chg').addEventListener('click',e=>{const t=e.target.closest('[data-chg]');if(e.target.id==='chg'||t&&t.dataset.chg==='close'){$('#chg').hidden=true;document.body.style.overflow='';return}
   if(t&&t.dataset.chg==='put')chgPut(+t.dataset.i)});
-stampS();stampM();acctUi();pullCheck();
+stampS();stampM();BOOT=false;stampS();stampM();acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
 acGate();
