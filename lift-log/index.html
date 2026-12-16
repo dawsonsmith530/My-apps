@@ -5653,7 +5653,8 @@ function mgKeys(c,l,cm,lm,pre,base,both){const o={},has=(x,k)=>!!x&&Object.proto
 const mgEx=(w,lo)=>{if(!w||!lo||!Array.isArray(w.log)||!Array.isArray(lo.log))return w;const have=new Set(w.log.map(x=>x.date)),add=lo.log.filter(x=>x&&!have.has(x.date)&&(x.w||[]).some(v=>v!==''&&v!=null));
   if(!add.length)return w;return{...w,log:[...w.log,...add].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}};
 function mergeData(c,l,base){const cm=c._mt||{},lm=l._mt||{},o=mgKeys(c,l,cm,lm,'s:',base);
-  if(c.plan||l.plan)o.plan=mgKeys(c.plan||{},l.plan||{},cm,lm,'pl:',base);
+  if(c.plan||l.plan){const dm=(m,p)=>{const r={...m};Object.keys(p||{}).forEach(d=>{if(!r['pl:'+d]&&m['s:plan'])r['pl:'+d]=m['s:plan']});return r};   // copies saved before days had their own stamps
+    o.plan=mgKeys(c.plan||{},l.plan||{},dm(cm,c.plan),dm(lm,l.plan),'pl:',base)}
   o.lib=mgKeys(c.lib||{},l.lib||{},cm,lm,'lib:',base,mgEx);
   const mt={...cm};Object.entries(lm).forEach(([k,t])=>{if(!(mt[k]>=t))mt[k]=t});o._mt=mt;
   const a=c.meals,b=l.meals;if(a&&b){const am=a._mt||{},bm=b._mt||{},m=mgKeys(a,b,am,bm,'m:',base);
@@ -5745,9 +5746,9 @@ function chgDiff(a,b){const out=[];const A=a.lib||{},B=b.lib||{};
     const lib={};xa.forEach(n=>{if((a.lib||{})[n])lib[n]=a.lib[n]});
     out.push({n:FULL[d]+' workout',L,plan:{d,day:PA[d]||{label:'',ex:[]},lib},label:FULL[d]+' workout'})});
   return out}
-async function chgOpen(){const b=$('#chgB');$('#chg').hidden=false;document.body.style.overflow='hidden';b.innerHTML='<p class="note">Checking your saved copies…</p>';
+async function chgOpen(){chgArm=-1;const b=$('#chgB');$('#chg').hidden=false;document.body.style.overflow='hidden';b.innerHTML='<p class="note">Checking your saved copies…</p>';
   try{const {copies}=await api('history');const day=t=>iso(new Date(t)),per={};(copies||[]).forEach(c=>{const d=day(c.updated);if(!per[d]||c.updated>per[d])per[d]=c.updated});
-    const ts=Object.values(per).sort((x,y)=>x-y).slice(-14),docs=[];
+    const recent=Date.now()-2*864e5,ts=[...new Set([...Object.values(per),...(copies||[]).map(c=>c.updated).filter(t=>t>=recent)])].sort((x,y)=>x-y).slice(-40),docs=[];
     for(const t of ts){try{const r=await api('history?t='+t);docs.push({t,data:r.data})}catch(e){}}
     stampS();docs.push({t:Date.now(),data:JSON.parse(bkText()),now:true});CHG=[];
     for(let i=1;i<docs.length;i++)chgDiff(docs[i-1].data,docs[i].data).forEach(c=>CHG.push({...c,from:docs[i-1].t,to:docs[i].t,now:docs[i].now}));
@@ -5757,7 +5758,9 @@ async function chgOpen(){const b=$('#chgB');$('#chg').hidden=false;document.body
         :'<p class="note">No changes. Your numbers are exactly as they were saved.</p>')}
   catch(e){b.innerHTML=`<p class="note">Couldn’t check right now: ${esc(e.message||'')}</p>`}}
 // put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
-function chgPut(i){const c=CHG[i];if(c&&c.plan){const P=JSON.parse(JSON.stringify(c.plan));if(S.visit&&S.visit.day===P.d){commitEx(S.visit.cur);commitVisit()}
+let chgArm=-1;
+function chgPut(i){const c=CHG[i];if(c&&c.plan&&chgArm!==i){chgArm=i;const b=document.querySelector(`#chgB [data-chg=put][data-i="${i}"]`);if(b){b.textContent=`Tap again: make ${c.label} ${c.plan.day.ex.length?c.plan.day.ex.map(n=>dn(repBase(n))).slice(0,3).join(', ')+(c.plan.day.ex.length>3?'…':''):'a rest day'}`;b.classList.add('pri')}return}
+  chgArm=-1;if(c&&c.plan){const P=JSON.parse(JSON.stringify(c.plan));if(S.visit&&S.visit.day===P.d){commitEx(S.visit.cur);commitVisit()}
     S.plan[P.d]=P.day;Object.entries(P.lib).forEach(([n,e])=>{if(!S.lib[n]){delete e.live;S.lib[n]=e}});   // exercises you had then come back with their numbers; nothing logged since is removed
     save();if(P.d===sel&&!S.visit)startVisit();renderAll();toast(`${c.label}: put back the way it was`);chgOpen();return}
   if(!c||!c.old)return;const o=JSON.parse(JSON.stringify(c.old));let e=S.lib[c.n];
