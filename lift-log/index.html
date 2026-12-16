@@ -5782,9 +5782,13 @@ async function planFix(){try{if(!AC||!AC.token||(S.imports||[]).includes('plan-f
   const CUT=Date.parse('2026-12-16T01:29:00Z'),{copies}=await api('history'),t=(copies||[]).map(c=>c.updated).filter(x=>x<CUT).sort((x,y)=>y-x)[0];if(!t)return;
   const d=(await api('history?t='+t)).data;if(!d||!d.plan||!ORDER.some(k=>((d.plan[k]||{}).ex||[]).length))return;
   if(S.visit&&S.visit.cur)commitEx(S.visit.cur);
-  ORDER.forEach(k=>{if(d.plan[k])S.plan[k]=JSON.parse(JSON.stringify(d.plan[k]))});
+  // each day's exercises point at the record that day uses NOW (it holds tonight's sets), never at the older saved copy of it
+  const byDay={};Object.keys(S.lib).forEach(k=>{const e=S.lib[k];if(e&&e._d)byDay[repBase(k)+'|'+e._d]=k});
+  ORDER.forEach(k=>{const P=d.plan[k];if(!P)return;const day=JSON.parse(JSON.stringify(P));
+    day.ex=(day.ex||[]).map(n=>{const b=repBase(n),cur=byDay[b+'|'+k]||(S.lib[n]&&(!S.lib[n]._d||S.lib[n]._d===k)?n:null);if(cur)return cur;
+      const o=(d.lib||{})[n];if(o&&!S.lib[n]){const x=JSON.parse(JSON.stringify(o));delete x.live;S.lib[n]=x}return n});
+    S.plan[k]=day});
   ['dayCfg','dswaps','swap'].forEach(k=>{if(d[k]!==undefined)S[k]=JSON.parse(JSON.stringify(d[k]));else delete S[k]});
-  Object.entries(d.lib||{}).forEach(([n,e])=>{if(!S.lib[n]){const x=JSON.parse(JSON.stringify(e));delete x.live;S.lib[n]=x}});
   S.imports=[...(S.imports||[]),'plan-fix-1216'];save();renderAll();
   toast(`Your workout days are back the way they were at ${new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}. Today's sets are kept.`)}catch(e){}}
 // put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
