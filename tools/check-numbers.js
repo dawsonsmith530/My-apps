@@ -66,7 +66,7 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
      ok(m1&&Math.abs(num(m1[1])-lt)<0.006,tag+'header list $'+(m1&&m1[1])+' vs '+lt.toFixed(2));ok(m2&&Math.abs(num(m2[1])-pc)<0.006,tag+'header per day $'+(m2&&m2[1])+' vs '+pc.toFixed(2));
      ok(m2&&Math.abs(num(m2[2])-Math.round(pc*DPM))<0.006,tag+'header per month');ok(lt>=pc*days-0.01,tag+'list $'+lt.toFixed(2)+' < '+days+' days × $'+pc.toFixed(2));
      ok(!/×1 days|\\b1 days\\b/.test(h),tag+'says "1 days"');
-     sl.forEach(e=>{const t=e.q*days,shown=fmt(e.u==='g'&&t>=454?Math.round(t):t);ok(h.includes(shown+' '),tag+e.n+' row amount '+shown+' not shown');
+     sl.forEach(e=>{const t=e.q*days,shown=fmt(['g','ml'].includes(String(e.u).toLowerCase())&&t>=20?Math.round(t):t);ok(h.includes(shown+' '),tag+e.n+' row amount '+shown+' not shown');
        const dd=Math.max(days,bm&&bm.items.some(x=>shopKey(x)===e.key)?cd:0);const want=bm&&bm.items.some(x=>shopKey(x)===e.key)&&dd>days?null:null})
      // cottage cheese: daily × Shopping days, in whole tubs
      const cx=bm&&bm.items.find(x=>/cottage/i.test(x.n));if(cx){const need=cx.q*days,e=sl.find(z=>z.key===shopKey(cx));ok(e&&near(e.q*days,need,0.01),tag+'cottage cheese '+(e&&e.q*days)+' vs '+need);
