@@ -93,12 +93,16 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
    {const PJ=projDay(p,r,dayGoal(p,todayIso).g).tot,dt=['cal','p','c','f'].map(k=>doc.querySelector('[data-tot='+k+']')).map(e=>e?num(e.textContent.replace(/[^\\d,.]/g,'')):NaN),om=doc.querySelector('.meal:not([data-meal]) > .mtot'),ov=om?[...om.querySelectorAll('b,i')].map(e=>num(e.textContent.replace(/[^\\d,.]/g,''))):[0,0,0,0];
     ['cal','p','c','f'].forEach((k,i)=>{const sm=mvs.reduce((a,v)=>a+v[i],0)+ov[i];ok(dt[i]===sm,'Day total '+k+' '+dt[i]+' ≠ meals + other food '+sm);ok(Math.abs(dt[i]-PJ[k])<=mvs.length+1,'Day total '+k+' '+dt[i]+' ≠ end-of-day '+PJ[k].toFixed(1))})}
    const ate=eatenTotals(p,r),rm=txt(H).match(/cal · ([\\d,]+) eaten/);ok(rm&&num(rm[1])===Math.round(ate.cal),'Day view ring '+(rm&&rm[1])+' ≠ eaten '+Math.round(ate.cal));
-   const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),hl=hm.match(/([\\d,]+) cal (left|over)/),g=dayGoal(p,todayIso).g;ok(hl&&num(hl[1])===Math.abs(Math.round(g.cal-ate.cal)),'Home food card '+(hl&&hl[0])+' vs '+Math.round(g.cal-ate.cal));
+   const hm=txt((renderHome(),document.querySelector('#home').innerHTML)),hl=hm.match(/([\\d,]+) cal (left|over)/),tl=txt(H).match(/([\\d,]+) (left to eat|over)/);ok(hl&&tl&&hl[1]===tl[1],'Home food card '+(hl&&hl[0])+' ≠ Tracker '+(tl&&tl[0]));
+   {const hp=hm.match(/([\\d,]+) g protein to go/),tp=doc.querySelector('[data-tot=p]'),te=Math.round(ate.p);if(hp&&tp)ok(num(hp[1])===num(tp.textContent.replace(/[^\\d,.]/g,''))-te,'Home protein to go '+hp[1]+' ≠ Tracker '+tp.textContent+' − '+te+' eaten')}
+   // Edit plan: each meal total and "Plan adds up to" are the Tracker's numbers for the plan as written
+   {const E=new DOMParser().parseFromString('<div>'+editHtml(p)+'</div>','text/html');p.meals.forEach((m,mi)=>{const el=E.querySelector('[data-mi="'+mi+'"] .mtot');if(!el)return;const v=[...el.querySelectorAll('b,i')].map(e=>num(e.textContent.replace(/[^\\d,.]/g,'')));const t=mealShownTot(m);ok(v[0]===t.cal&&v[1]===t.p,'Edit plan '+m.n+' total '+v+' ≠ Tracker way '+JSON.stringify(t))});
+    const pt=E.querySelector('#pTot').textContent,T2=planShownTot(p);ok(pt.includes(Math.round(T2.cal).toLocaleString()+' cal'),'Edit plan total '+pt+' ≠ '+T2.cal)}
    const ne=nutSum(eatenList(p,r));ok(Math.abs(ne.kcal-ate.cal)<0.5,'Nutrients eaten calories '+ne.kcal.toFixed(1)+' ≠ eaten '+ate.cal.toFixed(1));
    const ns=nutSum(planList(p));ok(Math.abs(ns.kcal-addUp(items).cal)<0.5,'Nutrients plan calories '+ns.kcal.toFixed(1)+' ≠ plan '+addUp(items).cal.toFixed(1));
    // weight: the 7-day average number = the last point of the 7-day line
    S.bw=[];for(let i=40;i>=0;i-=(i%9===0?4:1)){const d=new Date(today);d.setDate(d.getDate()-i);S.bw.push({date:iso(d),w:180+Math.sin(i)*2-i*0.05})}
-   const sm=smooth(bwSorted());ok(Math.abs(sm[sm.length-1].w-avgW())<1e-9,'Weight: 7-day average '+avgW()+' ≠ chart line '+sm[sm.length-1].w);
+   const sm=smooth(bwSorted());ok(Math.abs(Math.round(sm[sm.length-1].w*10)/10-avgW())<1e-9,'Weight: 7-day average '+avgW()+' ≠ chart line '+sm[sm.length-1].w);
    // workouts: Home "N of M done" = exercises the workout tab shows as done (all sets with weight and reps; stretches by their check)
    {const keep=JSON.stringify({lib:S.lib,mob:S.mobDone||null,plan:S.plan});
     ['Bench Press','Barbell Row','Bicep Curl','Back Squat','Cat-Cow Stretch'].forEach(n=>{S.lib[n]={sets:blankSets(),log:[],real:true}});
