@@ -5090,6 +5090,8 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
     if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:x.src==='loc'?x.id:(EXDB?matchEx(nm):undefined),edb:x.src==='edb'?x:null};S.plan[HX.forDay].ex.push(n);save();const kn=S.plan[HX.forDay].ex[S.plan[HX.forDay].ex.length-1];closeHow();renderDays();if(goOn()&&HX.forDay===sel){focSet(kn)}renderDay();if(goOn()&&HX.forDay===sel)focGo(kn,true);toast(`Added ${nm}`)}});
 $('#howto').addEventListener('input',e=>{if(e.target.id==='swQ'){HX.q=e.target.value;const d=document.createElement('div');d.innerHTML=swapHtml(HX.name);const nr=d.querySelector('#swRes'),r=$('#swRes');if(r&&nr)r.innerHTML=nr.innerHTML;return}if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
 $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(hxTimer);e.target.blur();runBrowse()}});
+// the keyboard's Go/Enter key on one-box sheets does what the sheet's main button does (it did nothing)
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing)return;const id=e.target&&e.target.id,M2={exRen:'#howto [data-hx=rensv]',budCode:'#howto [data-hx=budjoin]',goNm:'#howto [data-hx=gocreate]',renIn:'#howto [data-hx=rensave]',shAmt:'#sheet [data-sh=add]',qN:'#sheet [data-sh=qsave]',qG:'#sheet [data-sh=qsave]',qGpp:'#sheet [data-sh=qsave]',bN:'#sheet [data-sh=bsave]',bG:'#sheet [data-sh=bsave]',gyVal:'[data-gy=save]',gyName:'[data-gy=save]',bsW:'#howto [data-hx=bsave]',bsR:'#howto [data-hx=bsave]'};const sel=M2[id];if(!sel||e.target.closest('#ob'))return;const root=e.target.closest('#howto,#v-gym,#sheet')||document,b=root.querySelector(sel);if(b){e.preventDefault();b.click()}});
 // while a sheet opened by a hold is under the finger, ignore taps on it (Baseline-box hold)
 document.addEventListener('click',e=>{if($('#howto').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true);
 loadEx().catch(()=>{});
@@ -5423,7 +5425,7 @@ document.addEventListener('click',e=>{if(e.target.closest('#gyFull')){gymFullClo
   if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to remove it';return}delete S.gym;save();GY.step='how';renderGym();toast('Gym pass removed');return}
   if(a==='hide'){S.gymOff=true;save();gymTabUi();document.querySelector('nav [data-v=today]').click();toast('Gym pass tab hidden. Bring it back in Settings.');return}});
 document.addEventListener('change',e=>{if(e.target.id==='gyFile'){gymPhoto(e.target.files[0]);e.target.value=''}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#gyFull')&&!$('#gyFull').hidden)gymFullClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#gyFull')&&!$('#gyFull').hidden){gymFullClose();e.preventDefault()}});
 function gymTabUi(){const b=document.querySelector('nav [data-v=gym]');if(b)b.hidden=!!S.gymOff;const s=$('#setGym');if(s){s.hidden=!S.gymOff}}
 // ---------- onboarding: one question per screen, then pick a plan, then a short tour ----------
 const OB_GOALS={muscle:['Build muscle','Add size with progressive lifting'],strength:['Get stronger','Lift heavier on the big lifts'],fat:['Lose fat','Lean out and keep your muscle'],health:['Overall health','Feel better, move better, stay consistent']};
@@ -5651,7 +5653,7 @@ function renderHome(){const el=$('#home');if(!el)return;
   // this week at a glance
   const mon=new Date(today);mon.setDate(mon.getDate()-((today.getDay()+6)%7));
   h+=`<div class="hmweek" aria-label="This week">${ORDER.map((d,k)=>{const dt=new Date(mon);dt.setDate(mon.getDate()+k);const di=iso(dt),did=logDates.has(di),pl=(S.plan[d]||{ex:[]}).ex.length;
-    return`<div class="${di===todayIso?'t':''}"><span>${d[0]}</span><i class="${did?'d':pl?'':'r'}" title="${FULL[d]}: ${did?'trained':pl?'workout':'rest'}"></i></div>`}).join('')}</div></div>`;
+    return`<div class="${di===todayIso?'t':''}"><span>${d[0]}</span><i class="${did?'d':pl?'':'r'}" role="img" aria-label="${FULL[d]}: ${did?'trained':pl?'workout':'rest'}" title="${FULL[d]}: ${did?'trained':pl?'workout':'rest'}"></i></div>`}).join('')}</div></div>`;
   // meals + weight
   h+=`<div class="hmgrid">`;
   {const r=M.days[todayIso],mp=(r&&planById(r.plan))||planById(M.active)||M.plans[0];
@@ -6010,7 +6012,7 @@ window.LL={swapHtml,HX,loadEx,repRange,matchEx,get EXDB(){return EXDB},get M(){r
   document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest(SEL))e.preventDefault()},true);
 })();
 // Esc closes the sheet on top (keyboard users had no way out but the × button). Sign-in stays open until you sign in.
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented)return;const f=document.getElementById('gyFull');if(f&&!f.hidden){f.click();return}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented)return;
   const open=[...document.querySelectorAll('.sheet:not([hidden])')].filter(x=>x.id!=='acct'&&x.checkVisibility&&x.checkVisibility());const top=open[open.length-1];if(!top)return;
   const c=top.querySelector('.mh .ico[aria-label="Close"]');if(c&&c.checkVisibility()){e.preventDefault();c.click()}});
 </script>
