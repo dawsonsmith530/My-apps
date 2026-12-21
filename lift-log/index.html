@@ -1339,7 +1339,7 @@ function peekUndo(n){const ex=S.lib[n];if(!ex)return null;const c=snapEx(n),h=ex
 function undoTargets(n,r){const i=shownList().indexOf(n),el=document.querySelector(`#day .ex[data-i="${i}"]`);if(!el)return[];const hit=[];if(r.session)hit.push(el);
   r.cells.forEach(c=>{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(!row)return;const t=c.k==='adj'?row.querySelector('.step'):row.querySelector(`input[data-k="${c.k}"]`);if(t)hit.push(c.k==='adj'?t:t.closest('label'))});return hit}
 const undoText=(n,r)=>{const u=r.cells[0],ex=S.lib[n],unit=ex.unit||'reps',show=v=>v===''?'empty':v;
-  return r.session?`your ${nice(r.session)} ${n} session`:u?(u.k==='adj'?`the stuck count on set ${u.j+1}`:`set ${u.j+1} ${u.k==='cw'?'weight':unit}: ${show(u.from)} → ${show(u.to)}`)+(r.cells.length>1?` (+${r.cells.length-1} more)`:''):'the last change'};
+  return r.session?`your ${nice(r.session)} ${dn(n)} session`:u?(u.k==='adj'?`the stuck count on set ${u.j+1}`:`set ${u.j+1} ${u.k==='cw'?'weight':unit}: ${show(u.from)} → ${show(u.to)}`)+(r.cells.length>1?` (+${r.cells.length-1} more)`:''):'the last change'};
 let undoArm=null;
 // ---- pick-what-to-undo: tap ↶ to list every change on this exercise; tap one to highlight it, tap it again to undo just that one ----
 let undoPick=null;   // {n, sel:key|null}
@@ -1366,7 +1366,7 @@ function flashUndo(n,r){const i=shownList().indexOf(n),el=document.querySelector
   const hit=[];if(r.session)hit.push(el);r.cells.forEach(c=>{const row=el.querySelector(`.set[data-s="${c.j}"]`);if(!row)return;const t=c.k==='adj'?row.querySelector('.step'):row.querySelector(`input[data-k="${c.k}"]`);if(t)hit.push(c.k==='adj'?t:t.closest('label'))});
   hit.forEach(x=>{x.classList.remove('flash');void x.offsetWidth;x.classList.add('flash')});if(hit[0])hit[0].scrollIntoView({block:'center',behavior:'smooth'});
   const u=r.cells[0],ex=S.lib[n],unit=ex.unit||'reps',show=v=>v===''?'empty':v;
-  return r.session?`Took back your ${nice(r.session)} ${n} session. Fix the numbers, then move on to save them.`:
+  return r.session?`Took back your ${nice(r.session)} ${dn(n)} session. Fix the numbers, then move on to save them.`:
     u?(u.k==='adj'?`Undid the stuck count on set ${u.j+1}`:`Undid set ${u.j+1} ${u.k==='cw'?'weight':unit}: ${show(u.from)} → ${show(u.to)}`)+(r.cells.length>1?` (+${r.cells.length-1} more)`:''):'Undone'}
 const vid=()=>Math.random().toString(36).slice(2,9);
 // a new workout starts with empty boxes; last time's numbers show faded in them until you type. Anything already logged today comes back as is.
@@ -1565,7 +1565,7 @@ const PLATX={bench:'Try pausing each rep on your chest for 1 second. It builds s
   dip:'Add slow lowering reps (3 seconds down) before adding weight.',pushup:'Slow down: 3 seconds down, pause, then push up. Or raise your feet to make it harder.'};
 const exOff={};
 function exTip(ex,n){if(S.noExTip||editing||ex.mob||isMob(n)||ex.unit==='min'||ex.skill)return'';
-  if(ex.unit!=='sec'&&ex.sets.some((_,j)=>setView(ex,j).next))return exTipHtml(ex.bw&&ex.sets.every(t=>!(+t.w>0))?EXTIP.progbw:EXTIP.prog);const loc=exOf(n),comp=(loc&&loc.mc==='compound')||isBarbell(n);
+  if(ex.unit!=='sec'&&ex.sets.some((_,j)=>setView(ex,j).next))return exTipHtml(ex.bw&&ex.sets.every(t=>!(+t.cw>0))?EXTIP.progbw:EXTIP.prog);const loc=exOf(n),comp=(loc&&loc.mc==='compound')||isBarbell(n);
   const pool=exCues(n).map(t=>[t,'']);if(ex.unit!=='sec'){const sci=ex.bw?['fail','rom','vol']:comp?['rest','fail','rom','vol']:['tempo','rom','fail','vol'];const h0=[...(n+todayIso)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,3);pool.push(EXTIP[sci[h0%sci.length]])}
   if(!pool.length)return'';const h=[...(n+todayIso)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);return exTipHtml(pool[(h+(exOff[n]||0))%pool.length],pool.length>1)}
 const exTipHtml=(t,more)=>`<p class="meta plat" style="margin:4px 0 0">💡 ${esc(t[0])}${t[1]?` <span style="opacity:.7">(${esc(t[1])})</span>`:''} ${more?'<button class="lnk" data-act="nextextip">Another tip</button> · ':''}<button class="lnk" data-act="noextip">Hide tips</button></p>`;
@@ -1610,7 +1610,9 @@ function setHtml(s,j,ex){const v=setView(ex,j);
     <div class="sb"><span class="st">${pillHtml(v)}</span><div class="step" role="group" aria-label="Set ${j+1} times stuck"><button data-act="minus" aria-label="Set ${j+1} stuck count down">−</button><b class="cnt">×${v.cnt}</b><button data-act="plus" aria-label="Set ${j+1} stuck count up">+</button></div></div><p class="why">${esc(whyHtml(v))}</p>${bwOK(ex)&&bwPick.has(nameOfEx(ex)+'#'+j)?`<div class="row bwpick" style="gap:6px;margin:6px 0 0;flex-wrap:nowrap"><button class="btn sm" style="flex:1" data-act="bwplus">+ Add weight</button><button class="btn sm" style="flex:1" data-act="bwminus" aria-label="Assisted: a band or machine helps">Assisted</button></div><p class="why" style="margin:6px 2px 0">Assisted: enter how many lb the band or machine takes off you. Less assistance over time means you're getting stronger.</p>`:bwOK(ex)&&bwSign(ex,j)<0&&!bwCell(ex,s,j)&&!(j>0&&bwSign(ex,j-1)<0&&!bwCell(ex,ex.sets[j-1],j-1))?`<p class="why" style="margin:4px 2px 0">Assisted set: the number is how much help you get. Lower is better. Clear it to go back to plain BW.</p>`:''}</div>`}
 function updateSet(el,s,ex,j){{const o=el.querySelector('.orig');if(o){o.innerHTML=origHtml(ex,s);o.classList.toggle('none',s.ow==='')}}const v=setView(ex,j),fx=el.classList.contains('fix'),lg=el.classList.contains('lg');el.className='set '+v.cls+(fx?' fix':'')+(lg?' lg':'');el.style.cssText=v.style;el.querySelector('.cnt').textContent='×'+v.cnt;el.querySelector('.st').innerHTML=pillHtml(v);const w=el.querySelector('.why');if(w)w.textContent=whyHtml(v);{const ri=el.querySelector('input[data-k=cr]'),lb=ri&&ri.closest('label');if(lb){const o=lb.querySelector('em.bst');if(o)o.remove();const h=bstHtml(ex,s);if(h)ri.insertAdjacentHTML('afterend',h)}}}
 
-const tgtHtml=(ex,rr)=>ex.mob?'':ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':ex.unit==='min'?'min':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. Add weight next time!':'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
+const tgtHtml=(ex,rr)=>ex.mob?'':ex.amrap?`<p class="meta tgt" style="margin:2px 0 0">🎯 As many reps as you can each set</p>`:(ex.skill?skillMeta(ex,rr):`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${ex.unit==='sec'?'sec':ex.unit==='min'?'min':'reps'}${ex.sets.some(s=>s.cr!==''&&+s.cr>=rr[1])?` · <b style="color:var(--ok)">${ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1])?'All sets hit '+rr[1]+'. '+hitNext(ex):'Some sets hit '+rr[1]}</b>`:''}</p>`).replace('<p class="meta"','<p class="meta tgt"');
+// what to do after every set reaches the top of the range: a timed hold or cardio doesn't 'add weight', and an assisted move uses less help
+const hitNext=ex=>ex.unit==='min'?'Target time reached.':ex.unit==='sec'?'Hold longer or try a harder version next time.':bwOK(ex)&&usesAssist(ex)?'Use less assist next time!':ex.bw&&!ex.wu?'Add weight or a harder version next time!':'Add weight next time!';
 function skillMeta(ex,rr){const g=ex.skill,k=skillK(g),u=ex.unit==='sec'?'sec':'reps',all=ex.sets.every(s=>s.cr!==''&&+s.cr>=rr[1]);
   return`<p class="meta" style="margin:2px 0 0">🎯 ${rr[0]===rr[1]?rr[0]:rr[0]+"–"+rr[1]} ${u} · Phase ${k+1} of 4${k<3?` → ${esc(g)}`:''}${all?` · <b style="color:var(--ok)">${k<3?`Phase ${k+2} unlocks next session`:'Goal reached 🏆'}</b>`:''}</p>`}
 const TIPS=[['log','Type the weight and reps you did today. Your progress updates as you type. The first time you finish an exercise, those numbers become its Baseline, the starting point every session is measured against.'],
@@ -1733,12 +1735,12 @@ function renderDay(){document.documentElement.classList.remove('gotyping');Objec
     if(BUD&&sel===todayKey)h+=`<p class="note" style="margin:0 2px 10px">👥 ${BUD.partner?`Training with <b>${esc(BUD.partner)}</b>. When they finish a set, you'll see how to change the plates.`:`Waiting for your partner to enter code <b>${esc(BUD.code)}</b>.`} <button class="lnk" id="budBtn2">Manage</button></p>`;
     if(!GB)h+=tipHtml(shown);
     const SKP=skipMap(),FO=focOpen(shown,AR);
-    if(FO&&!FO.cur&&shown.length&&!GB)h+=`<div class="meal wkdone"><b>All ${shown.length} exercises logged 💪</b><small style="color:var(--mute)">Tap any one to look back or fix a number.</small></div>`;
+    if(FO&&!FO.cur&&shown.length&&!GB)h+=`<div class="meal wkdone"><b>${shown.length>1?`All ${shown.length} exercises`:'Your exercise'} logged 💪</b><small style="color:var(--mute)">Tap any one to look back or fix a number.</small></div>`;
     h+=shown.map((n,i)=>{const ex=S.lib[n],main=mainOf(n),tg=AR.tags[n]&&!SKP[AR.tags[n][2]]?AR.tags[n]:null,M=exMeta(n),rs=restSec(n),rsT=rs>=90?`${Math.round(rs/30)/2} min`:`${rs} sec`;
       const nt=ex.note||'',op=openNotes.has(n);
       const rr=ex.rr||recRange(ex,n),secH=ex.sec&&(i===0||(S.lib[shown[i-1]]||{}).sec!==ex.sec)?`<span class="cap" style="margin:22px 2px 0">${esc(ex.sec)}</span>`:'';
       if(FO&&!FO.set.has(n)){const X=exState(n),u=ex.unit==='min'?'min':ex.unit==='sec'||ex.mob||isMob(n)?'sec':'reps',rng=Array.isArray(rr)&&rr.length>1?`${rr[0]}–${rr[1]} ${u}`:'';
-        const sm=X.st==='done'?(X.top?`Done · best ${wTxt(ex,X.top.w)}${ex.bw&&!ex.wu?'':' lb'} × ${X.top.r}`:'Done'):X.st==='part'?`${X.nd||0} of ${X.k} sets logged`:`${ex.sets.length} set${ex.sets.length>1?'s':''}${rng?' · '+rng:''}`;
+        const sm=X.st==='done'?(X.top?`Done · best ${ex.unit==='min'?`${ex.wu==='lvl'?'level':'speed'} ${fmt(+X.top.w)} × ${X.top.r} min`:`${wTxt(ex,X.top.w)}${ex.bw&&!ex.wu?'':' lb'} × ${X.top.r}${u==='reps'?'':' '+u}`}`:'Done'):X.st==='part'?`${X.nd||0} of ${X.k} sets logged`:`${ex.sets.length} set${ex.sets.length>1?'s':''}${rng?' · '+rng:''}`;
         return`${secH}<div class="ex exc ${X.st}" data-i="${i}"><button class="exrow" data-foc="${esc(n)}" aria-label="Open ${esc(dn(n))}"><span class="exn">${X.st==='done'?'✓':tg?tg[0]+tg[1]:i+1}</span><span><b>${esc(dn(n))}</b><small>${sm}</small></span><span class="car2">›</span></button></div>`}
       const nxt=FO?focNext(n,shown):null,lastOpen=FO&&(!tg||tg[1]===2||!FO.set.has(tg[2]));
       return`${secH}<div class="ex${FO?' exo':''}${tg?' ss ss'+tg[1]:''}" data-i="${i}"><div class="row"><h3 data-n="${esc(n)}">${esc(dn(n))}</h3><button class="ico nb${nt.trim()?' has':''}${op?' open':''}" data-act="note" aria-expanded="${op}" aria-label="${op?'Hide':'Show'} notes for ${esc(n)}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></button><button class="ico undo1" data-act="undo1"${hasUndo(n)&&!ex.mob?'':' hidden'} aria-label="Undo changes to ${esc(dn(n))}">↶</button><button class="ico more" data-act="more" aria-label="Options for ${esc(dn(n))}">⋯</button></div>
@@ -1750,11 +1752,11 @@ function renderDay(){document.documentElement.classList.remove('gotyping');Objec
       ${platTip(ex,n)||(FO?exTip(ex,n):'')}
       ${usesAssist(ex)?`<p class="meta" style="margin:2px 0 0">🤝 Assisted: the weight is how many lb a band or machine takes off you. Less assist means you're getting stronger.</p>`:''}
       ${(()=>{const t=(ex.tip||'').replace(/Rest (?:about )?[\d.–]+ (?:min|sec)\.?/g,'').trim();return t?`<p class="meta" style="margin:2px 0 0">💡 ${esc(t)}</p>`:''})()}
-      ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(tg[2])}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(tg[2])}`):`⏸ Rest ~${rsT} between sets`}</p>`}
+      ${M.cardio||ex.mob||isMob(n)?'':`<p class="meta" style="margin:2px 0 0">${tg?(tg[1]===1?`⇄ Superset ${tg[0]}1: do a set, then go straight to ${esc(dn(tg[2]))}`:`⇄ Superset ${tg[0]}2: after this set, rest ~${rsT}, then back to ${esc(dn(tg[2]))}`):`⏸ Rest ~${rsT} between sets`}</p>`}
       ${ex.mob||isMob(n)?(()=>{const dn=((S.mobDone||{})[todayIso]||{})[n];const r=ex.rr||[30,45];return`<div class="mobrow"><span class="meta" style="margin:0">Hold ${r[0]}–${r[1]} sec · ${ex.sets.length} round${ex.sets.length>1?'s':''}</span><button class="chipb${dn?' on':''}" data-act="mobdone" aria-pressed="${!!dn}">${dn?'✓ Done':'Mark done'}</button></div>`})():
       `<div class="sg h"><span>Set</span><span>Baseline</span><span>${ex.unit==='min'?(ex.wu==='lvl'?'Level':'Speed'):'Weight'}</span><span>${ex.unit==='min'?'Minutes':ex.unit==='sec'?'Seconds':'Reps'}</span></div>${ex.sets.map((s,j)=>setHtml(s,j,ex)).join('')}`}${goBuilding()?setsRow(ex,n):''}${lastOpen&&!GB?`<button class="btn wide focnext${exState(n).st==='done'?' pri':''}" data-focnext="${esc(n)}">${nxt?`Next: ${esc(dn(nxt))} ›`:goBuilding()?'Done with this one ✓':'Finish workout ✓'}</button>`:''}</div>`}).join('');
     if(GB)h+=goAddHtml();else if(goOn()&&S.go.built[sel])h+=`<button class="lnk" id="goMore" type="button" style="margin:12px 2px 0">＋ Add more to ${FULL[sel]}</button>`;
-    {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(n)}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
+    {const sk=Object.keys(SKP);if(sk.length&&!editing)h+=`<div class="meal" style="padding:12px 14px"><span class="cap" style="margin:0 0 6px">Skipped today</span>${sk.map(n=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin:4px 0"><span style="text-decoration:line-through;opacity:.6">${esc(dn(n))}</span><button class="btn sm" data-unskipex="${esc(n)}">Bring it back</button></div>`).join('')}<p class="note" style="margin:6px 0 0">These come back next time.</p></div>`}
   }
   $('#day').innerHTML=h;if(typeof markRows==='function')markRows();if(typeof tickTimer==='function')setTimeout(tickTimer,0);
 }
@@ -1825,13 +1827,13 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   // reps typed with the weight left on its suggestion: use the suggested weight (0 for bodyweight)
   if(!editing&&t.dataset.k==='cr'&&s.cr!==''&&s.cw===''){const wi=row.querySelector('[data-k=cw]'),ph=wi&&wi.placeholder;const v=ph!==''&&ph!=null&&!isNaN(+ph)?(bwOK(ex)?bwSign(ex,+row.dataset.s)*Math.abs(+ph):+ph):(ex.bw?0:'');if(v!==''){s.cw=v;if(wi&&wi.tagName==='INPUT')wi.value=v}const bb=row.querySelector('.bwb');if(bb)bb.classList.remove('sug')}
   if(!editing){const n=exAt(+t.closest('.ex').dataset.i),j=+row.dataset.s;S.visit.edited[n]=true;markSet(n,j);row.classList.toggle('lg',s.cw!==''&&s.cw!=null&&s.cr!==''&&s.cr!=null);liveLog(n);budSend(n,j);progSoon();updateSet(row,s,ex,j);{const tg=t.closest('.ex').querySelector('.tgt');if(tg)tg.outerHTML=tgtHtml(ex,ex.rr||recRange(ex,n))}
-    const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
+    const v=setView(ex,j),key=n+'#'+j;S.visit.cheered=S.visit.cheered||{};if(v.pill==='up'&&s.cw!==''&&s.cw!=null&&s.cr!==''&&s.cr!=null&&!S.visit.cheered[key]){S.visit.cheered[key]=1;mascotPop(`${pick(LINES.up)} ${v.text.replace('↑ ','')}`,'cheer')}}save()});
 $('#day').addEventListener('focusout',e=>{const t=e.target;if(!t.matches||!t.matches('[data-k=cw]'))return;const el=t.closest('.ex');if(!el)return;const n=exAt(+el.dataset.i),ex=S.lib[n],j=+t.closest('[data-s]').dataset.s;
   if(bwOK(ex)&&(t.value===''||+t.value===0)&&(bwAdd.has(n+'#'+j)||+t.value===0&&t.value!=='')){bwAdd.delete(n+'#'+j);if(t.value!=='')ex.sets[j].cw=0;setTimeout(renderDay,0)}});
 $('#day').addEventListener('focusin',e=>{const el=e.target.closest('.ex');if(el&&!editing&&e.target.matches('input'))touchEx(exAt(+el.dataset.i))});
 $('#day').addEventListener('change',e=>{if(e.target.id==='dayLabel')renderDay()});
 $('#day').addEventListener('click',e=>{const t=e.target;
-  {const u=t.closest&&t.closest('[data-unskipex]');if(u){const n=u.dataset.unskipex,m=skipMap();delete m[n];save();renderDay();toast(`${n} is back for today`);return}}
+  {const u=t.closest&&t.closest('[data-unskipex]');if(u){const n=u.dataset.unskipex,m=skipMap();delete m[n];save();renderDay();toast(`${dn(n)} is back for today`);return}}
   if(t.closest('#dayPick')){HX.view='days';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender();return}
   if(t.id==='toToday'){const b=document.querySelector(`#days [data-d="${todayKey}"]`);if(b)b.click();return}
   if(t.id==='editBtn'){editing=!editing;renderDay();return}
@@ -1903,8 +1905,8 @@ const fmt=n=>(Math.round((+n||0)*10)/10).toLocaleString();
 const shownQ=n=>{const v=+n||0;return v>0&&v<0.05?v:Math.round(v*10)/10};   // the number fmtQ prints, so "1 slice" never reads "1 slices" (0.96 rounds to 1)
 const fmtQ=n=>{const v=+n||0;return v>0&&v<0.05?String(Math.max(0.01,Math.round(v*100)/100)):fmt(v)};   // amounts: a pinch of pepper reads 0.04 tsp, not 0 tsp
 const it=(n,q,u,cal,p,c,f)=>({id:uid(),n,q,u,cal,p,c,f});
-const NOPL=['g','oz','ml','lb','kg','tbsp','tsp','medium','large','small'];
-const unitLabel=(u,q)=>!u?'':(!(+q>0&&+q<=1)&&!NOPL.includes(u)?(/(?:^|[^a-z])(lea|loa|hal)f$/.test(u)?u.slice(0,-1)+'ves':/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':/(ch|sh|s|x)$/.test(u)?u+'es':u+'s'):u);
+const NOPL=['g','oz','ml','lb','kg','tbsp','tsp','medium','large','small','fl oz','each','l','mg','qt','pt','gal'];
+const unitLabel=(u,q)=>!u?'':(!(+q>0&&+q<=1)&&!NOPL.includes(u)?(/(?:^|[^a-z])(lea|loa|hal)f$/.test(u)?u.slice(0,-1)+'ves':/[^aeiou]y$/.test(u)?u.slice(0,-1)+'ies':/[^s]s$/.test(u)?u:/(ch|sh|s|x)$/.test(u)||/[^aeiou]o$/.test(u)?u+'es':u+'s'):u);
 // grams next to measured amounts (cups, tbsp, tsp) and batter weight for pancakes. Settings → Grams next to cups turns it off.
 // spices and other spoon amounts first (grams per cup = grams per tsp × 48), from USDA FoodData Central household measures
 const SPOON_G=[[/pepper flakes|red pepper flake/i,86],[/cayenne/i,86],[/black pepper|^pepper\b/i,110],[/kosher salt/i,139],[/\bsalt\b/i,288],[/garlic powder/i,149],[/onion powder/i,115],[/smoked paprika|paprika/i,110],
@@ -2037,7 +2039,7 @@ if(!M.patty1){M.plans.forEach(pl=>{if(pl.name!=='Plan 1')return;pl.meals.forEach
 if(!M.cnt1){M.plans.forEach(pl=>pl.meals.forEach(m=>m.items.forEach(x=>{
   if(!isWt(x)){if(x.sk){delete x.sk;delete x.st}x.u=singU(x.u);
     if(/beef burgers|burger patt/i.test(x.n)){const q=Math.max(1,Math.round(+x.q||2));Object.assign(x,{q,u:'patty',cal:300*q,p:19*q,c:0,f:25*q,gpp:113})}}})));M.cnt1=true;msave()}
-let mDate=todayIso,mSub='day',mEdit=false,delArm=false;
+let mDate=todayIso,mSub='day',mEdit=false,delArm=false,mealDelArm=null;
 const planById=id=>M.plans.find(p=>p.id===id);
 const curPlan=()=>{const r=M.days[mDate];return(r&&planById(r.plan))||planById(M.active)||M.plans[0]};
 const rec=()=>M.days[mDate]||(M.days[mDate]={plan:curPlan().id,eaten:{},extras:[]});
@@ -2265,7 +2267,7 @@ function dayGoal(p,date){const r=typeof M!=='undefined'&&M&&M.days?M.days[date]:
 if(M.gain&&M.gain.cycle){M.gain.cycle=false;msave()}
 function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(x>=0?'+':'')+fmt(x),wl=[...g.waist].sort((a,c)=>a.date<c.date?-1:1).pop();
   let st,act='';
-  if(t.rate==null)st=`Weigh in most mornings. The 2-week check needs 5 weigh-ins over 13+ days${g.last?' since the last change':''} (${t.n} so far).`;
+  if(t.rate==null)st=`Weigh in most mornings. The 2-week check needs 5 weigh-ins over 13+ days${g.last?' since the last change':''} (${t.n} so far${t.n>=5?`, over ${t.span} day${t.span===1?'':'s'}`:''}).`;
   else st=d.why+'. '+(d.dc?`You'll get a suggestion to approve.`:'No change needed.');
   {const ad=adaptive(t);st+=ad.ready?` Your estimated burn: about ${fmt(Math.round(ad.burn/10)*10)} cal/day.`:` Personal burn estimate: ${ad.s.n}/10 fully logged days so far.`}
   if(S.sample)st+=` These are sample weights. Clear the sample numbers below to start for real.`;
@@ -2279,7 +2281,7 @@ function gainHtml(p){const g=M.gain,t=trend(),d=decide(t),last=g.hist[0],sg=x=>(
     <p class="note" style="margin:0 0 6px">Waist is optional. Measure at your belly button every 2 weeks.${wl?` Last: ${fmt(wl.in)} in on ${nice(wl.date)}.`:''}</p>`;
   if(last){const a=last.after[p.id];h+=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p class="note" style="margin:4px 0">${nice(last.date)}: ${last.dc?`${last.dc>0?'+':'−'}${Math.abs(last.dc)} g carbs. `:''}${esc(last.why)}${a?` → ${fmt(a.cal)} cal, ${a.p}P ${a.c}C ${a.f}F`:''}</p><button class="btn sm" data-act="gundo">Undo</button></div>`}
   return h+`
-    <p class="note" style="margin:6px 0 0">You approve every change. After 10 fully logged days, changes are sized from your real daily burn (what you eat vs. how your weight moves), up to ±150 cal at a time. Until then: each 5 lb gained suggests about +100 calories, and the 2-week check uses your rate. 0.4–0.6 lb/week: no change. Slower: +30 g carbs. Faster, or waist up more than 1 in per 10 lb: −25 g carbs. Protein stays at 200 g, and fat steps up 5 g every 10 lb. At ${GOALW} lb, the suggestion is about −250 calories to hold.</p></div>`}
+    <p class="note" style="margin:6px 0 0">You approve every change. After 10 fully logged days, changes are sized from your real daily burn (what you eat vs. how your weight moves), up to ±150 cal at a time. Until then: each 5 lb gained suggests about +100 calories, and the 2-week check uses your rate. 0.4–0.6 lb/week: no change. Slower: +30 g carbs. Faster, or waist up more than 1 in per 10 lb: −25 g carbs. Protein stays at ${fmt(PRO)} g, and fat steps up 5 g every 10 lb. At ${GOALW} lb, the suggestion is about −250 calories to hold.</p></div>`}
 
 // next-day check: foods from yesterday that were never checked off or crossed out
 const yKey=()=>{const y=new Date(today);y.setDate(y.getDate()-1);return iso(y)};
@@ -2469,7 +2471,7 @@ function batchHtml(){const p=curPlan(),m=p.meals.find(x=>x.id===SH.bm);if(!m){cl
   <span class="cap" style="margin:16px 0 6px">Finished weight <span style="text-transform:none;font-weight:400">(optional)</span></span>
   <div class="bstep"><input id="bG" class="txt" type="number" inputmode="decimal" placeholder="grams" value="${g||''}" aria-label="Cooked weight of the whole batch in grams" style="width:120px"><span class="note" style="margin:0">g, all of it cooked, without the pot</span></div>
   <p class="note" id="bOut" style="margin:14px 2px 4px;color:var(--ink)">${batchOut(k,n,g)}</p>
-  ${left!=null?`<p class="note" style="margin:0 2px 4px">About ${fmt(Math.round(left*10)/10)} of ${fmt(+bt0.n)} portions left${+bt0.g>0?` (${fmt(Math.round(+bt0.g*left/+bt0.n/5)*5)} g)`:''}. <button class="lnk" data-sh="bnew">I cooked a new batch</button></p>`:''}
+  ${left!=null?`<p class="note" style="margin:0 2px 4px">About ${fmt(Math.round(left*10)/10)} of ${fmt(+bt0.n)} portion${+bt0.n===1?'':'s'} left${+bt0.g>0?` (${fmt(Math.round(+bt0.g*left/+bt0.n/5)*5)} g)`:''}. <button class="lnk" data-sh="bnew">I cooked a new batch</button></p>`:''}
   <button class="btn pri wide" data-sh="bsave" style="margin-top:10px">${bt0?'Save':'Portion this batch'}</button>
   ${bt0?`<button class="btn wide" data-sh="boff" style="margin-top:8px">Stop batch portions</button>`:''}`}
 const batchOut=(k,n,g)=>{const sh=k/n;return`<b>${mDate===todayIso?'Today':'This day'}: ${sh>=0.995?'the whole batch':`${bFrac(sh)} of the batch`}${g?` · ${fmt(Math.round(g*sh/5)*5)} g`:''}</b> (${fmt(Math.round(k*100)/100)} portion${Math.abs(k-1)<0.01?'':'s'})`};
@@ -3241,6 +3243,8 @@ function costHtml(p,r,F){const d=dayCost(p,r,F),pc=planCost(p),any=allItems(p).s
     <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 6px"><div style="background:var(--bg)"><small>${mDate===todayIso?'Today':'This day'}</small><b>${money(d.t)}</b><small>${r&&r.swap&&Object.keys(r.swap).length?'with swaps':r&&r.skip&&Object.keys(r.skip).length?'with skips':'as portioned'}</small></div>
       <div style="background:var(--bg)"><small>Plan / day</small><b>${money(pc.t)}</b><small>a normal day</small></div><div style="background:var(--bg)"><small>Per month</small><b>${moneyM(pc.t*DPM)}</b><small>at this plan</small></div></div>
     ${d.miss.length||pc.miss.length?`<p class="note" style="margin:0">No price yet for ${[...new Set([...pc.miss,...d.miss])].slice(0,4).map(nm).join(', ')}${new Set([...pc.miss,...d.miss]).size>4?' and more':''}, so ${d.miss.length?'these totals are low':'the totals leave it out'}. Add it in Shopping: tap 🔗 on the item.</p>`:''}</div>`}
+// a cooked food bought raw read "Lean ground beef 93/7, cooked (raw)" on the list: show it as "Lean ground beef 93/7 (raw)" (display only; links still use the full name)
+const shopDisp=n=>String(n).replace(/,\s*(cooked|baked|roasted)(?=\s*\((raw|dry)\)$)/i,'');
 function shopList(p){const m=new Map(),add=(x,k,ml)=>{const key=(x.n+'|'+x.u).toLowerCase();const sk2=ckRawNm(x),e=m.get(key)||{key,n:x.n+(sk2?` (${sk2})`:''),u:x.u,q:0,eq:0};const bq=+buyQ(x)||0;e.q+=bq*k;e.eq+=(+x.q||0)*k;if(Math.abs(bq-(+x.q||0))>1e-6){e.raw=1;e.st=x.st||((String(x.n).match(/,\s*(baked|roasted)\b/i)||[])[1]||'cooked').toLowerCase();e.rawLess=bq<(+x.q||0)}e.plain=1;m.set(key,e)};
   // Shopping buys every meal for the Shopping days only. A recipe's Cook-for days don't change it (Dawson, 2026-12-15).
   p.meals.forEach(ml=>{const f=1;ml.items.forEach(x=>{if(x.rot){const n=x.rot.days.length;add(x,(7-n)/7*f,ml);add(x.rot.food,n/7*f,ml)}else add(x,f,ml)})});return[...m.values()]}
@@ -3273,9 +3277,14 @@ function recWeight(p,m,d,F){const bat=/pancake|waffle|crepe|muffin|batter/i.test
   h+=bt?`<p style="margin:0 0 2px">🍽️ <b>Cooked: about ${r(cg)} g a day</b>${d>1?` · ${r(cg*d)} g for ${d} days`:''} <span class="note">(from your weighed batch)</span></p>`
     :raw?'':`<p class="note" style="margin:0 0 2px">Cooked weight changes as it cooks${bat?' (batter loses some water)':''}. Weigh what you cook and enter it with 🥘${m.rec&&m.rec.mp?' below':' in Edit plan'} to see your cooked grams a day.</p>`;
   return h}
+// the daily amount next to a Cook-for total gets as many decimals as it takes to multiply out by hand, like Shopping's "Why this much"
+// (0.46 tsp a day × 14 = 6.4 tsp, where it used to say 0.5 tsp a day next to 6.4 tsp)
+function dayAmt(x,k,d){const q=(+x.q||0)*k,u=String(x.u||'').toLowerCase(),wt=['g','ml'].includes(u),T=q*d,tol=wt&&T>=20?0.5:0.05;let n=wt&&q>=20?0:1;
+  while(n<(wt&&q>=20?1:3)&&Math.abs(Math.round(q*10**n)/10**n*d-T)>=tol)n++;const a=amt({...x,q});if(n<=1||!(q>0))return a;
+  const dq=Math.round(q*10**n)/10**n;return a.replace(/^[\d.,]+/,dq.toLocaleString(undefined,{maximumFractionDigits:n}))}
 function recCook(p,m,F){if(!m.items.length)return'';const d=m.cd||p.shop.days||7;
   const row=(x,k,tag)=>{const t=(+x.q||0)*k*d,ck=!x.st&&((String(x.n).match(/,\s*(cooked|baked|roasted)\b/i)||[])[1]||'').toLowerCase(),rq=buyQ(x)*k*d,raw=(ck||x.st)&&Math.abs(rq-t)>0.5?` (about ${esc(cookAmt(x,rq))} raw)`:'';
-    return`<li>${esc(x.n.split(',')[0])}: <b>${esc(cookAmt(x,t))}</b>${x.st?` ${esc(x.st)}`:ck?' '+ck:''}${raw} <span style="color:var(--mute)">(${tag?esc(tag)+', ':''}${x.side?'side FORM added, ':''}${esc(amt(x))} a day)</span></li>`};
+    return`<li>${esc(x.n.split(',')[0])}: <b>${esc(cookAmt(x,t))}</b>${x.st?` ${esc(x.st)}`:ck?' '+ck:''}${raw} <span style="color:var(--mute)">(${tag?esc(tag)+', ':''}${x.side?'side FORM added, ':''}${esc(dayAmt(x,k,d))} a day)</span></li>`};
   return`<div class="reccook"><h4>🍳 ${NOCOOK.test((m.rec&&m.rec.n)||'')?'Make':'Cook'} for ${d} day${d===1?'':'s'}</h4>
     <div class="dnav" style="margin:4px 0"><button class="ico" data-act="cdm" aria-label="Fewer days">−</button><h2 style="font-size:18px">${d} day${d===1?'':'s'}</h2><button class="ico" data-act="cdp" aria-label="More days">+</button></div>
     <div class="pchips" role="group" aria-label="Days to cook">${[3,5,7,14].map(n=>`<button data-act="cdset" data-n="${n}" aria-pressed="${d===n}" style="padding:6px 12px;font-size:14px">${n} days</button>`).join('')}</div>
@@ -3311,7 +3320,7 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     +`<details style="margin:8px 0 0"><summary class="note" style="cursor:pointer">Something missing from the cart? Add it here</summary><p class="note" style="margin:4px 0">Walmart's cart button can skip fresh items like eggs and meat without saying so. Tap one to open it on Walmart, set the amount and tap Add to cart.</p>${linked.map(l=>`<a class="btn sm wide" style="margin:4px 0" href="${esc(st.url(l.id))}" target="_blank" rel="noopener">${esc(l.n.split(',')[0])} ×${l.qty}</a>`).join('')}</details>`;
   else{const sent=s.sent||{},left=linked.filter(l=>!sent[l.k]),nx=left[0],i=linked.length-left.length+1;
     act=nx?`<a class="btn pri wide" data-act="scnext" data-k="${esc(nx.k)}" href="${esc(st.url(nx.id))}" target="_blank" rel="noopener">Add ${esc(nx.n.split(',')[0])} ×${nx.qty} to cart (${i} of ${linked.length})</a>`
-      :`<p class="note" style="margin:0 0 6px;color:var(--ok)">All ${linked.length} items sent to your Sam's Club cart.</p>`;
+      :`<p class="note" style="margin:0 0 6px;color:var(--ok)">${linked.length===1?'Your item was':`All ${linked.length} items`} sent to your Sam's Club cart.</p>`;
     if(linked.length-left.length)act+=`<button class="btn sm wide" data-act="screset" style="margin-top:6px">Start over</button>`}
   h=h.replace('<div class="meal">',`<div class="meal"><div class="mh"><h3>🛒 ${esc(st.nm)} ${sams?'delivery':'pickup'}</h3></div>
     <div class="seg" style="margin:0 0 8px">${Object.entries(STORES).map(([k,v])=>`<button data-act="store" data-s="${k}" aria-pressed="${M.store===k}">${esc(v.nm)}</button>`).join('')}</div>
@@ -3319,7 +3328,7 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     ${sams&&unl&&linked.length?`<p class="note" style="margin:0 0 8px">Sam's Club doesn't let apps fill the cart at once, so the button opens one item at a time. Set the amount shown and tap Add to cart.</p>`:''}
     ${costLine}${act}
     <a class="btn wide" href="${st.cart}" target="_blank" rel="noopener">Open ${esc(st.nm)} cart</a></div><div class="meal">`);
-  h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${(()=>{const l=wmGet(s,x.key,x.n)||Object.values(STORES).map(st=>linkAt(st,s,x.key,x.n)).find(Boolean);const b=l&&wmGet(s,x.key,x.n)&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,pns=b&&(b.parts.length>1||!b.parts[0].main)?[...new Set(b.parts.map(p=>p.pn).filter(Boolean))]:null;return pns&&pns.length?`<small style="display:block">🛒 ${pns.map(esc).join(' + ')}</small>`:l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>${esc(qty(x))}${w.tag}${(()=>{const l=wmGet(s,x.key,x.n),b=l&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,mx=b&&(b.parts.length>1||!b.parts[0].main),pu=mx?null:upOf(x),c=bc(x);return c==null?'':`${pu==null?'':` · ${upMoney(pu)}/${esc(uw(x))}`} · <b>${money(c)}</b>`})()}</small>${shopWhy(s,x,d)}</div><button class="ico swb" data-act="shopswap" aria-label="Swap ${esc(x.n)} in your plan">⇄</button>${w.btns}</div>${w.form}`}).join('');
+  h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(shopDisp(x.n))}">✓</button><div class="fn"><b>${esc(shopDisp(x.n))}</b>${(()=>{const l=wmGet(s,x.key,x.n)||Object.values(STORES).map(st=>linkAt(st,s,x.key,x.n)).find(Boolean);const b=l&&wmGet(s,x.key,x.n)&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,pns=b&&(b.parts.length>1||!b.parts[0].main)?[...new Set(b.parts.map(p=>p.pn).filter(Boolean))]:null;return pns&&pns.length?`<small style="display:block">🛒 ${pns.map(esc).join(' + ')}</small>`:l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>${esc(qty(x))}${w.tag}${(()=>{const l=wmGet(s,x.key,x.n),b=l&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,mx=b&&(b.parts.length>1||!b.parts[0].main),pu=mx?null:upOf(x),c=bc(x);return c==null?'':`${pu==null?'':` · ${upMoney(pu)}/${esc(uw(x))}`} · <b>${money(c)}</b>`})()}</small>${shopWhy(s,x,d)}</div><button class="ico swb" data-act="shopswap" aria-label="Swap ${esc(x.n)} in your plan">⇄</button>${w.btns}</div>${w.form}`}).join('');
   h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>Added by you${w.tag}${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&+l.pr>0?` · <b>${money(l.pr*(l.qty||1))}</b>`:''})()}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
   h+=`<form class="add" id="sForm"><input name="n" placeholder="Add an item" aria-label="Shopping item"><button class="btn pri">Add</button></form></div>
     <button class="btn wide" data-act="shopreset">Uncheck everything</button><p class="note">Amounts are the plan's daily portions times the number of days, rounded up to whole packages (cartons, loaves, bags) when the store gets ×N. The list total is what those packages cost; plan per day is what you eat. Meat, rice and oats are listed as raw or dry weight, even if you weigh them cooked.</p>`;
@@ -3445,7 +3454,7 @@ function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carb
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
     <div id="pTaste">${tasteHtml(p)}</div>
     <div class="row" style="justify-content:space-between"><span class="note" id="pTot">Plan adds up to ${macLine(planShownTot(p))}</span><button class="btn sm" data-act="usetotals">Use as goals</button></div><div id="pGap">${planGapHtml(p,t)}</div>`;
-  h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="btog" aria-pressed="${!!m.bt}" aria-label="${m.bt?'Stop batch portions for':'Batch-cook'} ${esc(m.n)}" title="Batch-cooked">🥘</button><button class="ico" data-act="mswap" aria-label="Swap ${esc(m.n)} for another meal" title="Swap meal">⇄</button><button class="ico" data-act="delmeal" aria-label="Delete ${esc(m.n)}">×</button></div><div data-mt>${m.items.length?mealTotHtml(mealShownTot(m)):''}</div>
+  h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="btog" aria-pressed="${!!m.bt}" aria-label="${m.bt?'Stop batch portions for':'Batch-cook'} ${esc(m.n)}" title="Batch-cooked">🥘</button><button class="ico" data-act="mswap" aria-label="Swap ${esc(m.n)} for another meal" title="Swap meal">⇄</button><button class="ico${mealDelArm===m.id?' arm':''}" data-act="delmeal" aria-label="${mealDelArm===m.id?'Tap again to delete':'Delete'} ${esc(m.n)}"${mealDelArm===m.id?' style="width:auto;padding:0 10px;color:#ff7a84;font-size:13px;font-weight:700"':''}>${mealDelArm===m.id?'Delete?':'×'}</button></div><div data-mt>${m.items.length?mealTotHtml(mealShownTot(m)):''}</div>
     ${m.items.map((x,ii)=>`<div class="efood" data-ii="${ii}"><div class="eg">
       <label class="w4"><small>Food</small><input data-ik="n" value="${esc(x.n)}" placeholder="e.g. Chicken breast"></label>
       <label class="w2"><small>Amount</small><input type="number" inputmode="decimal" step="any" data-ik="q" value="${esc(x.q)}"></label>
@@ -4421,6 +4430,8 @@ function balScore(s,kcal){const T=dri(kcal),G=dgaAt(kcal);let e=0;
   NUTS.forEach(([k])=>{const v=s.tot[k],t=T[k];if(NLIM[k])e+=Math.max(0,v/t-1)*3;else e+=Math.min(1,Math.max(0,1-v/t))**1.3})
   e+=Math.max(0,1-s.grp.veg/G.veg)*2+Math.max(0,1-s.grp.fruit/G.fruit)+Math.max(0,1-s.grp.dairy/G.dairy)*0.8+Math.max(0,1-s.grp.wg/G.wg[0])+Math.max(0,1-s.grp.sea*7/2)*1.5;
   e+=['dg','ro','leg'].filter(k=>s.sub[k]*7<0.5).length*0.4;return e}
+// a food row added in Edit plan and left empty (no name, no calories) showed as a blank row on the Tracker and a nameless line on Shopping: drop it when you leave Edit plan
+const dropBlank=p=>{let n=0;(p.meals||[]).forEach(m=>{const k=m.items.length;m.items=m.items.filter(x=>String(x.n||'').trim()||+x.cal>0||+x.p>0||+x.c>0||+x.f>0);n+=k-m.items.length});if(n)msave();return n};
 const mNm=m=>String(m.n).replace(/^[^\p{L}\p{N}]+/u,'').trim()||m.n;   // a meal's name without its emoji, for messages ("Skipped Lunch", not "Skipped 🍔 Lunch")
 const mName=m=>m.n.toLowerCase().replace(/[^a-z\- ]/g,'').trim();
 const mealFor=(p,W)=>{for(const w of W){const m=p.meals.find(m=>mName(m)===w||mName(m).startsWith(w+' ')||w.endsWith('-')&&mName(m).startsWith(w));if(m)return m}for(const w of W){const m=p.meals.find(m=>mName(m).includes(w));if(m)return m}return null};
@@ -4470,7 +4481,7 @@ function balRefit(p,added){const G=p.goal,items=allItems(p),isNew=x=>added.has(x
 // weekly rotation: on its days, a food is swapped automatically (salmon on Tuesdays and Fridays, say)
 function rotApply(p,r,date){const wd=DAYS[new Date(date+'T12:00').getDay()];allItems(p).forEach(x=>{if(!x.rot||!x.rot.days.includes(wd))return;if((r.rotOff||{})[x.id]||(r.swap||{})[x.id]||r.eaten[x.id])return;
   const f=x.rot.food;(r.swap=r.swap||{})[x.id]={n:f.n,amt:`${fmt(f.q)} ${f.u}`,cal:f.cal,p:f.p,c:f.c,f:f.f,nk:f.nk,rot:1}})}
-function renderMeals(){const p=curPlan();sugDot();
+function renderMeals(){const p=curPlan();if(!mEdit)dropBlank(p);sugDot();
   let h=`<div class="pchips" role="group" aria-label="Meal plan">${M.plans.map(x=>`<button data-plan="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}<button data-act="newplan">+ New plan</button></div>`;
   h+=`<div class="seg seg5"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping</button><button data-sub="nut" aria-pressed="${!mEdit&&mSub==='nut'}">Nutrients</button><button data-sub="rec" aria-pressed="${!mEdit&&mSub==='rec'}">Recipes</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
   if(!mEdit&&mSub==='day'){if(!allItems(p).length)h+=`<div class="ctip" style="flex-wrap:wrap"><img src="${poseSrc('fuel')}" alt=""><p><b>Let's set up your meals.</b> Answer a few quick questions and FORM builds a plan that hits your calories and protein, with a shopping list. Or add your own foods.</p><button class="btn pri wide" data-act="mbgo">✨ Build my meal plan</button></div>`;
@@ -4592,11 +4603,11 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
   const pb=t.closest('[data-plan]');if(pb){M.active=pb.dataset.plan;if(M.days[mDate])M.days[mDate].plan=M.active;delArm=false;msave();renderMeals();return}
   const nm=t.closest('[data-nm]');if(nm){nutMode=nm.dataset.nm;nutOpen=null;renderMeals();return}
   const nk=t.closest('[data-nk]');if(nk){nutOpen=nutOpen===nk.dataset.nk?null:nk.dataset.nk;renderMeals();return}
-  const sb=t.closest('[data-sub]');if(sb){mEdit=sb.dataset.sub==='edit';if(!mEdit)mSub=sb.dataset.sub;delArm=false;renderMeals();return}
+  const sb=t.closest('[data-sub]');if(sb){if(mEdit&&sb.dataset.sub!=='edit')dropBlank(curPlan());mEdit=sb.dataset.sub==='edit';if(!mEdit)mSub=sb.dataset.sub;delArm=false;renderMeals();return}
   const b=t.closest('[data-act]'),row=t.closest('.fi');
   const a=b?b.dataset.act:row?(row.dataset.id?'tog':row.dataset.grp?'grptog':row.dataset.shop?'shop':row.dataset.sx?'shopx':''):'';
   if(a==='scnext'){const s=p.shop;(s.sent||(s.sent={}))[b.dataset.k]=1;msave();setTimeout(renderMeals,300);return}
-  if(!a||a==='wmopen')return;if(a!=='delplan')delArm=false;
+  if(!a||a==='wmopen')return;if(a!=='delplan')delArm=false;if(a!=='delmeal')mealDelArm=null;
   const r=['tog','por','mealall','mealskip','addidea','delx','grptog','grpskip'].includes(a)?rec():null;
   switch(a){
     case'tog':{const id=row.dataset.id;if(r.skip&&+r.skip[id]>=1&&!r.eaten[id]){delete r.skip[id];if(r.gs)delete r.gs[id]}if(r.eaten[id]){delete r.eaten[id];if(r.fac)delete r.fac[id];if(r.snap)delete r.snap[id]}else{freeze(p,r,[id]);const x=allItems(p).find(y=>y.id===id),sp=x?skipPart(r,x):0;r.eaten[id]=sp>0&&sp<1?1-sp:1;if(x)(r.snap=r.snap||{})[id]=snapItem(x)}break}
@@ -4642,16 +4653,18 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
     case'tasteapply':case'tasteall':{const L=tasteCheck(p),pick=a==='tasteall'?L:[L[+b.dataset.i]];pick.forEach(s=>{if(!s)return;const x=allItems(p).find(y=>y.id===s.id);if(x)setQ(x,s.to);
         if(s.off){const y=allItems(p).find(z=>z.id===s.off.id);if(y)setQ(y,s.off.to)}});msave();renderMeals();toast(pick.length>1?'Taste fixes applied':'Applied');return}
     case'newplan':{SH.view='mbstart';openSheet('mbstart');return}
-    case'fitplan':{const ch=portionChanges(p,p.goal);scaleItems(p,ch);toast(ch.length?`Resized ${ch.length} foods to hit your goals`:'Already on target');break}
+    case'fitplan':{const ch=portionChanges(p,p.goal);scaleItems(p,ch);toast(ch.length?`Resized ${ch.length} food${ch.length===1?'':'s'} to hit your goals`:'Already on target');break}
     case'usetotals':{const s=addUp(allItems(p));p.goal={cal:Math.round(s.cal),p:Math.round(s.p),c:Math.round(s.c),f:Math.round(s.f)};break}
     case'btog':{const m=p.meals[+t.closest('[data-mi]').dataset.mi];if(m.bt){delete m.bt;toast(`${mNm(m)}: normal portions`)}else{m.bt={n:batchGuess(p,m).list,g:0,t:todayIso};toast(`${mNm(m)} is batch-cooked. The tracker shows how much to eat each day`)}break}
-    case'delmeal':p.meals.splice(+t.closest('[data-mi]').dataset.mi,1);break;
+    case'delmeal':{const m=p.meals[+t.closest('[data-mi]').dataset.mi];if(!m)break;   // one stray tap used to delete a whole meal (and its foods) with no way back
+      if(m.items.length&&mealDelArm!==m.id){mealDelArm=m.id;setTimeout(()=>{if(mealDelArm===m.id){mealDelArm=null;renderMeals()}},4000);toast(`Tap Delete? again to remove ${mNm(m)}`);break}
+      mealDelArm=null;p.meals=p.meals.filter(x=>x!==m);toast(`${mNm(m)} deleted`);break}
     case'addmeal':p.meals.push({id:uid(),n:'New meal',items:[]});break;
     case'addfood':p.meals[+t.closest('[data-mi]').dataset.mi].items.push(it('',1,'',0,0,0,0));break;
     case'delfood':p.meals[+t.closest('[data-mi]').dataset.mi].items.splice(+t.closest('[data-ii]').dataset.ii,1);break;
     case'delplan':if(!delArm){delArm=true;break}
       M.plans=M.plans.filter(x=>x.id!==p.id);M.active=M.plans[0].id;Object.values(M.days).forEach(d=>{if(d.plan===p.id)d.plan=M.active});delArm=false;mEdit=false;toast('Plan deleted');break;
-    case'doneedit':mEdit=false;delete M.goalUndo;break;
+    case'doneedit':mEdit=false;delete M.goalUndo;dropBlank(p);break;
     case'balance':M.balance=!M.balance;break;
     case'logfood':SH.treat=false;openSheet('search');return;
     case'treat':SH.treat=true;openSheet('search');return;
@@ -4890,7 +4903,7 @@ function styleHtml(){const cur=S.style||'gym',opt=(k,t,d,x='')=>`<button class="
   
   `<p class="note" style="margin:10px 2px 0">Stays on until you switch. Each plan keeps its own setup, and exercises shared between plans keep one history. Programs are inspired by what each person or their trainer has shared publicly, adapted to standard gym equipment. They aren't official programs.</p>`}
 function hxRender(){const b=$('#hxBody');let h='';
-  if(HX.view==='days'){$('#hxTitle').textContent='Pick a day';h=`<button class="btn wide" data-hx="dswap" style="margin:0 0 12px">⇄ Swap two days</button>`+ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="pickday" data-d="${d}" aria-pressed="${d===sel}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span>${d===todayKey?'<em>TODAY</em>':''}</button>`}).join('')}
+  if(HX.view==='days'){$('#hxTitle').textContent='Pick a day';h=`<button class="btn wide" data-hx="dswap" style="margin:0 0 12px">⇄ Swap two days</button>`+ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="pickday" data-d="${d}" aria-pressed="${d===sel}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercise${P.ex.length===1?'':'s'}`:'Rest'))}</span>${d===todayKey?'<em>TODAY</em>':''}</button>`}).join('')}
   else if(HX.view==='prog'){$('#hxTitle').textContent=HX.mode==='sci'?'AI-built plan':HX.mode==='models'?'Follow a pro':HX.mode==='bw'?STYLES[HX.bw][0]:'Choose a plan';h=progHtml()}
   else if(HX.view==='keep'){$('#hxTitle').textContent='Make this your primary plan?';const k=pendKeep||{};
     h=`<p class="note" style="margin:0 2px 14px">Your primary plan is the one on your home screen. Either way, nothing is deleted: the other plan is kept under Your plans, and your workout history stays.</p>
@@ -4905,7 +4918,7 @@ function hxRender(){const b=$('#hxBody');let h='';
   else if(HX.view==='ren'){const x=HX.pid?(S.saved||[]).find(y=>y.id===HX.pid):null;$('#hxTitle').textContent='Rename plan';
     h=`<input id="renIn" class="txt" maxlength="30" value="${esc(x?savedName(x):(S.planName||'My plan'))}" aria-label="Plan name"><button class="btn wide pri" data-hx="rensave" style="margin-top:10px">Save name</button><button class="btn sm" data-hx="progs" style="margin-top:12px">‹ Back to plans</button>`}
   else if(HX.view==='editday'){$('#hxTitle').textContent='Edit workouts';
-    h=`<p class="note" style="margin:0 2px 12px">Pick a day to add, remove or reorder its exercises. Rest days can get a workout too.</p>`+ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="editpick" data-d="${d}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercises`:'Rest'))}</span></button>`}).join('')}
+    h=`<p class="note" style="margin:0 2px 12px">Pick a day to add, remove or reorder its exercises. Rest days can get a workout too.</p>`+ORDER.map(d=>{const P=S.plan[d];return`<button class="dayrow" data-hx="editpick" data-d="${d}"><b>${d}</b><span>${esc(P.label||(P.ex.length?`${P.ex.length} exercise${P.ex.length===1?'':'s'}`:'Rest'))}</span></button>`}).join('')}
   else if(HX.view==='base'){const B=HX.base,ex=S.lib[B.n],st=ex&&ex.sets[B.j];if(!st){closeHow();return}const un=ex.unit==='min'?'minutes':ex.unit==='sec'?'seconds':'reps';
     $('#hxTitle').textContent=`Baseline · ${dn(B.n)} set ${B.j+1}`;
     h=`<p class="note" style="margin:0 2px 12px">Your Baseline is the starting point this set is measured against. Changing it updates this set's tags and stuck count. Your logged sessions don't change.</p>
@@ -4970,7 +4983,7 @@ function hxRender(){const b=$('#hxBody');let h='';
   else if(HX.view==='baseinfo'){$('#hxTitle').textContent='Your Baseline';
     h=`<div class="masc flex" style="justify-content:center">${poseImg('flex')}</div><p style="margin:4px 2px 8px;font-size:17px;line-height:1.45">Your first numbers on <b>${esc(dn(HX.name))}</b> become its <b>Baseline</b>.</p>
     <p class="note" style="margin:0 2px 14px;line-height:1.5">Type the weight and reps you do today. When you move on to another exercise, they are copied into the Baseline column. Every session after that is measured against your Baseline.</p><button class="btn wide pri" data-hx="baseok">Got it</button>`}
-  else if(HX.view==='dswap'){$('#hxTitle').textContent='Swap two days';const P=HX.dsw||[],lab=d=>esc(S.plan[d].label||(S.plan[d].ex.length?`${S.plan[d].ex.length} exercises`:'Rest'));
+  else if(HX.view==='dswap'){$('#hxTitle').textContent='Swap two days';const P=HX.dsw||[],lab=d=>esc(S.plan[d].label||(S.plan[d].ex.length?`${S.plan[d].ex.length} exercise${S.plan[d].ex.length===1?'':'s'}`:'Rest'));
     h=`<p class="note" style="margin:0 2px 12px">Pick two days to trade workouts. Handy when you're away on a training day.</p>`+ORDER.map(d=>`<button class="dayrow" data-hx="dswp" data-d="${d}" aria-pressed="${P.includes(d)}"><b>${d}</b><span>${lab(d)}</span>${d===todayKey?'<em>TODAY</em>':''}${P.includes(d)?'<em>✓</em>':''}</button>`).join('')
     +(P.length===2?`<p style="margin:12px 2px 10px"><b>${FULL[P[0]]}</b> gets ${lab(P[1])}, <b>${FULL[P[1]]}</b> gets ${lab(P[0])}.</p><button class="btn wide pri" data-hx="dswgo" data-p="0">Just this week</button><button class="btn wide" data-hx="dswgo" data-p="1" style="margin-top:8px">Every week from now on</button>`:'')
     +((S.dswaps||[]).length?`<button class="btn wide" data-hx="dswun" style="margin-top:12px">Put this week's swap back</button>`:'')}
@@ -5054,11 +5067,11 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='sty'){const st=b.dataset.st;captureOld();setStyle(st);setTimeout(askKeep,500);closeHow();editing=false;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Switched to ${styName(st)}`);if(HX.first){HX.first=false;setTimeout(()=>openTour(0),400)};return}
   if(a==='skup'||a==='skdn'){const g=S.lib[HX.name].skill,n=moveSkill(g,a==='skup'?1:-1);closeHow();renderDay();toast(`Phase ${skillK(g)+1}: ${n}`);return}
   if(a==='useswap'){let id=b.dataset.id;const x=id&&EXDB?EXDB.byId[id]:null,name=b.dataset.n||(x?x.n:'');if(!name)return;if(b.dataset.own&&!S.lib[name]){const bs=exOf(HX.name);id=(EXDB&&matchEx(name))||(bs&&bs.id)||undefined}doSwap(HX.name,name,id);if(HX.swapPerm){const was=makeMain(name);HX.swapPerm=false;closeHow();renderDay();toast(`${name} replaces ${dn(repBase(was||''))} on ${FULL[sel]}s`);return}closeHow();renderDay();toast(`Swapped to ${name} for today`);return}
-  if(a==='skipex'){const n=HX.name;if(!S.skipEx||S.skipEx.date!==todayIso||S.skipEx.day!==sel)S.skipEx={date:todayIso,day:sel,map:{}};S.skipEx.map[n]=1;save();closeHow();renderDay();toast(`Skipping ${n} today`);return}
-  if(a==='rmex'){if(!HX.rmArm){HX.rmArm=true;hxRender();return}HX.rmArm=false;const n=HX.name,b=baseOf(n);if(b){S.plan[sel].ex=S.plan[sel].ex.filter(x=>x!==b);save();closeHow();renderDay();renderDays&&renderDays();toast(`Removed ${n} from ${FULL[sel]}`)}return}
+  if(a==='skipex'){const n=HX.name;if(!S.skipEx||S.skipEx.date!==todayIso||S.skipEx.day!==sel)S.skipEx={date:todayIso,day:sel,map:{}};S.skipEx.map[n]=1;save();closeHow();renderDay();toast(`Skipping ${dn(n)} today`);return}
+  if(a==='rmex'){if(!HX.rmArm){HX.rmArm=true;hxRender();return}HX.rmArm=false;const n=HX.name,b=baseOf(n);if(b){S.plan[sel].ex=S.plan[sel].ex.filter(x=>x!==b);save();closeHow();renderDay();renderDays&&renderDays();toast(`Removed ${dn(n)} from ${FULL[sel]}`)}return}
   if(a==='setadd'||a==='setrm'){chgSets(HX.name,a==='setadd'?1:-1);hxRender();renderDay();return}
   if(a==='bwtog'){const ex=S.lib[HX.name];if(!ex)return;ex.bw=!ex.bw;ex.bwSet=true;[...bwAdd.keys(),...bwPick].filter(k=>k.startsWith(HX.name+'#')).forEach(k=>{bwAdd.delete(k);bwPick.delete(k)});save();closeHow();renderDay();toast(ex.bw?`${dn(HX.name)}: bodyweight (BW, + weight or assist)`:`${dn(HX.name)}: weighted lift`);return}
-  if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${HX.name} is your main now`);return}
+  if(a==='mkmain'){const m=makeMain(HX.name);closeHow();renderDay();if(m)toast(`${dn(HX.name)} is your main now`);return}
   if(a==='unswap'){const m=mainOf(HX.name);undoSwap(HX.name);closeHow();renderDay();toast(`Back to ${m}`);return}
   if(a==='undo'){undoSession(HX.name);unmarkUndone(HX.name,true);closeHow();renderDay();toast('Changes undone');return}
   if(a==='reopen'){reopenLast(HX.name);closeHow();renderDay();renderProgress();toast('Last session reopened');return}
@@ -5096,7 +5109,7 @@ $('#wkTimer').addEventListener('click',()=>{HX.view='timer';HX.name='';openHX()}
 function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit,T=(v.sets||{})[n]||{},ok=x=>x!==''&&x!=null;
   if(T[j]){delete T[j];if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
   if(!ok(st.cw)||!ok(st.cr)){toast('Enter the weight and reps first');return}
-  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);budSend(n,j,true);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${fmt(+st.cw)} × ${st.cr}`);if(typeof ssJump==='function')ssJump(n,j)}
+  if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);budSend(n,j,true);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${ex.unit==='min'?`${fmt(+st.cw)} × ${st.cr} min`:bwOK(ex)?`${+st.cw<0?fmt(-st.cw)+' lb assist':wTxt(ex,st.cw)} × ${st.cr}${ex.unit==='sec'?' sec':''}`:`${fmt(+st.cw)} ${ex.wu||'lb'} × ${st.cr}${ex.unit==='sec'?' sec':''}`}`);if(typeof ssJump==='function')ssJump(n,j)}
 {let t=null,sx=0,sy=0,swallow=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .n.holding').forEach(x=>x.classList.remove('holding'))};
   day.addEventListener('pointerdown',e=>{const o=e.target.closest('.set .n');if(!o||editing)return;const el=o.closest('.ex[data-i]'),row=o.closest('[data-s]');if(!el||!row)return;sx=e.clientX;sy=e.clientY;o.classList.add('holding');
     t=setTimeout(()=>{t=null;o.classList.remove('holding');if(navigator.vibrate)navigator.vibrate(30);swallow=true;setTimeout(()=>swallow=false,700);toggleSetLog(exAt(+el.dataset.i),+row.dataset.s)},800)});
@@ -5340,13 +5353,13 @@ function gymFormHtml(ctx){const st=GY.step||'how',g=S.gym||{},in_ob=ctx==='ob';
   const opt=(v,t,s)=>`<button class="styopt obopt" data-gy="how" data-v="${v}"><b>${t}</b><small>${s}</small></button>`;
   if(st==='how')return`${in_ob?'<h2 class="obq">How do you get into your gym?</h2>':'<h3 class="gyh">Set up your gym pass</h3><p class="note" style="margin:-4px 2px 14px">Keep the code that gets you in the door right here, so you don\'t have to dig for a key tag or another app.</p>'}
     ${opt('tag','Key tag or card with a barcode','Scan it at the front desk or door')}${opt('app','A barcode or QR code in my gym\'s app','You open their app at the door')}${opt('tap','I tap a card or key fob','No barcode on it')}${opt('none','Front desk checks me in','Or I don\'t need a pass')}
-    ${in_ob?'':'<p class="note">Works with any gym. Your pass is saved on this phone and to your account.</p>'}`;
+    ${in_ob?'':'<p class="note">Works with any gym. Your pass is saved on this phone and to your account.</p>'}${!in_ob&&gymHas()?'<button class="btn wide" data-gy="back" style="margin-top:8px">Back to my pass</button>':''}`;
   if(st==='tap')return`<h3 class="gyh">Tap cards can't be copied</h3><p class="note" style="margin:0 2px 14px">Tap-to-enter cards and fobs use a chip that phones can't copy, so FORM can't hold this one. Keep using your card. If your gym also prints a barcode or member number on it, you can add that instead.</p>
     <button class="btn wide" data-gy="go" data-s="enter">My card has a barcode or number too</button>${in_ob?'':'<button class="btn wide" data-gy="back" style="margin-top:8px">Back</button>'}`;
   if(st==='none')return`<h3 class="gyh">No pass needed</h3><p class="note" style="margin:0 2px 14px">All set. If that changes, the Gym pass tab is at the end of the bottom bar.</p>${in_ob?'':'<button class="btn wide" data-gy="hide">Hide the Gym pass tab</button><button class="btn wide" data-gy="back" style="margin-top:8px">Back</button>'}`;
   if(st==='app')return`<h3 class="gyh">First, check if your code changes</h3><p class="note" style="margin:0 2px 10px">Open your gym's app and look at the code. Close the app completely, open it again and look again.</p>
     <div class="gyhow"><p><b>Same code both times?</b> Take a screenshot, crop it to just the code (Photos → Edit → Crop), and add it here.</p><p><b>Different code, or a countdown timer?</b> Your gym makes a fresh code each visit, so a saved copy won't open the door. Keep using their app for this one.</p></div>
-    <button class="btn pri wide" data-gy="photo">Add a screenshot</button><button class="btn wide" data-gy="go" data-s="enter" style="margin-top:8px">Type the member number instead</button><button class="btn wide" data-gy="go" data-s="none" style="margin-top:8px">It changes, skip this</button>`;
+    <button class="btn pri wide" data-gy="photo">Add a screenshot</button><button class="btn wide" data-gy="go" data-s="enter" style="margin-top:8px">Type the member number instead</button><button class="btn wide" data-gy="go" data-s="none" style="margin-top:8px">It changes, skip this</button>${in_ob?'':'<button class="btn wide" data-gy="go" data-s="how" style="margin-top:8px">Back</button>'}`;
   if(st==='enter')return`<h3 class="gyh">Your member number</h3><p class="note" style="margin:0 2px 12px">Type the number printed under the barcode on your key tag or card, exactly as shown (letters too).</p>
     <label class="gyl"><small>Number under the barcode</small><input class="txt" id="gyVal" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="120" value="${esc(g.kind==='code'?g.val||'':'')}" placeholder="e.g. 0041829371"></label>
     <label class="gyl"><small>Gym name (optional)</small><input class="txt" id="gyName" maxlength="40" value="${esc(g.name||'')}" placeholder="e.g. Gold's Gym"></label>
@@ -5459,7 +5472,10 @@ function obFinish(){const d=OB.d,old=S.profile||{},w=+d.weight;
   {const t=estTargets(S.profile);S.profile.pro=t.p;if(S.fresh){M.plans.forEach(pl=>{if(!allItems(pl).length)pl.goal=t});msave()}}
   delete S.onboard;S.needTour=true;applyGoals();save();obClose();renderAll();
   if(hasEx(S.plan)){openTour(0)}else setTimeout(()=>openProgs(true),200)}
+// keep what's typed on this screen when a button re-draws it (tapping Male/Female used to wipe the age and weight you'd just typed; Back lost them too)
+function obGrab(){const d=OB.d,v=id=>{const x=document.getElementById(id);return x?x.value:null};[['obAge','age'],['obW','weight'],['obFt','ft'],['obIn','inch'],['obGW','goalW'],['obGD','goalDate']].forEach(([id,f])=>{const x=v(id);if(x!=null)d[f]=x})}
 document.addEventListener('click',e=>{const b=e.target.closest('#ob [data-ob]');if(!b||!OB)return;const a=b.dataset.ob,d=OB.d;
+  if(a!=='next')obGrab();
   if(a==='next')obNext();
   else if(a==='back'){if(obSteps()[OB.i]==='gym'&&GY.step&&GY.step!=='how'){GY.step='how';obRender();return}if(OB.i>0){OB.i--;obRender()}}
   else if(a==='set'){d[b.dataset.f]=b.dataset.v;obRender()}
@@ -5484,7 +5500,7 @@ function renderProgress(){const s=$('#exSel');if(!progDay){progDay=todayKey;cons
   s.innerHTML=names.length?names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(dn(n))}${S.lib[n].log.length?'':' (not logged yet)'}</option>`).join(''):`<option>${FULL[progDay]} is a rest day</option>`;
   if(!names.length){$('#pstats').innerHTML='';$('#ptip').innerHTML='';svg.innerHTML='';return}
   const d=series(cur),st={n:S.lib[cur]?Math.max(0,...S.lib[cur].sets.map((x,j)=>setInfo(S.lib[cur],j).n||0)):0};   // the same stuck count the Workout tab shows on each set
-  const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;const asT=bwOK(bx)&&d.length&&d[d.length-1].w<0,dl0=d.length?+(d[d.length-1].w-d[0].w).toFixed(1):0;$('#pstats').innerHTML=d.length?(asT?[[`${fmt(-d[d.length-1].w)} lb`,'Assist on top set'],[`${fmt(Math.abs(dl0))} lb`,`${dl0>=0?'Less':'More'} assist since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']]:[[tw(d[d.length-1].w)+(repMode(cur,d)?` × ${d[d.length-1].r}`:''),'Current top set'],(repMode(cur,d)?[`${d[d.length-1].r-d[0].r>=0?'+':''}${d[d.length-1].r-d[0].r} reps`,`Since ${nice(d[0].date)}`]:[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`]),[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']]).map(([b,x])=>`<div class="stat"><b${String(b).length>7?` style="font-size:${String(b).length>10?16:20}px"`:''}>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
+  const bx=S.lib[cur],tw=w=>bwOK(bx)?(+w===0?'BW':+w<0?`${fmt(-w)} lb assist`:`BW+${fmt(w)} lb`):`${w} lb`;const asT=bwOK(bx)&&d.length&&d[d.length-1].w<0,dl0=d.length?+(d[d.length-1].w-d[0].w).toFixed(1):0;$('#pstats').innerHTML=d.length?(asT?[[`${fmt(-d[d.length-1].w)} lb`,'Assist on top set'],[`${fmt(Math.abs(dl0))} lb`,`${dl0>=0?'Less':'More'} assist since ${nice(d[0].date)}`],[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']]:[[tw(d[d.length-1].w)+(repMode(cur,d)?` × ${d[d.length-1].r}`:''),'Current top set'],(repMode(cur,d)?[`${d[d.length-1].r-d[0].r>=0?'+':''}${d[d.length-1].r-d[0].r} rep${Math.abs(d[d.length-1].r-d[0].r)===1?'':'s'}`,`Since ${nice(d[0].date)}`]:[`${d[d.length-1].w-d[0].w>=0?'+':''}${+(d[d.length-1].w-d[0].w).toFixed(1)} lb`,`Since ${nice(d[0].date)}`]),[st.n?`${st.n}×`:'—',st.n?'Most-stuck set':'No stuck sets']]).map(([b,x])=>`<div class="stat"><b${String(b).length>7?` style="font-size:${String(b).length>10?16:20}px"`:''}>${esc(b)}</b><small>${esc(x)}</small></div>`).join(''):'';
   $('#ptip').innerHTML=ctipHtml('prog','proud','<b>Every lift gets its own chart.</b> Pick a day and exercise below. Each point is your heaviest set from a session, so the line climbs as you get stronger.');
   draw()}
 const svg=$('#chart');
@@ -5513,7 +5529,7 @@ function smooth(b){return b.map(x=>{const d=new Date(x.date+'T12:00');d.setDate(
 let bwDelArm=null;
 function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath(),wk=Math.max(0.1,dayN(GOALDATE)/7);
   {const ra=$('#v-body [data-r=all]');if(ra)ra.textContent=HASGOAL?'To goal':'All';document.querySelectorAll('#v-body .legend span').forEach(x=>{if(/Goal path/.test(x.textContent))x.hidden=!HASGOAL})}
-  $('#bstats').innerHTML=(!HASGOAL?[[A?`${fmt(A)} lb`:'—','7-day average'],[(()=>{const r=longRate();return r==null?'—':`${r>=0?'+':''}${fmt(Math.round(r*10)/10)} lb`})(),'Per week'],['＋','<button class="lnk" data-act="setgoal" type="button">Set a goal weight</button>']]:[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,`Goal · ${goalDateTxt()}`],[A?(Math.abs(GOALW-A)<1?'✓':`${fmt(Math.abs(GOALW-A))} lb`):'—',A&&Math.abs(GOALW-A)<1?'At your goal':`${A&&GOALW<A?'To lose':'To go'} · ${Math.round(wk)} weeks`]]).map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
+  $('#bstats').innerHTML=(!HASGOAL?[[A?`${fmt(A)} lb`:'—','7-day average'],[(()=>{const r=longRate();return r==null?'—':`${r>=0?'+':''}${fmt(Math.round(r*10)/10)} lb`})(),'Per week'],['＋','<button class="lnk" data-act="setgoal" type="button">Set a goal weight</button>']]:[[A?`${fmt(A)} lb`:'—','7-day average'],[`${GOALW} lb`,`Goal · ${goalDateTxt()}`],[A?(Math.abs(GOALW-A)<1?'✓':`${fmt(Math.abs(GOALW-A))} lb`):'—',A&&Math.abs(GOALW-A)<1?'At your goal':`${A&&GOALW<A?'To lose':'To go'} · ${Math.round(wk)<1?'under a week':`${Math.round(wk)} week${Math.round(wk)===1?'':'s'}`}`]]).map(([v,s])=>`<div class="stat"><b>${esc(v)}</b><small>${s}</small></div>`).join('');
   let t='';
   if(!A||!gp)t=`<div class="mh"><h3>Log your first weigh-in</h3></div><p class="note">Weigh in each morning after the bathroom, before eating. The chart and tips fill in from there.</p>`;
   else if(!HASGOAL){$('#roadT').textContent='Your weight';t=`<div class="mh"><h3>No goal weight yet</h3></div><p class="note" style="margin:0 0 8px">FORM follows your 7-day average. Set a goal weight to get a path to it and calorie nudges if you drift.</p><button class="btn wide" data-act="setgoal" type="button">Set a goal weight</button>`}
@@ -5529,7 +5545,8 @@ function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath
     const pr=trend().rate,coachPace=dir>0&&!M.gain.maint&&pr!=null&&coachOn(),fast=coachPace&&pr>HIGH,slow=coachPace&&pr<LOW;
     const paceTxt=fast?`You're gaining ${rateTxt(pr)} lb/week, faster than the ${LOW}–${HIGH} lb/week target. Gaining faster than that usually means extra fat.`:slow?`You're gaining ${rateTxt(pr)} lb/week, slower than the ${LOW}–${HIGH} lb/week target.`:'';
     const tips2=fast?[`Check portions on sauces, butter, and extras that aren't on the plan.`,`Log your waist every 2 weeks.`,`Approve the coach's carb trim on the Meals tab when it shows up.`]:slow?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Approve the coach's +30 g carbs on the Meals tab when it shows up.`]:tips;
-    t=`<div class="mh"><h3>${fast?'🟡 Gaining too fast':slow?'🟠 Gaining too slowly':Math.abs(raw)<=1.5?'🟢 On track':diff< -1.5?'🟠 Behind the goal path':'🟡 Ahead of the goal path'}</h3></div>${paceTxt?`<p class="note" style="margin:0 0 6px"><b>${paceTxt}</b></p>`:''}
+    const gap=last?dayN(todayIso)-dayN(last.date):0,stale=gap>7;   // two weeks without a weigh-in isn't "on track": the average is from back then
+    t=`<div class="mh"><h3>${stale?`⚪ No weigh-in for ${gap} days`:fast?'🟡 Gaining too fast':slow?'🟠 Gaining too slowly':Math.abs(raw)<=1.5?'🟢 On track':diff< -1.5?'🟠 Behind the goal path':'🟡 Ahead of the goal path'}</h3></div>${stale?`<p class="note" style="margin:0 0 6px"><b>Your last weigh-in was ${nice(last.date)}, so the numbers below are from then. Log today's weight to see where you are now.</b></p>`:paceTxt?`<p class="note" style="margin:0 0 6px"><b>${paceTxt}</b></p>`:''}
       <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly on':`${fmt(Math.abs(raw))} lb ${raw<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). To reach ${GOALW} lb by ${goalDateTxt()}, you need ${Math.abs(need)<0.05?'to hold about where you are':`${need>0?'+':'−'}${fmt(Math.abs(Math.round(need*100)/100))} lb/week from here`}.${proj==null?'':` At your current pace (${lr>=0?'+':'−'}${rateTxt(Math.abs(lr))} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}</p>
       <ul style="margin:0;padding-left:18px;color:var(--mute);font-size:14px">${tips2.map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>`;
     if(S.sample)t+=`<p class="note">These are sample weights. Clear them below to start tracking for real.</p>`}
@@ -5538,7 +5555,7 @@ function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath
   // a mistyped weigh-in (128.2 for 182.8) used to stay in the 7-day average and the coach's rate for good: each one can be removed (two taps)
   $('#bwList').innerHTML=b.slice().reverse().map(x=>`<li><span>${nice(x.date)}</span><span>${esc(x.w)} lb <button class="lnk" type="button" data-act="bwdel" data-date="${esc(x.date)}" aria-label="Remove ${esc(nice(x.date))} weigh-in" style="margin-left:8px">${bwDelArm===x.date?'Tap again to remove':'×'}</button></span></li>`).join('')}
 const bsvg=$('#bchart');
-function drawBody(){const W=bsvg.clientWidth,H=bsvg.clientHeight;if(!W||!H)return;const b=bwSorted(),gp=goalPath();
+function drawBody(){bsvg.setAttribute('aria-label',HASGOAL?`Body weight versus goal path to ${GOALW} pounds`:'Body weight over time');const W=bsvg.clientWidth,H=bsvg.clientHeight;if(!W||!H)return;const b=bwSorted(),gp=goalPath();
   if(b.length<2||!gp){bsvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Log a few weigh-ins to see your path</text>`;return}
   const d0=bRange==='all'?gp.s.date:(()=>{const d=new Date(today);d.setDate(d.getDate()-60);return iso(d)>gp.s.date?iso(d):gp.s.date})();
   const d1=bRange==='all'&&HASGOAL?GOALDATE:(()=>{const d=new Date(today);d.setDate(d.getDate()+30);return iso(d)})();
@@ -5724,8 +5741,8 @@ const GUIDE=[['Home',[
   ['📷','Log or scan any food','<p>Log food searches thousands of foods. Scan barcode reads a package. No match? Snap the Nutrition Facts label and FORM reads it for you.</p>','meals'],
   ['⚖️','Auto re-portion','<p>Ate off-plan? With auto-adjust on, the foods you haven\'t eaten yet are re-portioned so the day still lands on target.</p>','meals'],
   ['🍦','Plan a treat','<p>Want ice cream tonight? Plan a treat to see how it fits first. FORM makes room by trimming the rest of the day.</p>','meals'],
-  ['🛒','Shopping list','<p>Meals → Shopping turns your plan into a list for the days you choose, with links to order from the store.</p>','meals'],
-  ['🥦','Nutrients','<p>Meals → Nutrients checks vitamins, minerals and food groups against daily needs. Tap Balance my plan for small swaps that close the gaps.</p>','meals']]],
+  ['🛒','Shopping list','<p>Meals → Shopping turns your plan into a list for the days you choose, with links to order from the store.</p>','meals:shop'],
+  ['🥦','Nutrients','<p>Meals → Nutrients checks vitamins, minerals and food groups against daily needs. Tap Balance my plan for small swaps that close the gaps.</p>','meals:nut']]],
  ['Progress and weight',[
   ['📊','Lift charts','<p>Progress shows each exercise\'s heaviest set over time, plus how far you\'ve come since you started.</p>','progress'],
   ['⚖️','Weigh-ins and your goal','<p>Log your weight on Home or under Progress → Body weight. FORM uses the 7-day average, draws your path to your goal, and tells you if you\'re on track, ahead or behind.</p>','body'],
@@ -5742,7 +5759,7 @@ function openGuide(){$('#gdB').innerHTML=`<button class="btn wide" data-gd="intr
   $('#guide').hidden=false;document.body.style.overflow='hidden'}
 const closeGuide=()=>{$('#guide').hidden=true;document.body.style.overflow=''};
 $('#guide').addEventListener('click',e=>{if(e.target.id==='guide'||e.target.id==='gdClose'){closeGuide();return}const b=e.target.closest('[data-gd]');if(!b)return;
-  if(b.dataset.gd==='intro'){closeGuide();openTour(0)}else{closeGuide();const nb=document.querySelector(`nav [data-v=${b.dataset.tab}]`);if(nb)nb.click();window.scrollTo({top:0,behavior:'smooth'})}});
+  if(b.dataset.gd==='intro'){closeGuide();openTour(0)}else{closeGuide();const [tab,sub]=b.dataset.tab.split(':'),nb=document.querySelector(`nav [data-v=${tab}]`);if(nb)nb.click();if(tab==='meals'){mSub=sub||'day';mEdit=false;renderMeals()}window.scrollTo({top:0,behavior:'smooth'})}});   // Shopping and Nutrients open on their own screen, not the Tracker
 const bigUp=()=>{document.documentElement.classList.toggle('big',!!S.bigText);const b=$('#setBig');if(b){b.textContent=`Larger text: ${S.bigText?'On':'Off'}`;b.setAttribute('aria-pressed',!!S.bigText)}};bigUp();
 $('#setBig').addEventListener('click',()=>{S.bigText=!S.bigText;save();bigUp()});
 const timerUp=()=>{const b=$('#setTimer');if(b){b.textContent=`Workout timer: ${S.noTimer?'Off':'On'}`;b.setAttribute('aria-pressed',!S.noTimer)}};timerUp();
