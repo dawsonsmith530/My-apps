@@ -2459,7 +2459,7 @@ function batchFac(p,r,goal){const out={},bm=p.meals.filter(m=>m.bt&&+m.bt.n>0);i
 const batchDay=(m,F)=>{const L=m.items.filter(x=>+x.cal>0),c=L.reduce((a,x)=>a+(+x.cal),0);return c>0?L.reduce((a,x)=>a+(+x.cal)*F(x.id),0)/c:1};
 function batchLeft(m){const t=m.bt&&m.bt.t;if(!t)return null;let used=0;Object.entries(M.days||{}).forEach(([d,r])=>{if(d<t||!r||!r.eaten)return;const L=m.items.filter(x=>+x.cal>0),c=L.reduce((a,x)=>a+(+x.cal),0);if(!(c>0))return;
   used+=L.reduce((a,x)=>a+(r.eaten[x.id]?(+x.cal)*r.eaten[x.id]*((r.fac||{})[x.id]??1):0),0)/c});return Math.max(0,+m.bt.n-used)}
-function batchLine(p,m,F){const r0=M.days[mDate];const k=batchDay(m,F),n=+m.bt.n,g=+m.bt.g>0?Math.round(+m.bt.g*k/n/5)*5:0,sh=k/n,t=addUp(m.items.map(x=>({...x,k:F(x.id)})));
+function batchLine(p,m,F){const r0=M.days[mDate];const k=batchDay(m,F),n=+m.bt.n,g=+m.bt.g>0?Math.round(+m.bt.g*Math.min(1,k/n)/5)*5:0,sh=k/n,t=addUp(m.items.map(x=>({...x,k:F(x.id)})));
   const ate=m.items.every(x=>(r0&&r0.eaten[x.id])||skipOf(r0||{},x));return`<div class="btl"><div><b>🥘 ${ate?'Had':'Eat'} ${sh>=0.995?'the whole batch':`${bFrac(sh)==='all'?'all':bFrac(sh)} of the batch`}${g?` · ${fmt(g)} g`:''}</b><small>${fmt(Math.round(k*100)/100)} portion${Math.abs(k-1)<0.01?'':'s'} of ${fmt(n)} · ${macLine(t)}</small></div><button class="btn sm" data-act="batch">Batch</button></div>`}
 // how many of this plan's portions a batch makes: the shopping list buys this meal for p.shop.days days; the recipe as written
 // makes sv servings, and this plan's portion is (your protein ÷ the recipe's protein per serving) of one
@@ -2480,7 +2480,7 @@ function batchHtml(){const p=curPlan(),m=p.meals.find(x=>x.id===SH.bm);if(!m){cl
   ${left!=null?`<p class="note" style="margin:0 2px 4px">About ${fmt(Math.round(left*10)/10)} of ${fmt(+bt0.n)} portion${+bt0.n===1?'':'s'} left${+bt0.g>0?` (${fmt(Math.round(+bt0.g*left/+bt0.n/5)*5)} g)`:''}. <button class="lnk" data-sh="bnew">I cooked a new batch</button></p>`:''}
   <button class="btn pri wide" data-sh="bsave" style="margin-top:10px">${bt0?'Save':'Portion this batch'}</button>
   ${bt0?`<button class="btn wide" data-sh="boff" style="margin-top:8px">Stop batch portions</button>`:''}`}
-const batchOut=(k,n,g)=>{const sh=k/n;return`<b>${mDate===todayIso?'Today':'This day'}: ${sh>=0.995?'the whole batch':`${bFrac(sh)} of the batch`}${g?` · ${fmt(Math.round(g*sh/5)*5)} g`:''}</b> (${fmt(Math.round(k*100)/100)} portion${Math.abs(k-1)<0.01?'':'s'})`};
+const batchOut=(k,n,g)=>{const sh=Math.min(1,k/n);return`<b>${mDate===todayIso?'Today':'This day'}: ${sh>=0.995?'the whole batch':`${bFrac(sh)} of the batch`}${g?` · ${fmt(Math.round(g*sh/5)*5)} g`:''}</b> (${fmt(Math.round(k*100)/100)} portion${Math.abs(k-1)<0.01?'':'s'})`};
 // Re-portioning the rest of a day keeps recipes whole: first the simple foods move with every recipe meal held as written; if the day
 // still can't land, each recipe meal is scaled as a whole (every ingredient by the same share) and the simple foods are fitted again.
 function dayFactors(p,r,goal){if(r.hold)return{};const BK=batchFac(p,r,goal);if(!M.balance&&!r.adj)return BK;
@@ -2588,7 +2588,7 @@ const planFoods=()=>{const seen=new Set(),L=[];M.plans.forEach(p=>allItems(p).fo
 M.recent=M.recent||[];
 // foods you've linked at Walmart / Sam's Club, with their label macros, for search (shown first)
 function storeFoods(q){const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},words=q.toLowerCase().split(/\s+/).filter(Boolean),seen=new Set(),L=[];
-  const add=(name,u,mac,item,sts,pn,ln)=>{const hay=(name+' '+(pn||'')).toLowerCase();if(!words.every(w=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(hay)))return;const key='store:'+(name+'|'+u).toLowerCase();if(seen.has(key))return;seen.add(key);
+  const add=(name,u,mac,item,sts,pn,ln)=>{const hay=(name+' '+(pn||'')).toLowerCase();if(!words.every(w=>wRe(w).test(hay)))return;const key='store:'+(name+'|'+u).toLowerCase();if(seen.has(key))return;seen.add(key);
     let m=mac&&+mac.s>0?{s:+mac.s,u:mac.u||'',cal:+mac.cal||0,p:+mac.p||0,c:+mac.c||0,f:+mac.f||0}:item&&+item.q>0?{s:+item.q,u:item.u||'',cal:+item.cal||0,p:+item.p||0,c:+item.c||0,f:+item.f||0}:null;if(!m)return;
     const lu=String(m.u).toLowerCase(),w=W[lu],one=k=>m[k]/m.s,f={key,n:pn||name,brand:'🛒 '+sts.join(' & ')+(pn&&pn!==name?' · '+name:''),src:'store',ln:ln||name,lu:u,pn};
     if(w){f.per={cal:one('cal')/w*100,p:one('p')/w*100,c:one('c')/w*100,f:one('f')/w*100}}
@@ -2716,7 +2716,9 @@ function foodMac(f,a,u){a=+a||0;if(f&&f===SH.food&&SH.sk&&SH.st&&(u==='g'||u==='
   if(u==='serving'&&f.sv)return{cal:f.sv.cal*a,p:f.sv.p*a,c:f.sv.c*a,f:f.sv.f*a,g:f.sv.g?f.sv.g*a:null};
   const g=u==='oz'?a*28.35:a;return f.per?{cal:f.per.cal*g/100,p:f.per.p*g/100,c:f.per.c*g/100,f:f.per.f*g/100,g}:{cal:0,p:0,c:0,f:0,g}}
 const foodLine=f=>f.sv?`${esc(f.sv.label)} · ${macLine(f.sv)}`:`100 ${f.perU||'g'} · ${macLine(f.per)}`;
-function localMatch(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean).map(x=>new RegExp('(^|[^a-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))),ok=f=>w.every(x=>x.test((f.n+' '+f.brand).toLowerCase()));   // each word matches the start of a word: "ice" finds ice cream, not rice
+const wForms=x=>{const L=[x];if(x.length>3&&/[^s]s$/.test(x)){L.push(x.slice(0,-1));if(/ies$/.test(x))L.push(x.slice(0,-3)+'y');if(/(o|ch|sh|x)es$/.test(x))L.push(x.slice(0,-2))}return L};   // "eggs" finds Egg, "tomatoes" Tomato, "berries" Berry
+const wRe=x=>new RegExp('(^|[^a-z0-9])('+wForms(x).map(v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')');
+function localMatch(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean).map(wRe),ok=f=>w.every(x=>x.test((f.n+' '+f.brand).toLowerCase()));   // each word matches the start of a word: "ice" finds ice cream, not rice
   const seen=new Set(),nms=new Set();return[...M.recent,...planFoods(),...BASE].filter(f=>{const nk=String(f.n||'').toLowerCase().replace(/[(),]/g,' ').replace(/\s+/g,' ').trim();if(seen.has(f.key)||!ok(f)||f.src==='base'&&nms.has(nk))return false;seen.add(f.key);if(f.per)nms.add(nk);return true}).slice(0,12)}   // a common food already listed from your plan or recent foods (with grams) isn't listed twice
 function stopScan(){if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
 function openSheet(v){SH.open=true;SH.view=v||'search';SH.msg='';SH.err='';$('#sheet').hidden=false;document.body.style.overflow='hidden';shRender();if(SH.view==='scan')startScan();else setTimeout(()=>{const i=$('#shQ');i&&i.focus()},50)}
@@ -2991,7 +2993,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){closeSheet();
   if(a==='skipit'){const r=rec(),x=allItems(curPlan()).find(y=>y.id===b.dataset.id);if(x){const fr=+b.dataset.fr||1;(r.skip=r.skip||{})[x.id]=fr;if(r.fac)delete r.fac[x.id];msave();closeSheet();renderMeals();toast(fr<1?`Having ${fmt(x.q-1)} ${unitLabel(x.u,x.q-1)} of ${x.n.split(',')[0]} ${dayWord()}`:`Skipping ${x.n.split(',')[0]} ${dayWord()}`)}return}
   if(a==='bm'||a==='bp'||a==='bset'){const n=+SH.bn||1;SH.bn=a==='bset'?+b.dataset.v:a==='bp'?Math.floor(n)+1:Math.max(0.5,n>1?Math.ceil(n)-1:n-0.5);const G=$('#bG');if(G)SH.bg=G.value;shRender();return}
   if(a==='bsave'||a==='bnew'||a==='boff'){const m=curPlan().meals.find(x=>x.id===SH.bm);if(!m){closeSheet();return}const G=$('#bG');if(G)SH.bg=G.value;
-    if(a==='boff')delete m.bt;else m.bt={n:Math.max(0.5,+SH.bn||1),g:+SH.bg>0?Math.round(+SH.bg):0,t:a==='bnew'||!m.bt||!m.bt.t?todayIso:m.bt.t};
+    if(a!=='boff'&&!(+SH.bn>0)){toast('Enter how many portions the batch makes');return}if(a==='boff')delete m.bt;else m.bt={n:Math.max(0.5,+SH.bn||1),g:+SH.bg>0?Math.round(+SH.bg):0,t:a==='bnew'||!m.bt||!m.bt.t?todayIso:m.bt.t};
     const r=M.days[todayIso];if(r&&r.fac)m.items.forEach(x=>{if(!r.eaten[x.id])delete r.fac[x.id]});
     msave();closeSheet();renderMeals();toast(a==='boff'?`${m.n} is back to normal portions`:a==='bnew'?'New batch started. Portions left reset':'Batch saved. Each day shows how much to eat');return}
   if(a==='cheapgo'){const e=$('#cheapQ'),c=SH.cheap;if(c&&e&&e.value.trim()){c.q=e.value.trim();c.items=null;c.used=null;cheapRun()}return}
@@ -3045,6 +3047,8 @@ $('#sheet').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='shCode')lookupCode(f.code.value);
   if(f.id==='shLab'){const v=k=>+f[k].value||0,g=v('g'),n=f.n.value.trim(),b=f.b.value.trim(),code=strip0(SH.code);if(!n)return;
     if(['g','cal','p','c','f'].some(k=>v(k)<0)){toast("Numbers can't be below 0");return}
+    if(g>0&&v('p')+v('c')+v('f')>g*1.05+1){toast('Protein, carbs and fat add up to more than the serving weighs. Check the numbers.');return}
+    if(v('cal')>0&&v('p')*4+v('c')*4+v('f')*9>v('cal')*1.35+20){toast(`Those macros come to about ${fmt(Math.round(v('p')*4+v('c')*4+v('f')*9))} cal, not ${fmt(v('cal'))}. Check the numbers.`);return}
     const st=(f.sv&&f.sv.value||'').trim().replace(/^serving size:?\s*/i,''),sv={g:g||null,label:st?(/\(/.test(st)||!g||/^\d+(\.\d+)?\s*g$/i.test(st)?st:`${st} (${fmt(g)} g)`):g?`${fmt(g)} g`:'1 serving',cal:v('cal'),p:v('p'),c:v('c'),f:v('f')},per=g?{cal:sv.cal/g*100,p:sv.p/g*100,c:sv.c/g*100,f:sv.f/g*100}:null;
     const food={key:code?'upc:'+code:'lab:'+n.toLowerCase(),code,n,brand:b,per,sv,src:'label'};SH.lab=null;
     M.recent=[food,...M.recent.filter(x=>x.key!==food.key)].slice(0,30);msave();
@@ -3054,6 +3058,7 @@ $('#sheet').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
     if(['cal','p','c','f'].some(k=>v(k)<0)){toast("Numbers can't be below 0");return}
     // calories left blank: work them out from the macros (4 per g protein and carbs, 9 per g fat)
     const cal=f.cal.value.trim()===''?Math.round(4*v('p')+4*v('c')+9*v('f')):v('cal');
+    if(cal>0&&v('p')*4+v('c')*4+v('f')*9>cal*1.35+20){toast(`Those macros come to about ${fmt(Math.round(v('p')*4+v('c')*4+v('f')*9))} cal, not ${fmt(cal)}. Check the numbers.`);return}
     const food={key:'man:'+n.toLowerCase(),n,brand:'',per:null,sv:{g:null,label:'1 serving',cal,p:v('p'),c:v('c'),f:v('f')},src:'man'};
     SH.unit='serving';SH.amt=1;addFood(food,foodMac(food,1,'serving'))}});//treat-aware via addFood
 
@@ -4460,7 +4465,7 @@ const mName=m=>m.n.toLowerCase().replace(/[^a-z\- ]/g,'').trim();
 const mealFor=(p,W)=>{for(const w of W){const m=p.meals.find(m=>mName(m)===w||mName(m).startsWith(w+' ')||w.endsWith('-')&&mName(m).startsWith(w));if(m)return m}for(const w of W){const m=p.meals.find(m=>mName(m).includes(w));if(m)return m}return null};
 function balCands(p){const no=new Set(M.balNo||[]),out=[],has=k=>allItems(p).some(x=>ndbKey(x)===k),ban=new Set(p.ban||[]),TAG={skim:'dairy',yogurt:'dairy',eggs:'egg',salmon:'fish'};
   BAL_ADD.forEach(([k,g,lbl,re])=>{if(no.has('add:'+k)||has(k)||ban.has(TAG[k]))return;const m=mealFor(p,re);if(!m)return;out.push({id:'add:'+k,kind:'add',k,g,lbl,meal:m,item:ndbItem(k,g,lbl)})});
-  allItems(p).forEach(x=>{const key=ndbKey(x);BAL_SWAP.forEach(([from,to,lbl])=>{if(no.has('swap:'+to)||key!==from)return;const r=NDB[to],g=(+x.cal||0)/r[6]*100;if(!(g>0))return;
+  allItems(p).forEach(x=>{const key=ndbKey(x);BAL_SWAP.forEach(([from,to,lbl])=>{if(no.has('swap:'+to)||key!==from||/flour|crumb|batter/i.test(x.n||''))return;const r=NDB[to],g=(+x.cal||0)/r[6]*100;if(!(g>0))return;
       const it2=ndbItem(to,g);if(!isWt(x)&&NDB[to][4]){/* counted foods keep their count */it2.q=+x.q;it2.u=x.u;it2.gpp=Math.round(g/(+x.q||1))}out.push({id:'swap:'+to,kind:'swap',x,to,lbl,item:it2})})});
   const meat=p.meals.filter(m=>/dinner|lunch/i.test(m.n)).flatMap(m=>m.items.filter(x=>BAL_PROT.test(x.n)&&+x.p>15&&!x.rot)).sort((a,b)=>b.p-a.p)[0];
   if(meat&&!ban.has('fish')&&!no.has('rot:salmon')&&!allItems(p).some(x=>x.rot)){const r=NDB.salmon,g=(+meat.p)/r[6+NI.p]*100;out.push({id:'rot:salmon',kind:'rot',x:meat,lbl:'salmon',item:ndbItem('salmon',g)})}
@@ -4499,7 +4504,7 @@ function balRefit(p,added){const G=p.goal,items=allItems(p),isNew=x=>added.has(x
   const rate=(x,k)=>((+x[k]||0)+(follow[x.id]||[]).reduce((a,y)=>a+(+y[k]||0),0))/q0[x.id],fixed=addUp(items.filter(x=>!V.includes(x)&&!Object.values(follow).flat().includes(x)));
   const tot=k=>fixed[k]+V.reduce((a,x)=>a+rate(x,k)*q[x.id],0),err=()=>['p','c','f'].reduce((a,k)=>a+((tot(k)-G[k])/Math.max(G[k],1))**2*(k==='p'?3:1),0)+V.reduce((a,x)=>a+0.02*((q[x.id]-q0[x.id])/q0[x.id])**2,0);
   let e=err();for(let it=0;it<800;it++){let moved=false;for(const x of V){const st=Math.max(1,q0[x.id]*0.02);for(const sg of[1,-1]){const nv=Math.min(HI(x),Math.max(LO(x),q[x.id]+sg*st));if(nv===q[x.id])continue;const o=q[x.id];q[x.id]=nv;const ne=err();if(ne<e-1e-9){e=ne;moved=true}else q[x.id]=o}}if(!moved)break}
-  V.forEach(x=>{const f=Math.round(q[x.id])/q0[x.id];if(Math.abs(f-1)<0.005)return;setQ(x,Math.round(q[x.id]));(follow[x.id]||[]).forEach(y=>setQ(y,Math.max(1,Math.round(y.q*f))))});
+  V.forEach(x=>{const f=Math.round(q[x.id])/q0[x.id];if(Math.abs(f-1)<0.005)return;setQ(x,(v=>v>=10?Math.round(v):Math.round(v*100)/100)(q[x.id]));(follow[x.id]||[]).forEach(y=>setQ(y,(v=>v>=10?Math.round(v):Math.round(v*100)/100)(y.q*f)))});
   p.goal.cal=Math.round(4*G.p+4*G.c+9*G.f)}
 // weekly rotation: on its days, a food is swapped automatically (salmon on Tuesdays and Fridays, say)
 function rotApply(p,r,date){const wd=DAYS[new Date(date+'T12:00').getDay()];allItems(p).forEach(x=>{if(!x.rot||!x.rot.days.includes(wd))return;if((r.rotOff||{})[x.id]||(r.swap||{})[x.id]||r.eaten[x.id])return;
@@ -5252,7 +5257,7 @@ function recRange(ex,n){const pr=S.profile||{},g=pr.goal||'muscle',k=kindOf(repR
     else if(avg<=r[0]-3&&r[0]>3){const sh=Math.min(4,Math.round((r[0]-avg)/2)*2);r=[Math.max(3,r[0]-sh),Math.max(r[0]-sh+3,r[1]-sh)]}}}
   return r}
 // how much to add when a set reaches the top of its range: by lift type, then learned from the jumps you actually make
-function stepFor(ex,n,j,w){const s=n.toLowerCase();let inc=/squat|deadlift|leg press|hip thrust|lunge|calf|leg/.test(s)?10:/dumbbell|db /.test(s)?5:/barbell|bench|press|row/.test(s)&&!/cable|machine/.test(s)?5:(w>=60?5:2.5);
+function stepFor(ex,n,j,w){const s=n.toLowerCase();let inc=/squat|deadlift|leg press|hip thrust|lunge|calf|leg/.test(s)&&!/curl|extension|kickback|leg raise|abduct|adduct/.test(s)?10:/dumbbell|db /.test(s)?5:/barbell|bench|press|row/.test(s)&&!/cable|machine/.test(s)?5:(w>=60?5:2.5);
   const {L}=setInfo(ex,j),jumps=[];for(let i=1;i<L.length;i++){const d=L[i].w-L[i-1].w;if(d>0)jumps.push(d)}
   if(jumps.length>=2){jumps.sort((a,b)=>a-b);const med=jumps[Math.floor(jumps.length/2)];inc=Math.min(inc*2,Math.max(inc/2,Math.round(med/2.5)*2.5))}return inc}
 // starting weights: only where research norms exist (squat, bench, deadlift; bodyweight multiples by sex/age/experience), kept conservative
@@ -5570,7 +5575,7 @@ function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath
   let t='';
   if(!A||!gp)t=`<div class="mh"><h3>Log your first weigh-in</h3></div><p class="note">Weigh in each morning after the bathroom, before eating. The chart and tips fill in from there.</p>`;
   else if(!HASGOAL){$('#roadT').textContent='Your weight';t=`<div class="mh"><h3>No goal weight yet</h3></div><p class="note" style="margin:0 0 8px">FORM follows your 7-day average. Set a goal weight to get a path to it and calorie nudges if you drift.</p><button class="btn wide" data-act="setgoal" type="button">Set a goal weight</button>`}
-  else{$('#roadT').textContent=`Road to ${GOALW}`;const dir=Math.sign(GOALW-gp.s.w)||0,exp=gp.at(todayIso),raw=A-exp,diff=dir<0?-raw:raw,need=(GOALW-A)/wk,lr=last&&dayN(todayIso)-dayN(last.date)<=7?(trend().rate??longRate()):null,proj=lr==null?null:A+lr*wk;   // no projection from weigh-ins more than a week old
+  else{$('#roadT').textContent=`Road to ${GOALW}`;const dir=Math.sign(GOALW-gp.s.w)||0,exp=gp.at(last&&dayN(todayIso)-dayN(last.date)>7?last.date:todayIso),raw=A-exp,diff=dir<0?-raw:raw,need=(GOALW-A)/wk,lr=last&&dayN(todayIso)-dayN(last.date)<=7?(trend().rate??longRate()):null,proj=lr==null?null:A+lr*wk;   // no projection from weigh-ins more than a week old
     const lossTips=diff< -1.5?['Log everything you eat, including drinks and sauces. Untracked bites are the usual culprit.','Fill up on lean protein and vegetables so the deficit feels easier.','Add a daily walk; steps add up without hurting recovery.']
       :diff>1.5?['Losing faster than planned can cost muscle. Keep protein high and keep lifting heavy.','Eat a little more on training days so workouts stay strong.']:['Right on track. Keep logging meals and weigh-ins.'];
     const tips=dir<0?lossTips:dir===0?['Hold steady: keep training and eating around your targets.']:diff< -1.5?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Weigh in at the same time each morning so the trend stays honest.`,`Aim for 7–9 hours of sleep. Recovery drives growth.`,...(coachOn()?[`If you stay under 0.4 lb/week, the next 2-week check will suggest +30 g of carbs for you to approve.`]:[])]
@@ -5587,7 +5592,7 @@ function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath
     const tips2=lf&&!lfx?['Keep protein high and keep lifting so the weight you lose is fat.','Keep logging meals and weigh-ins.']:lf?['Keep protein high and keep lifting heavy so the weight you lose is fat.','Eat a little more on training days so workouts stay strong.']:ls?['Log everything you eat, including drinks and sauces. Untracked bites are the usual culprit.','Add a daily walk; steps add up without hurting recovery.']:fast?[`Check portions on sauces, butter, and extras that aren't on the plan.`,`Log your waist every 2 weeks.`,`Approve the coach's carb trim on the Meals tab when it shows up.`]:slow?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Approve the coach's +30 g carbs on the Meals tab when it shows up.`]:tips;
     const gap=last?dayN(todayIso)-dayN(last.date):0,stale=gap>7;   // two weeks without a weigh-in isn't "on track": the average is from back then
     t=`<div class="mh"><h3>${stale?`⚪ No weigh-in for ${gap} days`:b.length<2?'🏁 Your path starts here':fast?'🟡 Gaining too fast':slow?'🟠 Gaining too slowly':lf?(lfx?'🟡 Losing faster than planned':'🟢 Ahead of schedule'):ls?'🟠 Losing too slowly':Math.abs(raw)<=1.5?'🟢 On track':diff< -1.5?'🟠 Behind the goal path':'🟡 Ahead of the goal path'}</h3></div>${stale?`<p class="note" style="margin:0 0 6px"><b>Your last weigh-in was ${nice(last.date)}, so the numbers below are from then. Log today's weight to see where you are now.</b></p>`:paceTxt?`<p class="note" style="margin:0 0 6px"><b>${paceTxt}</b></p>`:''}
-      <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly':`${fmt(Math.abs(raw))} lb ${raw<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). ${dayN(GOALDATE)<=0?`Your goal date, ${goalDateTxt()}, has passed. <button class="lnk" data-act="setgoal" type="button">Set a new date</button> to get a fresh path.`:`To reach ${GOALW} lb by ${goalDateTxt()}, you need ${Math.abs(need)<0.05?'to hold about where you are':`${need>0?'+':'−'}${fmt(Math.abs(Math.round(need*100)/100))} lb/week from here`}.${proj==null?'':` At your current pace (${lr>=0?'+':'−'}${rateTxt(Math.abs(lr))} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}`}</p>
+      <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly':`${fmt(Math.abs(raw))} lb ${raw<0?'under':'over'}`} where the path ${stale?`said you should be on ${nice(last.date)}`:'says you should be today'} (${fmt(exp)} lb). ${dayN(GOALDATE)<=0?`Your goal date, ${goalDateTxt()}, has passed. <button class="lnk" data-act="setgoal" type="button">Set a new date</button> to get a fresh path.`:`To reach ${GOALW} lb by ${goalDateTxt()}, you need ${Math.abs(need)<0.05?'to hold about where you are':`${need>0?'+':'−'}${fmt(Math.abs(Math.round(need*100)/100))} lb/week from here`}.${proj==null?'':` At your current pace (${lr>=0?'+':'−'}${rateTxt(Math.abs(lr))} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}`}</p>
       <ul style="margin:0;padding-left:18px;color:var(--mute);font-size:14px">${(stale?['Weigh in at the same time each morning so the 7-day average stays current.']:tips2).map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>`;
     if(S.sample)t+=`<p class="note">These are sample weights. Clear them below to start tracking for real.</p>`}
   $('#wtip').innerHTML=ctipHtml('weight','ready','<b>Weigh in most mornings</b>, after the bathroom and before eating. Daily numbers bounce around; FORM follows the 7-day average and adjusts your calories if the trend drifts.');
