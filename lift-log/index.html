@@ -1596,9 +1596,11 @@ const bwAdd=new Map(),bwPick=new Set(),bwOK=ex=>!!(ex&&ex.bw&&!ex.wu&&ex.unit!==
 const lastW=(ex,j)=>{const {L}=setInfo(ex,j);if(L.length)return L[L.length-1].w;const p=j>0&&ex.sets[j-1];return p?(p.cw!==''&&p.cw!=null?p.cw:lastW(ex,j-1)):''};
 function chgSets(n,d){const ex=S.lib[n];if(!ex)return;
 
-    if(d>0){const l=ex.sets[ex.sets.length-1]||{};ex.sets.push({ow:l.ow||'',or:l.ow?l.or||'':'',cw:'',cr:'',n:0,rw:'',rr:'',up:false});if(S.visit&&S.visit.snap&&S.visit.snap[n]){S.visit.snap[n].w.push('');S.visit.snap[n].r.push('')}save();if(!editing){const k=ex.sets.length;toast(ex.mob||isMob(n)?`${k} rounds of ${dn(n)}`:`Set ${k} added to ${dn(n)}. It stays in your plan.`)}return}
+    // a removed set with a Baseline or best comes back as it was when you add a set again (Remove last set used to lose Deadlift set 4's 285 × 8 for good)
+    if(d>0){const l=ex.sets[ex.sets.length-1]||{},rb=(ex.rmSets||[]).length&&ex.rmSets[ex.rmSets.length-1];if(rb&&rb.j===ex.sets.length){ex.sets.push(rb.s);ex.rmSets.pop();if(!ex.rmSets.length)delete ex.rmSets}else ex.sets.push({ow:l.ow||'',or:l.ow?l.or||'':'',cw:'',cr:'',n:0,rw:'',rr:'',up:false});if(S.visit&&S.visit.snap&&S.visit.snap[n]){S.visit.snap[n].w.push('');S.visit.snap[n].r.push('')}save();if(!editing){const k=ex.sets.length;toast(ex.mob||isMob(n)?`${k} rounds of ${dn(n)}`:`Set ${k} added to ${dn(n)}. It stays in your plan.`)}return}
     const j=ex.sets.length-1,v=S.visit;if(j<1)return;if(v&&((v.sets||{})[n]||{})[j]){toast('That set is logged. Hold its number to take it back first.');return}
-    ex.sets.pop();if(v&&v.snap&&v.snap[n]){v.snap[n].w.length=ex.sets.length;v.snap[n].r.length=ex.sets.length}save();if(!editing)toast(ex.mob||isMob(n)?`${ex.sets.length} round${ex.sets.length>1?'s':''} of ${dn(n)}`:`${dn(n)} is down to ${ex.sets.length} set${ex.sets.length>1?'s':''}.`);return}
+    const gone=ex.sets.pop(),kept=gone&&(gone.ow!==''&&gone.ow!=null||gone.rw!==''&&gone.rw!=null);if(kept){ex.rmSets=(ex.rmSets||[]).filter(x=>x.j>j).concat([{j,s:gone}]).slice(-6)}
+    if(v&&v.snap&&v.snap[n]){v.snap[n].w.length=ex.sets.length;v.snap[n].r.length=ex.sets.length}save();toast(ex.mob||isMob(n)?`${ex.sets.length} round${ex.sets.length>1?'s':''} of ${dn(n)}`:`${dn(n)} is down to ${ex.sets.length} set${ex.sets.length>1?'s':''}.${kept?` ＋ Add a set brings set ${j+1} back with its numbers.`:''}`);return}
 // ＋ Add a set / − Remove last set, on every exercise (workout, build-as-you-go and the plan editor)
 const setsRow=(ex,n)=>(ex.mob||isMob(n))&&!editing?'':`<div class="setsrow"><button class="btn sm setadd" data-act="gosadd" type="button" aria-label="Add a set to ${esc(dn(n))}">＋ Add a set</button>${ex.sets.length>1?`<button class="btn sm" data-act="gosrm" type="button" aria-label="Remove the last set of ${esc(dn(n))}">− Remove last set</button>`:''}</div>`;
 const origHtml=(ex,s)=>s.ow===''?'<i>—</i>':bwOK(ex)&&+s.ow<0?`<b>${esc(fmt(-s.ow))}</b><i>assist${s.or!==''?` × ${esc(s.or)}`:''}</i>`:`<b>${esc(bwOK(ex)?wTxt(ex,s.ow):+s.ow===0?'BW':s.ow)}</b>${s.or!==''?`<i>× ${esc(s.or)}</i>`:`<i>${ex.unit==='min'?(ex.wu==='lvl'?'level':'mph'):ex.wu==='assist lb'?'lb assist':'lb'}</i>`}`;
@@ -1680,7 +1682,7 @@ const goBuilding=(d=sel)=>goOn()&&!S.go.built[d];
 let goSearch=false;
 const exNames=()=>{const set=new Set(Object.keys(S.lib));if(EXDB&&EXDB.byId)Object.values(EXDB.byId).forEach(x=>set.add(x.n));return[...set].sort()};
 const goAddHtml=()=>{const has=S.plan[sel].ex.length>0;
-  const add=goSearch?`<div class="gosrch"><form id="goForm" autocomplete="off"><input id="goQ" type="text" enterkeyhint="done" placeholder="Search exercises, or type your own" aria-label="Search exercises or type a name"><button class="ico" id="goX" type="button" aria-label="Close search">×</button></form><div id="goRes" role="list">${goResHtml('')}</div></div>`
+  const add=goSearch?`<div class="gosrch"><form id="goForm" autocomplete="off"><input id="goQ" type="text" maxlength="60" enterkeyhint="done" placeholder="Search exercises, or type your own" aria-label="Search exercises or type a name"><button class="ico" id="goX" type="button" aria-label="Close search">×</button></form><div id="goRes" role="list">${goResHtml('')}</div></div>`
     :`<button class="btn goaddb" id="goAddBtn" type="button">＋ Add new</button>`;
   return add+`<div class="gofoot">${has?'<span></span>':`<button class="lnk" id="goRest" type="button">${FULL[sel]} is a rest day</button>`}${has?`<button class="btn pri" id="goFin" type="button">Finish ✓</button>`:''}</div>`+(goSearch?'<div class="gospace"></div>':'')};
 // Keep the exercise search box near the top of what's visible and size the results to the space above the keyboard
@@ -1720,7 +1722,7 @@ function renderDay(){document.documentElement.classList.remove('gotyping');Objec
         <label class="f"><input type="number" inputmode="decimal" step="2.5" data-k="ow" value="${esc(s.ow)}" aria-label="Set ${j+1} baseline ${ex.unit==='min'?(ex.wu==='lvl'?'level':'speed'):'weight'}"><span>${ex.unit==='min'?(ex.wu==='lvl'?'level':'mph'):ex.wu||'lb'}</span></label>
         <label class="f"><input type="number" inputmode="numeric" data-k="or" value="${esc(s.or)}" aria-label="Set ${j+1} baseline ${ex.unit||'reps'}"><span>${ex.unit||'reps'}</span></label></div>`).join('')}${setsRow(ex,n)}</div>`}).join('');
     const opts=Object.keys(S.lib).filter(n=>!p.ex.includes(n));
-    h+=`<form class="add" id="addEx"><input id="exName" list="libList" placeholder="Add a workout, e.g. Incline press" aria-label="Workout name" autocomplete="off"><button class="btn pri">Add</button></form>
+    h+=`<form class="add" id="addEx"><input id="exName" list="libList" maxlength="60" placeholder="Add a workout, e.g. Incline press" aria-label="Workout name" autocomplete="off"><button class="btn pri">Add</button></form>
       <datalist id="libList">${opts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button><button class="btn wide" id="browseProgs" type="button">⭐ Use a ready-made routine instead</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
@@ -1889,9 +1891,12 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   if(b.dataset.act==='plus'||b.dataset.act==='minus'){recordEx(exAt(+b.closest('.ex').dataset.i));const row=b.closest('[data-s]'),j=+row.dataset.s,ex=S.lib[exAt(+b.closest('.ex').dataset.i)],s=ex.sets[j],{n}=setInfo(ex,j);
     if(!n){toast('Not stuck right now');return}s.adj=Math.max(-n,(+s.adj||0)+(b.dataset.act==='plus'?1:-1));save();updateSet(row,s,ex,j);return}
   const ex=S.plan[sel].ex,i=+b.closest('.ex').dataset.i;
-  if(b.dataset.act==='del')ex.splice(i,1);
+  if(b.dataset.act==='del'){const nm=ex[i],k=sel+'|'+nm;   // one stray tap used to take a move off the day with no way back
+     if(exDelArm!==k){exDelArm=k;b.textContent='Remove?';b.style.cssText='width:auto;padding:0 10px;color:#ff7a84;font-size:13px;font-weight:700';b.setAttribute('aria-label',`Tap again to remove ${dn(nm)}`);setTimeout(()=>{if(exDelArm===k){exDelArm=null;renderDay()}},4000);return}
+     exDelArm=null;ex.splice(i,1);toast(`${dn(nm)} removed from ${FULL[sel]}. Its history is kept.`)}
   if(b.dataset.act==='up'&&i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];
   save();renderDays();renderDay()});
+let exDelArm=null;
 $('#day').addEventListener('submit',e=>{e.preventDefault();const inp=e.target.id==='goForm'?$('#goQ'):$('#exName');const raw=inp?inp.value.trim():'';if(!raw)return;addExName(raw)});
 $('#day').addEventListener('focusin',e=>{if(e.target.id==='goQ'){document.documentElement.classList.add('gotyping');goArm=true;goFitSoon(true,350);setTimeout(()=>{goArm=false},1200)}});
 $('#day').addEventListener('focusout',e=>{if(e.target.id==='goQ')document.documentElement.classList.remove('gotyping')});
@@ -2772,7 +2777,7 @@ function shRender(){const b=$('#shBody');let h='';
       <button class="btn pri wide" data-sh="add">${SH.treat&&!SH.swapFor?'See how it fits my day':SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':`↺ Swap it in for ${dayWord()}`):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button>${f.src==='off'?`<p class="note">From Open Food Facts. Double-check against the package label.</p>`:f.src==='fdc'?`<p class="note">From USDA FoodData Central${f.code?' (brand label data)':''}.</p>`:f.src==='fam'||f.src==='label'?`<p class="note">Added from the package label.</p>`:f.src==='base'?`<p class="note">Typical values for this food.</p>`:''}`}
   else if(SH.view==='label'){const L=SH.lab||{},val=k=>L[k]!=null?` value="${esc(L[k])}"`:'';h=`<button class="btn sm" data-sh="back">‹ Back</button>${L.read?`<p class="note" style="margin:10px 2px;color:var(--ok)">Read from your photo. Check the numbers against the label, then save.</p>`:SH.code&&SH.off?`<p class="note" style="margin:10px 2px">You're offline, so barcode ${esc(SH.code)} couldn't be looked up. Try again when you're connected, or snap the Nutrition Facts label.</p>`:SH.code?`<p class="note" style="margin:10px 2px">Barcode ${esc(SH.code)} isn't in the databases yet. Snap the Nutrition Facts label, or type it in once. It's saved${typeof AC!=='undefined'&&AC&&AC.token?' for your whole family':''} for next time.</p>`:`<p class="note" style="margin:10px 2px">Snap the Nutrition Facts label and FORM fills this in for you.</p>`}
       <label class="btn wide pri" style="display:flex;align-items:center;justify-content:center;margin-bottom:10px">${SH.reading?'Reading the label…':'📷 Photo of Nutrition Facts'}<input id="shLabPhoto" type="file" accept="image/*" capture="environment" hidden></label>
-      <form id="shLab"><input class="txt" name="n" placeholder="Food name" aria-label="Food name" required${val('n')}><input class="txt" name="b" placeholder="Brand (optional)" style="margin-top:8px"${val('b')}><input class="txt" name="sv" placeholder="Serving size as printed, e.g. 1 bun or 3 slices" style="margin-top:8px"${val('sv')}><p class="note" style="margin:4px 2px 0;color:var(--mute)">With the serving size, you can log it per bun, slice or piece and use Qty in your plan.</p>
+      <form id="shLab"><input class="txt" name="n" placeholder="Food name" aria-label="Food name" maxlength="80" required${val('n')}><input class="txt" name="b" maxlength="60" placeholder="Brand (optional)" style="margin-top:8px"${val('b')}><input class="txt" name="sv" maxlength="60" placeholder="Serving size as printed, e.g. 1 bun or 3 slices" style="margin-top:8px"${val('sv')}><p class="note" style="margin:4px 2px 0;color:var(--mute)">With the serving size, you can log it per bun, slice or piece and use Qty in your plan.</p>
       <div class="xg">${[['g','Serving (g)'],['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label class="lf"><small>${l}</small><input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}"${k==='cal'?' required':''}${val(k)}></label>`).join('')}</div>
       <button class="btn wide">Save food</button></form>`}
   else if(SH.view==='treat'){const t=SH.tp,sel=t.pick>=0?t.opts[t.pick]:null,end=sel?sel.t:t.tot,fits=['cal','p','c','f'].every(k=>Math.abs(end[k]-t.g[k])<=OTOL[k]);
@@ -2837,7 +2842,7 @@ function shRender(){const b=$('#shBody');let h='';
   else if(SH.view==='bal'){h=balHtml()}
   else if(SH.view==='mbstart'){h=mbStartHtml()}
   else if(SH.view==='mb'){h=mbHtml()}
-  else if(SH.view==='manual'){h=`<button class="btn sm" data-sh="back">‹ Back</button><form id="shMan" style="margin-top:10px"><input class="txt" name="n" placeholder="Food name" aria-label="Food name" value="${esc(SH.q)}" required>
+  else if(SH.view==='manual'){h=`<button class="btn sm" data-sh="back">‹ Back</button><form id="shMan" style="margin-top:10px"><input class="txt" name="n" placeholder="Food name" aria-label="Food name" maxlength="80" value="${esc(SH.q)}" required>
       <div class="xg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}">`).join('')}</div>
       <button class="btn pri wide">${SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':`↺ Swap it in for ${dayWord()}`):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button></form><p class="note">It's saved to your recent foods for next time.</p>`}
   if(SH.brandFor&&SH.view!=='scan')h=`<p class="note" style="margin:0 2px 12px;color:var(--ink)">📷 Pick or scan the brand you buy for <b>${esc(SH.brandFor.n.split(',')[0])}</b>. Its label macros replace the plan's, same amount.</p>`+h;
@@ -3351,7 +3356,7 @@ function shopHtml(p){const s=p.shop,d=s.days,st=SK(),sams=M.store==='sams';
     <a class="btn wide" href="${st.cart}" target="_blank" rel="noopener">Open ${esc(st.nm)} cart</a></div><div class="meal">`);
   h+=sl.map(x=>{const on=s.done[x.key],w=wmRow(s,x.key,x.n,x);return`<div class="fi${on?' on done':''}" data-shop="${esc(x.key)}"><button class="chk" data-act="shop" aria-pressed="${!!on}" aria-label="Got ${esc(shopDisp(x.n))}">✓</button><div class="fn"><b>${esc(shopDisp(x.n))}</b>${(()=>{const l=wmGet(s,x.key,x.n)||Object.values(STORES).map(st=>linkAt(st,s,x.key,x.n)).find(Boolean);const b=l&&wmGet(s,x.key,x.n)&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,pns=b&&(b.parts.length>1||!b.parts[0].main)?[...new Set(b.parts.map(p=>p.pn).filter(Boolean))]:null;return pns&&pns.length?`<small style="display:block">🛒 ${pns.map(esc).join(' + ')}</small>`:l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>${esc(qty(x))}${w.tag}${(()=>{const l=wmGet(s,x.key,x.n),b=l&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null,mx=b&&(b.parts.length>1||!b.parts[0].main),pu=mx?null:upOf(x),c=bc(x);return c==null?'':`${pu==null?'':` · ${upMoney(pu)}/${esc(uw(x))}`} · <b>${money(c)}</b>`})()}</small>${shopWhy(s,x,d)}</div><button class="ico swb" data-act="shopswap" aria-label="Swap ${esc(x.n)} in your plan">⇄</button>${w.btns}</div>${w.form}`}).join('');
   h+=s.extra.map(x=>{const w=wmRow(s,'x:'+x.id,x.n);return`<div class="fi${x.done?' on done':''}" data-sx="${x.id}"><button class="chk" data-act="shopx" aria-pressed="${!!x.done}" aria-label="Got ${esc(x.n)}">✓</button><div class="fn"><b>${esc(x.n)}</b>${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&l.pn?`<small style="display:block">🛒 ${esc(l.pn)}</small>`:''})()}<small>Added by you${w.tag}${(()=>{const l=wmGet(s,'x:'+x.id,x.n);return l&&+l.pr>0?` · <b>${money(l.pr*(l.qty||1))}</b>`:''})()}</small></div>${w.btns}<button class="ico" data-act="delsx" aria-label="Remove ${esc(x.n)}">×</button></div>${w.form}`}).join('');
-  h+=`<form class="add" id="sForm"><input name="n" placeholder="Add an item" aria-label="Shopping item"><button class="btn pri">Add</button></form></div>
+  h+=`<form class="add" id="sForm"><input name="n" placeholder="Add an item" aria-label="Shopping item" maxlength="80"><button class="btn pri">Add</button></form></div>
     <button class="btn wide" data-act="shopreset">Uncheck everything</button><p class="note">Amounts are the plan's daily portions times the number of days, rounded up to whole packages (cartons, loaves, bags) when the store gets ×N. The list total is what those packages cost; plan per day is what you eat. Meat, rice and oats are listed as raw or dry weight, even if you weigh them cooked.</p>`;
   return h;
 }
@@ -3475,9 +3480,9 @@ function editHtml(p){const t=addUp(allItems(p)),L={cal:'Cal',p:'Protein',c:'Carb
     <label class="lbl">Daily goals</label><div class="eg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label><small>${l}</small><input type="number" inputmode="decimal" step="any" data-gk="${k}" value="${esc(p.goal[k])}"></label>`).join('')}</div>
     <div id="pTaste">${tasteHtml(p)}</div>
     <div class="row" style="justify-content:space-between"><span class="note" id="pTot">Plan adds up to ${macLine(planShownTot(p))}</span><button class="btn sm" data-act="usetotals">Use as goals</button></div><div id="pGap">${planGapHtml(p,t)}</div>`;
-  h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="btog" aria-pressed="${!!m.bt}" aria-label="${m.bt?'Stop batch portions for':'Batch-cook'} ${esc(m.n)}" title="Batch-cooked">🥘</button><button class="ico" data-act="mswap" aria-label="Swap ${esc(m.n)} for another meal" title="Swap meal">⇄</button><button class="ico${mealDelArm===m.id?' arm':''}" data-act="delmeal" aria-label="${mealDelArm===m.id?'Tap again to delete':'Delete'} ${esc(m.n)}"${mealDelArm===m.id?' style="width:auto;padding:0 10px;color:#ff7a84;font-size:13px;font-weight:700"':''}>${mealDelArm===m.id?'Delete?':'×'}</button></div><div data-mt>${m.items.length?mealTotHtml(mealShownTot(m)):''}</div>
+  h+=p.meals.map((m,mi)=>`<div class="meal" data-mi="${mi}"><div class="mh"><input class="txt" data-mk="n" maxlength="40" value="${esc(m.n)}" aria-label="Meal name"><button class="ico" data-act="btog" aria-pressed="${!!m.bt}" aria-label="${m.bt?'Stop batch portions for':'Batch-cook'} ${esc(m.n)}" title="Batch-cooked">🥘</button><button class="ico" data-act="mswap" aria-label="Swap ${esc(m.n)} for another meal" title="Swap meal">⇄</button><button class="ico${mealDelArm===m.id?' arm':''}" data-act="delmeal" aria-label="${mealDelArm===m.id?'Tap again to delete':'Delete'} ${esc(m.n)}"${mealDelArm===m.id?' style="width:auto;padding:0 10px;color:#ff7a84;font-size:13px;font-weight:700"':''}>${mealDelArm===m.id?'Delete?':'×'}</button></div><div data-mt>${m.items.length?mealTotHtml(mealShownTot(m)):''}</div>
     ${m.items.map((x,ii)=>`<div class="efood" data-ii="${ii}"><div class="eg">
-      <label class="w4"><small>Food</small><input data-ik="n" value="${esc(x.n)}" placeholder="e.g. Chicken breast"></label>
+      <label class="w4"><small>Food</small><input data-ik="n" maxlength="80" value="${esc(x.n)}" placeholder="e.g. Chicken breast"></label>
       <label class="w2"><small>Amount</small><input type="number" inputmode="decimal" step="any" data-ik="q" value="${esc(x.q)}"></label>
       <label class="w2"><small>Unit (g, slice, bun…)</small><input data-ik="u" value="${esc(x.u)}"></label>
       ${['cal','p','c','f'].map(k=>`<label><small>${L[k]}</small><input type="number" inputmode="decimal" step="any" data-ik="${k}" value="${esc(x[k])}"></label>`).join('')}
@@ -4788,7 +4793,9 @@ $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el
     toast(okW&&okA?'Weight and waist logged':okW?'Weight logged':'Waist logged');checkGain();msave();renderMeals();renderBody();return}
   const n=el.n.value.trim();if(!n)return;
   if(f.id==='xForm'){const v=k=>+el[k].value||0;rec().extras.push({id:uid(),n,cal:v('cal'),p:v('p'),c:v('c'),f:v('f')});toast('Added '+n)}
-  if(f.id==='sForm')curPlan().shop.extra.push({id:uid(),n,done:false});
+  if(f.id==='sForm'){const p=curPlan(),k=x=>String(x||'').toLowerCase().replace(/\s*\(.*$/,'').replace(/[^a-z0-9]+/g,' ').trim(),nk=k(n);
+    if(p.shop.extra.some(x=>k(x.n)===nk)||allItems(p).some(x=>k(x.n)===nk||k(String(x.n).split(',')[0])===nk)){toast(`${n} is already on your list`);return}   // typing it twice used to list it twice
+    p.shop.extra.push({id:uid(),n,done:false})}
   msave();renderMeals()});
 
 // ---------- exercise library (free-exercise-db, public domain): how-to frames, muscles, rep targets ----------
@@ -4889,7 +4896,9 @@ function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n
       sug=pool.map(o=>{const h=hay(o);return{...o,s:h.includes(q)?99:w.filter(t=>h.includes(t)).length}}).filter(o=>o.s>=need).sort((a,b)=>b.s-a.s||b.t-a.t||a.x.n.length-b.x.n.length).slice(0,30)}
     else{// same kind of lift first (a box jump or a log press isn't a backup for a hack squat), then the same equipment
       const odd=o=>['plyometrics','strongman','olympic weightlifting'].includes(o.x.ct)&&!(base&&base.ct===o.x.ct),same=o=>base&&o.x.eq===base.eq?0:1;
-      const by=t=>pool.filter(o=>o.t===t&&!odd(o)).sort((a,b)=>same(a)-same(b)||EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
+      // moves already in today's workout aren't backups (Leg Press was offered for Hack Squat on a day that already has Leg Press)
+      const tdy=(()=>{try{return shownList().filter(n=>n!==main)}catch(e){return[]}})(),tId=new Set(tdy.map(n=>(S.lib[n]&&S.lib[n].db)||matchEx(n)).filter(Boolean)),tNm=new Set(tdy.map(n=>norm(n)));
+      const by=t=>pool.filter(o=>o.t===t&&!odd(o)&&!tId.has(o.x.id)&&!tNm.has(norm(o.x.n))).sort((a,b)=>same(a)-same(b)||EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
   return`${saved.length?`<span class="cap" style="margin:4px 0">Your backups</span>${savedHtml}`:''}
     <span class="cap" style="margin:14px 0 4px">${base?`Works the same muscles: ${esc(base.pm.map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
     <input id="swQ" class="txt" type="search" placeholder="Search any exercise" aria-label="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
@@ -5067,7 +5076,9 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='swap'||a==='swapperm'){HX.swapPerm=a==='swapperm';HX.view='swap';HX.q='';hxRender();loadEx().then(()=>{if(HX.view==='swap')hxRender()}).catch(()=>{});return}
   if(a==='backact'){HX.view='actions';hxRender();return}
   if(a==='ren1'){HX.view='rename';hxRender();setTimeout(()=>{const x=$('#exRen');x&&(x.focus(),x.select())},60);return}
-  if(a==='rensv'||a==='renrs'){const n=HX.name,v=a==='renrs'?'':($('#exRen').value||'').trim().slice(0,40);S.disp=S.disp||{};if(!v||v===n)delete S.disp[n];else S.disp[n]=v;save();closeHow();renderDay();renderProgress();toast(v&&v!==n?`Renamed to ${v}`:`Back to ${dn(n)}`);return}
+  if(a==='rensv'||a==='renrs'){const n=HX.name,v=a==='renrs'?'':($('#exRen').value||'').trim().replace(/\s+/g,' ').slice(0,40);
+    if(v&&v.toLowerCase()!==n.toLowerCase()&&Object.keys(S.lib).some(k=>k!==n&&(k.toLowerCase()===v.toLowerCase()||dn(k).toLowerCase()===v.toLowerCase()))){toast(`${v} is already one of your exercises. Pick another name.`);return}   // two moves called Leg Press can't be told apart in Progress or the plan
+    S.disp=S.disp||{};if(!v||v===n)delete S.disp[n];else S.disp[n]=v;save();closeHow();renderDay();renderProgress();toast(v&&v!==n?`Renamed to ${v}`:`Back to ${dn(n)}`);return}
   if(a==='offok'){if(!S.visit||S.visit.day!==sel)startVisit();S.visit.ok=true;save();closeHow();if(HX.refocus){const r=HX.refocus,n=exAt(r.i),ex=S.lib[n];if(ex&&!(S.tips||{}).base&&!ex.log.length&&ex.sets.some(s=>s.ow==='')){HX.view='baseinfo';HX.name=n;openHX();return}}refocus();return}
   if(a==='fixday'){startFix(lastDate(sel));closeHow();renderDay();refocus();return}
   if(a==='baseok'){(S.tips=S.tips||{}).base=1;S.tips.log=1;save();closeHow();renderDay();refocus();return}
