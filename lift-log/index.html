@@ -3280,7 +3280,7 @@ function recWeight(p,m,d,F){const bat=/pancake|waffle|crepe|muffin|batter/i.test
   const bt=m.bt&&+m.bt.g>0&&+m.bt.n>0?m.bt:null,bk=m.bt&&+m.bt.n>0&&F?batchDay(m,F):1,cg=bt?bt.g*bk/bt.n:0;
   let main=0,top=[],sd=[],miss=[];m.items.forEach(x=>{const g0=itemG({...x,q:buyQ(x)}),g=g0==null?null:g0*bk;if(g==null){miss.push(x.n.split(',')[0]);return}if(x.side)sd.push([x.n.split(',')[0],g]);else if(bat&&REC_TOP.test(x.n))top.push([x.n.split(',')[0],g]);else main+=g});
   if(!(main>0))return'';const lb=g=>g>=454?` (${fmt(g/453.6)} lb)`:'';
-  let h=`<p style="margin:6px 0 2px">⚖️ <b>Your daily portion: about ${r(main)} g${bat?' batter':raw?'':' uncooked'}</b>${d>1?` · ${r(main*d)} g${lb(main*d)} for ${d} days`:''}</p>`;
+  let h=`<p style="margin:6px 0 2px">⚖️ <b>Your daily portion: about ${r(main)} g${bat?' batter':raw?'':' uncooked'}</b>${d>1?` · ${fmt(Math.round(main/5)*5*d)} g${lb(Math.round(main/5)*5*d)} for ${d} days`:''}</p>`;   // the daily number × days, so it multiplies out (755 × 14 = 10,570, not 10,555)
   if(top.length)h+=`<p class="note" style="margin:0 0 2px">Plus toppings: ${top.map(([n,g])=>`${esc(n)} ${fmt(Math.round(g))} g`).join(', ')} a day.</p>`;
   if(sd.length)h+=`<p class="note" style="margin:0 0 2px">Plus on the side: ${sd.map(([n,g])=>`${esc(n)} ${fmt(Math.round(g))} g`).join(', ')} a day (not part of the recipe).</p>`;
   if(miss.length)h+=`<p class="note" style="margin:0 0 2px">Not counted in the weight: ${esc(miss.join(', '))}.</p>`;
@@ -4561,7 +4561,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,st=t.closest('[data-sr
   if(a==='save'){const ln=v=>v.split('\n').map(s=>s.trim()).filter(Boolean);srEdit=null;
     srPut(id,{n:$('#srN').value.trim()||it.n,ing:ln($('#srI').value),steps:ln($('#srS').value),notes:$('#srO').value.trim(),t:$('#srT').value.trim()});renderMeals();toast('Recipe saved');return}
   if(a==='photo'){srPick(false,async files=>{if(!files[0])return;toast('Saving photo…');const photo=await srShrink(files[0],1400);await srPut(id,{photo});toast('Photo updated')});return}
-  if(a==='del'){if(srDel!==id){srDel=id;renderMeals();return}srDel=null;SR.list=SR.list.filter(x=>x.id!==id);srSave();srOpen=null;renderMeals();
+  if(a==='del'){if(srDel!==id){srDel=id;renderMeals();setTimeout(()=>{if(srDel===id){srDel=null;renderMeals()}},4000);return}srDel=null;SR.list=SR.list.filter(x=>x.id!==id);srSave();srOpen=null;renderMeals();
     api('srec/'+id,{method:'DELETE'}).then(()=>toast('Recipe deleted'),er=>{toast(er.message||'Couldn’t delete');srLoad(true)});return}});
 $('#meals').addEventListener('change',e=>{const n=e.target.closest('[data-srnote]');if(n)srPut(n.dataset.srnote,{mynote:n.value.trim()},true)});
 function srPick(multi,cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multi;i.style.display='none';document.body.appendChild(i);
@@ -4676,7 +4676,7 @@ $('#meals').addEventListener('click',e=>{const t=e.target,p=curPlan();if(goalKey
     case'delfood':{const L=p.meals[+t.closest('[data-mi]').dataset.mi].items,ii=+t.closest('[data-ii]').dataset.ii,x=L[ii];if(!x)break;   // one stray tap removed a food (and its macros) with no way back
       if(String(x.n||'').trim()&&mealDelArm!=='f:'+x.id){mealDelArm='f:'+x.id;setTimeout(()=>{if(mealDelArm==='f:'+x.id){mealDelArm=null;renderMeals()}},4000);break}
       mealDelArm=null;L.splice(ii,1);if(String(x.n||'').trim())toast(`Removed ${x.n.split(',')[0]}`);break}
-    case'delplan':if(!delArm){delArm=true;break}
+    case'delplan':if(!delArm){delArm=true;setTimeout(()=>{if(delArm){delArm=false;renderMeals()}},4000);break}   // the armed button used to stay armed for good, so one tap much later deleted the plan
       M.plans=M.plans.filter(x=>x.id!==p.id);M.active=M.plans[0].id;Object.values(M.days).forEach(d=>{if(d.plan===p.id)d.plan=M.active});delArm=false;mEdit=false;toast('Plan deleted');break;
     case'doneedit':mEdit=false;delete M.goalUndo;dropBlank(p);break;
     case'balance':M.balance=!M.balance;break;
@@ -4860,7 +4860,9 @@ function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n
     if(q){// match word by word so extra words ("with twist") still find the close ones; best word overlap first
       const w=swWords(q),need=Math.max(1,Math.ceil(w.length/2)),hay=o=>norm(o.x.n+' '+o.x.pm.join(' ')+' '+o.x.eq+' '+(aliasTxt()[o.x.id]||''));
       sug=pool.map(o=>{const h=hay(o);return{...o,s:h.includes(q)?99:w.filter(t=>h.includes(t)).length}}).filter(o=>o.s>=need).sort((a,b)=>b.s-a.s||b.t-a.t||a.x.n.length-b.x.n.length).slice(0,30)}
-    else{const by=t=>pool.filter(o=>o.t===t).sort((a,b)=>EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
+    else{// same kind of lift first (a box jump or a log press isn't a backup for a hack squat), then the same equipment
+      const odd=o=>['plyometrics','strongman','olympic weightlifting'].includes(o.x.ct)&&!(base&&base.ct===o.x.ct),same=o=>base&&o.x.eq===base.eq?0:1;
+      const by=t=>pool.filter(o=>o.t===t&&!odd(o)).sort((a,b)=>same(a)-same(b)||EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
   return`${saved.length?`<span class="cap" style="margin:4px 0">Your backups</span>${savedHtml}`:''}
     <span class="cap" style="margin:14px 0 4px">${base?`Works the same muscles: ${esc(base.pm.map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
     <input id="swQ" class="txt" type="search" placeholder="Search any exercise" aria-label="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
@@ -4884,7 +4886,7 @@ function makeMain(alt){const m=mainOf(alt);if(!m)return null;const A=S.lib[alt],
   A.alts=[...new Set([m,...(Mn.alts||[]).filter(x=>x!==alt),...(A.alts||[])])].filter(x=>x!==alt&&S.lib[x]);Mn.alts=[];
   if(!A.sec&&Mn.sec)A.sec=Mn.sec;delete S.swap.map[m];save();return m}
 function undoSwap(alt){const m=mainOf(alt);if(!m)return;if(S.visit&&S.visit.day===sel){commitEx(alt);if(S.visit.cur===alt)S.visit.cur=null}delete S.swap.map[m];if(S.visit)S.visit.snap[m]=vals(S.lib[m]);save()}
-function closeHow(){if(HX.view==='keep'&&pendKeep){keepPrimary();toast('Old plan kept under Your plans.')}$('#howto').hidden=true;document.body.style.overflow='';if(typeof renderHome==='function')renderHome();if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
+function closeHow(){HX.uArm=null;if(HX.view==='keep'&&pendKeep){keepPrimary();toast('Old plan kept under Your plans.')}$('#howto').hidden=true;document.body.style.overflow='';if(typeof renderHome==='function')renderHome();if(HX.first){HX.first=false;setTimeout(()=>openTour(0),350)}}
 const EMUS={chest:'pectorals',back:'lats',shoulders:'delts',biceps:'biceps',triceps:'triceps',quadriceps:'quads',hamstrings:'hamstrings',glutes:'glutes',calves:'calves',abdominals:'abs'};
 let _alT=null;const aliasTxt=()=>_alT||(_alT=Object.entries(ALIAS).reduce((o,[k,id])=>{o[id]=(o[id]||'')+' '+k;return o},{}));
 async function runBrowse(){const q=HX.q.trim(),m=HX.mus;if(!q&&!m){HX.list=[];browseRefresh();return}const w=norm(q).split(' ').filter(Boolean);
@@ -5044,10 +5046,10 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='baseok'){(S.tips=S.tips||{}).base=1;S.tips.log=1;save();closeHow();renderDay();refocus();return}
   if(a==='u1'){const n=HX.name,c=undoOne(n,b.dataset.k);if(c){liveLog(n);unliveIfSame(n);save();renderDay();renderProgress();toast(`Undone: ${c.label.toLowerCase()}`)}if(!hasUndo(n)){closeHow();return}hxRender();return}
   if(a==='uall'){const n=HX.name;changesOf(n).filter(c=>!c.session).forEach(c=>undoOne(n,c.key));unmarkUndone(n,true);unliveIfSame(n);save();renderDay();renderProgress();toast("Today's changes undone");if(!hasUndo(n)){closeHow();return}hxRender();return}
-  if(a==='urm'){const i=+b.dataset.i;if(HX.uArm!==i){HX.uArm=i;hxRender();return}HX.uArm=null;const n=HX.name;rmSess(n,i);save();renderDay();renderProgress();toast('Session removed. Your stats are updated.');if(!hasUndo(n)){closeHow();return}hxRender();return}
+  if(a==='urm'){const i=+b.dataset.i;if(HX.uArm!==i){HX.uArm=i;hxRender();setTimeout(()=>{if(HX.uArm===i){HX.uArm=null;if(!$('#howto').hidden)hxRender()}},4000);return}HX.uArm=null;const n=HX.name;rmSess(n,i);save();renderDay();renderProgress();toast('Session removed. Your stats are updated.');if(!hasUndo(n)){closeHow();return}hxRender();return}
   if(a==='uday'){HX.view='uday';HX.uArm=null;hxRender();return}
   if(a==='uback'){HX.view='undo';HX.uArm=null;hxRender();return}
-  if(a==='udrm'){const d=b.dataset.d;if(HX.uArm!==d){HX.uArm=d;hxRender();return}HX.uArm=null;const v=S.visit;let k=0;Object.keys(S.lib).forEach(n=>{const ex=S.lib[n];for(let i=ex.log.length-1;i>=0;i--){const x=ex.log[i];if(x.date===d&&!isLive(x,v)){rmSess(n,i);k++}}});save();renderDay();renderProgress();toast(`Removed ${k} session${k===1?'':'s'}. Your stats are updated.`);hxRender();return}
+  if(a==='udrm'){const d=b.dataset.d;if(HX.uArm!==d){HX.uArm=d;hxRender();setTimeout(()=>{if(HX.uArm===d){HX.uArm=null;if(!$('#howto').hidden)hxRender()}},4000);return}HX.uArm=null;const v=S.visit;let k=0;Object.keys(S.lib).forEach(n=>{const ex=S.lib[n];for(let i=ex.log.length-1;i>=0;i--){const x=ex.log[i];if(x.date===d&&!isLive(x,v)){rmSess(n,i);k++}}});save();renderDay();renderProgress();toast(`Removed ${k} session${k===1?'':'s'}. Your stats are updated.`);hxRender();return}
   if(a==='dswap'){HX.view='dswap';HX.dsw=[];hxRender();return}
   if(a==='dswp'){const d=b.dataset.d,P=HX.dsw||(HX.dsw=[]);HX.dsw=P.includes(d)?P.filter(x=>x!==d):[...P,d].slice(-2);hxRender();return}
   if(a==='dswgo'){const [x,y]=HX.dsw,perm=b.dataset.p==='1';swapDays(x,y,perm);closeHow();renderDays();renderDay();renderProgress();toast(`${FULL[x]} ⇄ ${FULL[y]} ${perm?'from now on':'this week'}`);return}
@@ -5593,7 +5595,7 @@ function drawBody(){bsvg.setAttribute('aria-label',HASGOAL?`Body weight versus g
     (sm.length>1?`<polyline points="${sm.map(x=>`${X(x.date).toFixed(1)},${Y(x.w).toFixed(1)}`).join(' ')}" fill="none" stroke="#5fd38a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`:'')+
     `<text x="${p.l}" y="${H-6}" font-size="11" fill="currentColor" opacity=".55">${esc(nice(d0))}</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${esc(d1===GOALDATE?goalDateTxt():nice(d1))}</text>`}
 new ResizeObserver(drawBody).observe(bsvg);
-$('#v-body').addEventListener('click',e=>{const bd=e.target.closest('[data-act=bwdel]');if(bd){const d=bd.dataset.date;if(bwDelArm!==d){bwDelArm=d;renderBody();return}bwDelArm=null;S.bw=S.bw.filter(x=>x.date!==d);save();renderBody();renderHome();renderMeals();toast('Weigh-in removed');return}if(e.target.closest('[data-act=setgoal]')){openProfile();setTimeout(()=>{const g=$('#pfGW');if(g){g.scrollIntoView({block:'center'});g.focus()}},200);return}const sb=e.target.closest('[data-act=sok],[data-act=sno]');if(sb){sb.dataset.act==='sok'?approveSug():declineSug();renderBody();renderMeals();return}
+$('#v-body').addEventListener('click',e=>{const bd=e.target.closest('[data-act=bwdel]');if(bd){const d=bd.dataset.date;if(bwDelArm!==d){bwDelArm=d;renderBody();setTimeout(()=>{if(bwDelArm===d){bwDelArm=null;renderBody()}},4000);return}bwDelArm=null;S.bw=S.bw.filter(x=>x.date!==d);save();renderBody();renderHome();renderMeals();toast('Weigh-in removed');return}if(e.target.closest('[data-act=setgoal]')){openProfile();setTimeout(()=>{const g=$('#pfGW');if(g){g.scrollIntoView({block:'center'});g.focus()}},200);return}const sb=e.target.closest('[data-act=sok],[data-act=sno]');if(sb){sb.dataset.act==='sok'?approveSug():declineSug();renderBody();renderMeals();return}
   const r=e.target.closest('[data-r]');if(!r)return;bRange=r.dataset.r;document.querySelectorAll('#v-body [data-r]').forEach(x=>x.setAttribute('aria-pressed',x===r));drawBody()});
 // a weigh-in far from the last one (182.8 typed as 128.2) asks for a second tap before it goes into the 7-day average and the coach
 let bwSureV=null;function bwSure(v){const b=bwSorted().filter(x=>x.date!==todayIso),l=b[b.length-1];if(!l||Math.abs(v-l.w)<=Math.max(8,l.w*0.05)||bwSureV===v){bwSureV=null;return true}
