@@ -755,7 +755,9 @@ const LINES={start:['You got this.','Let\'s get after it.','Time to work.','One 
 const nm=()=>((S.profile&&S.profile.name)||'').trim().split(/\s+/)[0]||'';
 // adds the user's first name to the mascot's line: "Good job, Dawson!"
 const withName=m=>{const n=nm();if(!n||m.includes(n))return m;const p=(m.match(/[.!?]$/)||['!'])[0];return m.replace(/[.!?]$/,'')+`, ${n}${p}`};
-const restLine=()=>withName(dayPick(LINES.rest,'rest'));
+// "Good job" / "You earned it" only after a workout in the last week (it praised a rest day after 9 days off)
+const restLine=()=>{const d=new Date(today);d.setDate(d.getDate()-7);const w0=iso(d),rec=Object.values(S.lib||{}).some(x=>(x&&x.log||[]).some(l=>l&&l.date>=w0&&l.date<=todayIso&&(l.w||[]).some(v=>v!==''&&v!=null)));
+  return withName(dayPick(rec?LINES.rest:['Recovery builds muscle.','Rest today. Next workout, let’s go!'],'rest'))};
 // Each coach has its own picture for every mood. The bear is the main mascot (key "m", so everyone who had the old default gets him).
 // Ronald Thrump is the original person art; he only has a flex and a rest picture, so his other moods use the flex one.
 // Female coach art goes in as mascot-f.png and mascot-f-rest.png; set ready:true once it's in.
@@ -1729,7 +1731,7 @@ function renderDay(){document.documentElement.classList.remove('gotyping');Objec
     const shown=shownList(),GB=goBuilding();if(!GB){const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=sel===todayKey&&(()=>{try{return todayAllDone()}catch(e){return false}})()?mascotCard(dayPick(LINES.done,sel),'victory'):stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}   // once today's workout is all logged, the coach says so instead of "You got this"
     const AR=arrange(),cfg=dayCfg(sel),fmtM=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
-    if(!GB)h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button><button class="chipb" id="ordBtn">↕ Order</button><button class="chipb${BUD?' on':''}" id="budBtn">👥 ${BUD&&BUD.partner?esc(BUD.partner):'Partner'}</button></div>`;
+    if(!GB)h+=`<div class="sesbar"><button class="chipb" id="durBtn">⏱ ${!AR.mins?'Workout length':cfg.min&&cfg.all!==todayIso?`${fmtM(AR.mins)} of ${fmtM(cfg.min)}`:`About ${fmtM(AR.mins)}`} ▾</button><button class="chipb${cfg.ss?' on':''}" id="ssBtn" aria-pressed="${!!cfg.ss}">⇄ Supersets ${cfg.ss?'on':'off'}</button><button class="chipb${S.showAll?' on':''}" id="allBtn" aria-pressed="${!!S.showAll}">${S.showAll?'☰ Showing all':'☰ Show all'}</button><button class="chipb" id="ordBtn">↕ Order</button><button class="chipb${BUD?' on':''}" id="budBtn">👥 ${BUD&&BUD.partner?esc(BUD.partner):'Partner'}</button></div>`;
     if(AR.fill.length&&!GB)h+=`<p class="note" style="margin:0 2px 12px">Added ${AR.fill.length} move${AR.fill.length>1?'s':''} to fill ${fmtM(cfg.min)}, picked for the muscles that need it this week and kept off what you train tomorrow.${Object.keys(cfg.skip||{}).length||(cfg.freeze&&cfg.freeze.date===todayIso)?` <button class="lnk" id="unskip">Reset removed moves</button>`:''}</p>`;
     if(AR.cut.length&&!GB)h+=`<p class="note" style="margin:0 2px 12px">To fit ${fmtM(cfg.min)}, skipping ${AR.cut.map(n=>esc(dn(n))).join(', ')}. <button class="lnk" id="cutAll">Show all</button></p>`;
     if(BUD&&sel===todayKey)h+=`<p class="note" style="margin:0 2px 10px">👥 ${BUD.partner?`Training with <b>${esc(BUD.partner)}</b>. When they finish a set, you'll see how to change the plates.`:`Waiting for your partner to enter code <b>${esc(BUD.code)}</b>.`} <button class="lnk" id="budBtn2">Manage</button></p>`;
@@ -2102,7 +2104,7 @@ function waistFlag(){const w=[...M.gain.waist].sort((a,c)=>a.date<c.date?-1:1);i
   if(M.gain.last&&L.date<=M.gain.last.date)return null;const d=new Date(today);d.setDate(d.getDate()-56);const F=w.find(x=>x.date>=iso(d)&&x!==L)||w[w.length-2];
   const dW=(wAt(L.date)||0)-(wAt(F.date)||0),dIn=L.in-F.in;return dW>=3&&dIn/dW*10>1?{dIn,dW}:null}
 function decide(t){if(t.rate==null)return null;const W=t.avg;
-  if(HASGOAL&&!M.gain.maint&&W>=GOALW)return{dc:-60,maint:true,why:`You reached ${GOALW} lb. Dropped about 250 calories, mostly carbs, to hold your weight`};
+  if(HASGOAL&&!M.gain.maint&&W>=GOALW)return{dc:-60,maint:true,why:`You reached ${GOALW} lb. About 250 fewer calories, mostly carbs, will hold your weight there`};
   if(M.gain.maint){if(t.rate>0.2)return{dc:-25,why:'Weight creeping up at maintenance'};if(t.rate<-0.2)return{dc:25,why:'Weight slipping at maintenance'};return{dc:0,why:'Holding steady'}}
   const wf=waistFlag();if(wf)return{dc:-25,why:`Waist up ${fmt(wf.dIn)} in over ${fmt(wf.dW)} lb, more than 1 in per 10 lb`};
   if(t.rate<LOW)return{dc:30,why:t.rate<0?`Losing ${rateTxt(-t.rate)} lb/week instead of gaining ${LOW}–${HIGH}`:`Gaining ${rateTxt(t.rate)} lb/week, under ${LOW}`};
@@ -2221,7 +2223,7 @@ function checkGain(){}  // changes are never applied automatically; see pending(
 // a suggested change waiting for approval: 185 reached > new 5-lb milestone (+100 cal) > 2-week rate check
 function pending(){if(S.sample||!coachOn())return null;const t=trend(),W=t.avg,g=M.gain;if(W==null)return null;
   if(g.snooze&&dayN(g.snooze)>-14)return null;
-  if(HASGOAL&&!g.maint&&W>=GOALW)return{kind:'goal',dc:-60,maint:true,why:`You reached ${GOALW} lb. Dropped about 250 calories, mostly carbs, to hold your weight`};
+  if(HASGOAL&&!g.maint&&W>=GOALW)return{kind:'goal',dc:-60,maint:true,why:`You reached ${GOALW} lb. About 250 fewer calories, mostly carbs, will hold your weight there`};
   if(g.mile==null){g.mile=Math.floor(W/5)*5;msave()}
   const ad=adaptive(t),mileHit=!g.maint&&W>=g.mile+5,m5=Math.floor(W/5)*5;
   if(!g.maint&&ad.ready){const cur=curPlan().goal,f=fatFor(W);let c=Math.round((ad.target-PRO*4-f*9)/4);const dcal=mk(PRO,f,c).cal-cur.cal;
@@ -2740,7 +2742,7 @@ function pickFood(f){if(SH.brandFor){applyBrand(f);return}{const fx=(M.foodFix||
 function rowHtml(f,i,src){return`<div class="fi" data-sh="pick" data-src="${src}" data-i="${i}"><div class="fn"><b>${esc(f.n)}</b><small>${f.wmTag?`<span style="color:var(--ok)">${esc(f.wmTag)}</span> · `:''}${f.brand?(f.src==='store'?`<span style="color:var(--ok)">${esc(f.brand.replace(/^🛒 /,'🛒 ')).replace(/(Walmart|Sam&#39;s Club|Sam's Club)/g,'$1 ✓')}</span>`:esc(f.brand))+' · ':''}${foodLine(f)}${f.src==='fdc'?' · USDA':f.src==='off'?' · OFF':f.src==='wmc'?(f.msrc==='usda-generic'?' · USDA':' · label'):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`}
 function shRender(){const b=$('#shBody');let h='';
   if(SH.view==='search'){const sto=SH.q.trim()?storeFoods(SH.q.trim()):[],loc=(SH.q.trim()?localMatch(SH.q.trim()):M.recent.slice(0,15));SH._loc=loc;SH._sto=sto;
-    h=`<div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><input id="shQ" class="txt" type="search" enterkeyhint="search" placeholder="Search foods or brands" value="${esc(SH.q)}" autocomplete="off"><button class="btn pri" data-sh="scan" aria-label="Scan a barcode">▦ Scan</button></div>
+    h=`<div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><input id="shQ" class="txt" type="search" enterkeyhint="search" placeholder="Search foods or brands" aria-label="Search foods or brands" value="${esc(SH.q)}" autocomplete="off"><button class="btn pri" data-sh="scan" aria-label="Scan a barcode">▦ Scan</button></div>
       ${sto.length?`<span class="cap" style="margin:10px 0 2px">Your Walmart &amp; Sam's Club items</span>${sto.map((f,i)=>rowHtml(f,i,'sto')).join('')}`:''}
       <span class="cap" style="margin:10px 0 2px">${SH.q.trim()?'Your foods & common foods':'Recent'}</span>${loc.length?loc.map((f,i)=>rowHtml(f,i,'loc')).join(''):`<p class="note">${SH.q.trim()?'No matches in your foods.':'Foods you log show up here for quick re-logging.'}</p>`}`;
     const wmc=SH.q.trim().length>=3?(SH.wmc||[]).filter(f=>SH.q.trim().toLowerCase().split(/\s+/).every(w=>f.n.toLowerCase().includes(w))):[];SH._wmc=wmc;
@@ -2762,7 +2764,7 @@ function shRender(){const b=$('#shBody');let h='';
       <button class="btn pri wide" data-sh="add">${SH.treat&&!SH.swapFor?'See how it fits my day':SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':`↺ Swap it in for ${dayWord()}`):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button>${f.src==='off'?`<p class="note">From Open Food Facts. Double-check against the package label.</p>`:f.src==='fdc'?`<p class="note">From USDA FoodData Central${f.code?' (brand label data)':''}.</p>`:f.src==='fam'||f.src==='label'?`<p class="note">Added from the package label.</p>`:f.src==='base'?`<p class="note">Typical values for this food.</p>`:''}`}
   else if(SH.view==='label'){const L=SH.lab||{},val=k=>L[k]!=null?` value="${esc(L[k])}"`:'';h=`<button class="btn sm" data-sh="back">‹ Back</button>${L.read?`<p class="note" style="margin:10px 2px;color:var(--ok)">Read from your photo. Check the numbers against the label, then save.</p>`:SH.code&&SH.off?`<p class="note" style="margin:10px 2px">You're offline, so barcode ${esc(SH.code)} couldn't be looked up. Try again when you're connected, or snap the Nutrition Facts label.</p>`:SH.code?`<p class="note" style="margin:10px 2px">Barcode ${esc(SH.code)} isn't in the databases yet. Snap the Nutrition Facts label, or type it in once. It's saved${typeof AC!=='undefined'&&AC&&AC.token?' for your whole family':''} for next time.</p>`:`<p class="note" style="margin:10px 2px">Snap the Nutrition Facts label and FORM fills this in for you.</p>`}
       <label class="btn wide pri" style="display:flex;align-items:center;justify-content:center;margin-bottom:10px">${SH.reading?'Reading the label…':'📷 Photo of Nutrition Facts'}<input id="shLabPhoto" type="file" accept="image/*" capture="environment" hidden></label>
-      <form id="shLab"><input class="txt" name="n" placeholder="Food name" required${val('n')}><input class="txt" name="b" placeholder="Brand (optional)" style="margin-top:8px"${val('b')}><input class="txt" name="sv" placeholder="Serving size as printed, e.g. 1 bun or 3 slices" style="margin-top:8px"${val('sv')}><p class="note" style="margin:4px 2px 0;color:var(--mute)">With the serving size, you can log it per bun, slice or piece and use Qty in your plan.</p>
+      <form id="shLab"><input class="txt" name="n" placeholder="Food name" aria-label="Food name" required${val('n')}><input class="txt" name="b" placeholder="Brand (optional)" style="margin-top:8px"${val('b')}><input class="txt" name="sv" placeholder="Serving size as printed, e.g. 1 bun or 3 slices" style="margin-top:8px"${val('sv')}><p class="note" style="margin:4px 2px 0;color:var(--mute)">With the serving size, you can log it per bun, slice or piece and use Qty in your plan.</p>
       <div class="xg">${[['g','Serving (g)'],['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<label class="lf"><small>${l}</small><input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}"${k==='cal'?' required':''}${val(k)}></label>`).join('')}</div>
       <button class="btn wide">Save food</button></form>`}
   else if(SH.view==='treat'){const t=SH.tp,sel=t.pick>=0?t.opts[t.pick]:null,end=sel?sel.t:t.tot,fits=['cal','p','c','f'].every(k=>Math.abs(end[k]-t.g[k])<=OTOL[k]);
@@ -2827,7 +2829,7 @@ function shRender(){const b=$('#shBody');let h='';
   else if(SH.view==='bal'){h=balHtml()}
   else if(SH.view==='mbstart'){h=mbStartHtml()}
   else if(SH.view==='mb'){h=mbHtml()}
-  else if(SH.view==='manual'){h=`<button class="btn sm" data-sh="back">‹ Back</button><form id="shMan" style="margin-top:10px"><input class="txt" name="n" placeholder="Food name" value="${esc(SH.q)}" required>
+  else if(SH.view==='manual'){h=`<button class="btn sm" data-sh="back">‹ Back</button><form id="shMan" style="margin-top:10px"><input class="txt" name="n" placeholder="Food name" aria-label="Food name" value="${esc(SH.q)}" required>
       <div class="xg">${[['cal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g']].map(([k,l])=>`<input name="${k}" type="number" inputmode="decimal" step="any" placeholder="${l}" aria-label="${l}">`).join('')}</div>
       <button class="btn pri wide">${SH.swapFor?(SH.swapPerm?'⇄ Swap in my plan':`↺ Swap it in for ${dayWord()}`):`Add to ${mDate===todayIso?'today':nice(mDate)}`}</button></form><p class="note">It's saved to your recent foods for next time.</p>`}
   if(SH.brandFor&&SH.view!=='scan')h=`<p class="note" style="margin:0 2px 12px;color:var(--ink)">📷 Pick or scan the brand you buy for <b>${esc(SH.brandFor.n.split(',')[0])}</b>. Its label macros replace the plan's, same amount.</p>`+h;
@@ -4860,7 +4862,7 @@ function swapHtml(main){const m=S.lib[main],saved=(m.alts||[]).filter(n=>S.lib[n
     else{const by=t=>pool.filter(o=>o.t===t).sort((a,b)=>EQR(a.x.eq)-EQR(b.x.eq));sug=by(3).slice(0,15);if(sug.length<8)sug=sug.concat(by(2).slice(0,8-sug.length+4));if(sug.length<6)sug=sug.concat(by(1).slice(0,6-sug.length))}}
   return`${saved.length?`<span class="cap" style="margin:4px 0">Your backups</span>${savedHtml}`:''}
     <span class="cap" style="margin:14px 0 4px">${base?`Works the same muscles: ${esc(base.pm.map(x=>MUS[x]||x).join(', '))}`:'Find a backup'}</span>
-    <input id="swQ" class="txt" type="search" placeholder="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
+    <input id="swQ" class="txt" type="search" placeholder="Search any exercise" aria-label="Search any exercise" value="${esc(HX.q||'')}" autocomplete="off" style="margin-bottom:6px">
     <div id="swRes">${swNewRow(main,saved,sug)}${sug.map(({x,t})=>`<div class="fi" data-hx="useswap" data-id="${esc(x.id)}"><div class="fn"><b>${esc(x.n)}</b><small>${esc(musText(x))}${tierTag(t)}${x.eq?' · '+esc(x.eq):''}</small></div><span style="color:var(--mute);font-size:22px">›</span></div>`).join('')||(!EXDB?'<p class="note">Loading exercises…</p>':q?'<p class="note" style="margin:6px 2px">Nothing in the library matches. Add it above as your own.</p>':'<p class="note">No matches. Try searching.</p>')}</div>
     <button class="btn wide" data-hx="backact" style="margin-top:10px">Cancel</button>`}
 const SWSTOP=new Set(['with','the','a','an','and','on','of','to','for','in','at','my']);
@@ -5002,7 +5004,7 @@ function hxRender(){const b=$('#hxBody');let h='';
     +((S.dswaps||[]).length?`<button class="btn wide" data-hx="dswun" style="margin-top:12px">Put this week's swap back</button>`:'')}
   else if(HX.view==='howto'){$('#hxTitle').textContent=dn(HX.name);h=howHtml(HX.it,HX.name);if(HX.it&&S.lib[HX.name])h+=`<button class="btn wide" data-hx="pick">Wrong exercise? Pick a different one</button>`}
   else if(HX.view==='browse'){$('#hxTitle').textContent=HX.pick?`Match ${dn(HX.pick)}`:`Add to ${FULL[HX.forDay]||'your day'}`;
-    h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" value="${esc(HX.q)}" autocomplete="off">
+    h=`<input id="hxQ" class="txt" type="search" enterkeyhint="search" placeholder="Search exercises, e.g. incline curl" aria-label="Search exercises" value="${esc(HX.q)}" autocomplete="off">
       <div class="chips">${[['','All'],['chest','Chest'],['back','Back'],['shoulders','Shoulders'],['biceps','Biceps'],['triceps','Triceps'],['quadriceps','Quads'],['hamstrings','Hamstrings'],['glutes','Glutes'],['calves','Calves'],['abdominals','Abs']].map(([m,l])=>`<button class="chip${HX.mus===m?' on':''}" data-hx="mus" data-m="${m}">${l}</button>`).join('')}</div>
       <div id="hxRes">${browseResHtml()}</div>`}
   else if(HX.view==='preview'){$('#hxTitle').textContent=HX.it.n.replace(/^\w/,c=>c.toUpperCase());h=`<button class="btn sm" data-hx="back">‹ Back</button><div style="height:8px"></div>`+howHtml(HX.it,'')+
@@ -5653,6 +5655,7 @@ function renderHome(){const el=$('#home');if(!el)return;
       <button class="btn pri wide" data-hm="go">${all?'View workout':go?'Keep going':'Start workout'}</button>`}
   else{const i=ORDER.indexOf(todayKey),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>(S.plan[d]||{ex:[]}).ex.length);
     if(S.go&&S.go.active&&(S.style||'gym')==='gym'&&!S.go.built[todayKey])h+=`<div class="hmc hmwk"><span class="cap">${esc(S.go.name)}</span><h3>Resume building</h3><p class="hmm">Add ${FULL[todayKey]}'s workout as you do it.</p><button class="btn pri wide" data-hm="go">Start ${FULL[todayKey]}'s workout</button>`;
+    else if(p.ex.length)h+=`<div class="hmc hmwk"><span class="cap">Today's workout</span><h3>Skipped today</h3><p class="hmm">${nx?`Next up: ${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}`:`Back next ${FULL[todayKey]}`}</p><button class="btn wide" data-hm="go">View workout</button>`;   // every move skipped for today: it's not a rest day
     else h+=`<div class="hmc hmwk"><span class="cap">Today</span><h3>${nx?'Rest day':'No workouts yet'}</h3><p class="hmm">${nx?`Next up: ${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}`:'Set up your weekly plan to get started.'}</p>
       <button class="btn wide" data-hm="go">${nx?'See my week':'Set up workouts'}</button>`}
   // this week at a glance
