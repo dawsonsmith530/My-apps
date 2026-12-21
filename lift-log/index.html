@@ -4720,7 +4720,8 @@ $('#meals').addEventListener('input',e=>{const t=e.target,p=curPlan();
   goalStart(p);p.goal[t.dataset.gk]=+t.value||0;clearTimeout(goalTimer);const gk=t.dataset.gk;goalTimer=setTimeout(()=>{goalTimer=null;goalApply(p,gk);goalPatch(p)},250);goalKey=gk;return}
   const mi=t.closest('[data-mi]');if(!mi)return;const m=p.meals[+mi.dataset.mi];delete M.goalUndo;
   if(t.dataset.mk){m.n=t.value;msave();return}
-  const ii=t.closest('[data-ii]');if(ii&&t.dataset.ik){const x=m.items[+ii.dataset.ii],k=t.dataset.ik;if(k==='q'){const v=+t.value;if(v>0){setQ(x,v);ii.querySelectorAll('[data-ik=cal],[data-ik=p],[data-ik=c],[data-ik=f]').forEach(el=>el.value=x[el.dataset.ik])}}else x[k]=k==='n'||k==='u'?t.value.trim():Math.max(0,+t.value||0);msave();mtPatch(p)}});
+  const ii=t.closest('[data-ii]');if(ii&&t.dataset.ik){const x=m.items[+ii.dataset.ii],k=t.dataset.ik;if(k==='q'){const v=+t.value;if(v>0){setQ(x,v);ii.querySelectorAll('[data-ik=cal],[data-ik=p],[data-ik=c],[data-ik=f]').forEach(el=>el.value=x[el.dataset.ik])}}else{if(k==='n'&&!t.value.trim())return;x[k]=k==='n'||k==='u'?t.value.trim():Math.max(0,+t.value||0)}msave();mtPatch(p)}});   // a cleared food name keeps the old one (it left a nameless row on the Tracker and Shopping list)
+$('#meals').addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||t.dataset.ik!=='n'||t.value.trim())return;const mi=t.closest('[data-mi]'),ii=t.closest('[data-ii]'),m=mi&&curPlan().meals[+mi.dataset.mi],x=m&&ii&&m.items[+ii.dataset.ii];if(x)t.value=x.n});   // show the kept name again
 // goals: changing any goal resizes the plan as you type. Each change starts again from the plan as it was before you
 // started editing (M.goalUndo), so typing 8, 80, 800, 8000 never shrinks foods down and back up.
 let goalTimer=null,goalKey=null;
@@ -5269,7 +5270,7 @@ $('#profile').addEventListener('click',e=>{const b=e.target.closest('[data-pf]')
     if(!(age>=13&&age<=100)||!(w>=60&&w<=600)){toast('Enter your age and weight');return}
     const old=S.profile||{},gd=$('#pfGD').value,gw=+$('#pfGW').value||'',inch=+$('#pfIn').value||0,ft=+$('#pfFt').value||0;
     if(ft&&!(ft>=3&&ft<=8)){toast('Height in feet looks off');return}if(inch&&!(inch>=0&&inch<12)){toast('Inches should be 0 to 11');return}
-    if(gw&&!(gw>=60&&gw<=600)){toast('Goal weight looks off');return}if(gd&&gd!==(old.goalDate||GOALDATE)&&gd<=todayIso){toast('Pick a goal date after today');return}
+    if(gw&&!(gw>=60&&gw<=600)){toast('Goal weight looks off');return}if(gw&&pick('goal')==='fat'&&gw>w){toast(`To lose fat, pick a goal weight under ${fmt(w)} lb`);return}if(gd&&gd!==(old.goalDate||GOALDATE)&&gd<=todayIso){toast('Pick a goal date after today');return}
     S.profile={...old,name:($('#pfName').value||'').trim().slice(0,20),age,weight:w,ft:+$('#pfFt').value||'',inch:+$('#pfIn').value||'',sex:pick('sex')||'m',exp:pick('exp')||'lt1',goal:pick('goal')||'muscle',goalW:gw||(S.fresh?'':old.goalW),goalDate:gd||(S.fresh?(()=>{const d=new Date(today);d.setFullYear(d.getFullYear()+1);return iso(d)})():old.goalDate)};
     if(S.fresh){const t=estTargets(S.profile);S.profile.pro=t.p;M.plans.forEach(pl=>{if(!allItems(pl).length)pl.goal=t});msave()}   // plans with food keep the targets they were built for
     applyGoals();save();const first=!!S.needTour;
@@ -5477,7 +5478,7 @@ function obNext(){const st=obSteps(),k=st[OB.i],d=OB.d;
   if(k==='body'){const age=+$('#obAge').value,w=+$('#obW').value,ft=+$('#obFt').value||'',inch=+$('#obIn').value||'';Object.assign(d,{age:$('#obAge').value,weight:$('#obW').value,ft,inch});
     const err=!d.sex?'Pick male or female (used for calorie math)':!(age>=13&&age<=100)?'Enter your age (13–100)':!(w>=60&&w<=600)?'Enter your weight in pounds':ft&&!(ft>=3&&ft<=8)?'Height in feet looks off':inch&&!(inch>=0&&inch<12)?'Inches should be 0 to 11':'';
     if(err){$('#obErr').textContent=err;return}}
-  if(k==='target'){d.goalW=+$('#obGW').value||'';d.goalDate=$('#obGD').value||'';if(d.goalW&&!(d.goalW>=60&&d.goalW<=600)){toast('Goal weight looks off');return}
+  if(k==='target'){d.goalW=+$('#obGW').value||'';d.goalDate=$('#obGD').value||'';if(d.goalW&&!(d.goalW>=60&&d.goalW<=600)){toast('Goal weight looks off');return}if(d.goalW&&d.goal==='fat'&&d.goalW>+d.weight){toast(`To lose fat, pick a goal weight under ${fmt(+d.weight)} lb`);return}   // Body then told her to eat more to gain
     if(d.goalDate&&d.goalDate<=todayIso){toast('Pick a goal date after today');return}
     if(d.goalW&&!d.goalDate){const g=new Date(today),wk=Math.max(8,Math.ceil(Math.abs(d.goalW-(+d.weight))/(d.goal==='fat'?1:0.5)));g.setDate(g.getDate()+wk*7);d.goalDate=iso(g)}}
   if(k==='done'){obFinish();return}
@@ -5525,7 +5526,8 @@ function renderProgress(){const s=$('#exSel');if(!progDay){progDay=todayKey;cons
   draw()}
 const svg=$('#chart');
 $('#pDays').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;progDay=b.dataset.pd;$('#exSel').value='';renderProgress()});
-function draw(){const n0=$('#exSel').value,d0=series(n0),rm=repMode(n0,d0),d=rm?d0.map(x=>({...x,w:x.r})):d0;
+function draw(){if(!S.lib[$('#exSel').value]){svg.innerHTML='';const cn=$('#chartNote');if(cn)cn.textContent='';return}   // rest day picked: no exercise, so no "log this exercise" chart
+  const n0=$('#exSel').value,d0=series(n0),rm=repMode(n0,d0),d=rm?d0.map(x=>({...x,w:x.r})):d0;
   {const cn=$('#chartNote');const ex0=S.lib[n0]||{};if(cn)cn.textContent=rm?'Each point is your most reps in one set from a session (bodyweight, so reps are what climb).':ex0.unit==='min'?`Each point is your top ${ex0.wu==='lvl'?'level':'speed'} from one session.`:ex0.wu==='assist lb'?'Each point is your least-assisted set from one session. Lower means less help.':'Each point is your heaviest set from one session.';svg.setAttribute('aria-label',rm?'Top set reps over time':'Top set weight over time')}
   // pull-ups chart reps, not weight
   const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
@@ -5567,7 +5569,7 @@ function renderBody(){const b=bwSorted(),last=b[b.length-1],A=avgW(),gp=goalPath
     const paceTxt=fast?`You're gaining ${rateTxt(pr)} lb/week, faster than the ${LOW}–${HIGH} lb/week target. Gaining faster than that usually means extra fat.`:slow?`You're gaining ${rateTxt(pr)} lb/week, slower than the ${LOW}–${HIGH} lb/week target.`:'';
     const tips2=fast?[`Check portions on sauces, butter, and extras that aren't on the plan.`,`Log your waist every 2 weeks.`,`Approve the coach's carb trim on the Meals tab when it shows up.`]:slow?[`Check off every food on your plan. Missed meals are the most common reason for falling behind.`,`Add an easy carb snack around training, like a bagel, rice, or a banana.`,`Approve the coach's +30 g carbs on the Meals tab when it shows up.`]:tips;
     const gap=last?dayN(todayIso)-dayN(last.date):0,stale=gap>7;   // two weeks without a weigh-in isn't "on track": the average is from back then
-    t=`<div class="mh"><h3>${stale?`⚪ No weigh-in for ${gap} days`:fast?'🟡 Gaining too fast':slow?'🟠 Gaining too slowly':Math.abs(raw)<=1.5?'🟢 On track':diff< -1.5?'🟠 Behind the goal path':'🟡 Ahead of the goal path'}</h3></div>${stale?`<p class="note" style="margin:0 0 6px"><b>Your last weigh-in was ${nice(last.date)}, so the numbers below are from then. Log today's weight to see where you are now.</b></p>`:paceTxt?`<p class="note" style="margin:0 0 6px"><b>${paceTxt}</b></p>`:''}
+    t=`<div class="mh"><h3>${stale?`⚪ No weigh-in for ${gap} days`:b.length<2?'🏁 Your path starts here':fast?'🟡 Gaining too fast':slow?'🟠 Gaining too slowly':Math.abs(raw)<=1.5?'🟢 On track':diff< -1.5?'🟠 Behind the goal path':'🟡 Ahead of the goal path'}</h3></div>${stale?`<p class="note" style="margin:0 0 6px"><b>Your last weigh-in was ${nice(last.date)}, so the numbers below are from then. Log today's weight to see where you are now.</b></p>`:paceTxt?`<p class="note" style="margin:0 0 6px"><b>${paceTxt}</b></p>`:''}
       <p class="note" style="margin:0 0 6px">${Math.abs(diff)<0.05?'Exactly':`${fmt(Math.abs(raw))} lb ${raw<0?'under':'over'}`} where the path says you should be today (${fmt(exp)} lb). ${dayN(GOALDATE)<=0?`Your goal date, ${goalDateTxt()}, has passed. <button class="lnk" data-act="setgoal" type="button">Set a new date</button> to get a fresh path.`:`To reach ${GOALW} lb by ${goalDateTxt()}, you need ${Math.abs(need)<0.05?'to hold about where you are':`${need>0?'+':'−'}${fmt(Math.abs(Math.round(need*100)/100))} lb/week from here`}.${proj==null?'':` At your current pace (${lr>=0?'+':'−'}${rateTxt(Math.abs(lr))} lb/week) you'd be about ${fmt(Math.round(proj))} lb on that date.`}`}</p>
       <ul style="margin:0;padding-left:18px;color:var(--mute);font-size:14px">${(stale?['Weigh in at the same time each morning so the 7-day average stays current.']:tips2).map(x=>`<li style="margin:4px 0">${x}</li>`).join('')}</ul>`;
     if(S.sample)t+=`<p class="note">These are sample weights. Clear them below to start tracking for real.</p>`}
