@@ -946,7 +946,7 @@ export default {
           const b = await req.json(), n = x => Math.max(-2000, Math.min(5000, +x || 0));
           if (!b || typeof b.ex !== 'string') return json({ error: 'Bad set' }, 400);
           const ek = `pe:${pm[1]}:${user}`, ev = ((await env.FORM_KV.get(ek, 'json')) || []).filter(e => !(e.ex === b.ex.slice(0, 80) && e.j === (b.j | 0)));
-          ev.push({ ex: b.ex.slice(0, 80), j: Math.max(0, Math.min(30, b.j | 0)), w: n(b.w), r: n(b.r), u: String(b.u || 'lb').slice(0, 8), t: Date.now() });
+          ev.push({ ex: b.ex.slice(0, 80), j: Math.max(0, Math.min(30, b.j | 0)), w: n(b.w), r: n(b.r), u: String(b.u || 'lb').slice(0, 12), ...(b.bw ? { bw: 1 } : {}), ...(['min', 'sec'].includes(b.ru) ? { ru: b.ru } : {}), t: Date.now() });
           await env.FORM_KV.put(ek, JSON.stringify(ev.slice(-40)), TTL);
           return json({ ok: true });
         }
