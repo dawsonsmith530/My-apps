@@ -1974,7 +1974,7 @@ function stGuess(sk,f,from){const N=stNames(sk),n=(f&&f.n)||'';if(/\b(raw|dry|un
   if(from&&from.sk===sk&&from.st)return from.st;const kc=f&&f.per&&f.per.cal;if(kc>0)return N.reduce((b,s)=>Math.abs(STATE[sk][s][0]-kc)<Math.abs(STATE[sk][b][0]-kc)?s:b,N[0]);return N[0]}
 const stNames=sk=>Object.keys(STATE[sk]).filter(k=>k!=='y');
 function setState(x,to){const S0=STATE[x.sk];if(!S0||!S0[to]||x.st===to)return;const [a]=stNames(x.sk),q=to===a?x.q/S0.y:x.q*S0.y,P=S0[to];
-  x.q=x.u==='g'?Math.round(q):Math.round(q*10)/10;x.cal=Math.round(P[0]*x.q/10)/10;x.p=Math.round(P[1]*x.q/10)/10;x.c=Math.round(P[2]*x.q/10)/10;x.f=Math.round(P[3]*x.q/10)/10;x.st=to}
+  x.q=Math.round(q*10)/10;x.st=to}   // same food, same amount: only how it's weighed changes, so its calories and macros stay put (Dry used to turn 226 cal of rice into 223 and the meal and day totals moved with it)
 // how much to buy: always the raw / dry amount
 // a food named "…, cooked" with no raw/cooked switch (recipe meats like "Lean ground beef 93/7, cooked") is still bought raw
 // (also "Potato, baked" / "…, roasted": they were bought at baked weight, about 20% short of the raw potatoes you need)
@@ -4753,7 +4753,7 @@ $('#meals').addEventListener('change',e=>{const gk=e.target.dataset&&e.target.da
     if(!goalKey){goalKey=gk;goalTimer=1}goalFlush(p);renderMeals();return}
   if(e.target.dataset&&e.target.dataset.nmap!=null){const v=e.target.value;if(!v)return;(M.nutMap=M.nutMap||{})[e.target.dataset.nmap.toLowerCase()]=v==='-'?'':v;msave();renderMeals();toast(v==='-'?'Skipped':'Matched to '+NDB[v][2]);return}if(e.target.id==='pName')renderMeals()});
 $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el=f.elements;
-  if(f.id==='gForm'){const v=parseFloat(el.w.value),wa=parseFloat(el.waist.value),okW=v>50&&v<500,okA=wa>15&&wa<80;if(!okW&&!okA){toast(el.waist.value.trim()&&!el.w.value.trim()?'Enter your waist in inches':'Enter your weight in lb');return}
+  if(f.id==='gForm'){const v=parseFloat(el.w.value),wa=parseFloat(el.waist.value),okW=v>=60&&v<=600,okA=wa>15&&wa<80;if(!okW&&!okA){toast(el.waist.value.trim()&&!el.w.value.trim()?'Enter your waist in inches':'Enter your weight in lb');return}
     if(el.w.value.trim()&&!okW){toast('Enter your weight in lb');return}if(el.waist.value.trim()&&!okA){toast('Enter your waist in inches');return}   // one bad box never logs the other one alone
     if(okW&&!bwSure(v))return;   // same typo check as the Body tab and Home
     if(okW){S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody();renderHome()}
@@ -5598,7 +5598,7 @@ $('#v-body').addEventListener('click',e=>{const bd=e.target.closest('[data-act=b
 // a weigh-in far from the last one (182.8 typed as 128.2) asks for a second tap before it goes into the 7-day average and the coach
 let bwSureV=null;function bwSure(v){const b=bwSorted().filter(x=>x.date!==todayIso),l=b[b.length-1];if(!l||Math.abs(v-l.w)<=Math.max(8,l.w*0.05)||bwSureV===v){bwSureV=null;return true}
   bwSureV=v;toast(`${fmt(v)} lb is ${fmt(Math.round(Math.abs(v-l.w)*10)/10)} lb from your last weigh-in (${fmt(l.w)}). Tap Log again if that's right.`);return false}
-$('#bwForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#bwIn').value);if(!(v>50&&v<500)){toast('Enter your weight in lb');return}if(!bwSure(v))return;   // it used to do nothing at all
+$('#bwForm').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#bwIn').value);if(!(v>=60&&v<=600)){toast('Enter your weight in lb');return}if(!bwSure(v))return;   // it used to do nothing at all
   S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});$('#bwIn').value='';save();renderBody();renderHome();toast('Weight logged');checkGain();renderMeals()});
 
 // tabs + misc
@@ -5681,7 +5681,7 @@ $('#home').addEventListener('click',e=>{if(e.target.closest('form'))return;const
   if(a==='go'){const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();if(S.go&&S.go.active&&!S.go.built[todayKey]&&!S.plan[todayKey].ex.length){(S.go.open=S.go.open||{})[todayKey]=1;save()}goTab('today');renderDay();return}
   if(a==='meals'){mDate=todayIso;mSub='day';mEdit=false;goTab('meals');return}
   if(a==='weight')goTab('body')});
-$('#home').addEventListener('submit',e=>{e.preventDefault();const i=e.target.querySelector('input'),v=parseFloat(i&&i.value);if(!(v>50&&v<500)){toast('Enter your weight in lb');return}if(!bwSure(v))return;
+$('#home').addEventListener('submit',e=>{e.preventDefault();const i=e.target.querySelector('input'),v=parseFloat(i&&i.value);if(!(v>=60&&v<=600)){toast('Enter your weight in lb');return}if(!bwSure(v))return;
   S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody();renderHome();toast('Weight logged');checkGain();renderMeals()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pw]');if(!b)return;goTab(b.dataset.pw)});
 $('#day').addEventListener('input',wkSeen);
