@@ -1994,8 +1994,10 @@ function setState(x,to){const S0=STATE[x.sk];if(!S0||!S0[to]||x.st===to)return;c
 // (also "Potato, baked" / "…, roasted": they were bought at baked weight, about 20% short of the raw potatoes you need)
 // roasts with no raw/cooked pair above (pot roast, brisket…) use typical cooking yields, cooked ÷ raw weight (USDA Table of Cooking Yields for Meat and Poultry, 2014)
 const ROAST_Y=[[/chuck roast|pot roast/i,0.67],[/brisket/i,0.62],[/prime rib|rib roast/i,0.77],[/beef tenderloin/i,0.8],[/leg of lamb|lamb leg/i,0.72]];
-const ckY=x=>{if(x.sk||String(x.u||'').toLowerCase()!=='g'||!/,\s*(cooked|baked|roasted)\b/i.test(x.n||''))return null;const k=stKeyOf(x.n);if(k)return{k,y:STATE[k].y,st:stNames(k)[0]};
-  const r=ROAST_Y.find(([re])=>re.test(x.n||''));return r?{k:null,y:r[1],st:'raw'}:null};
+// Balance's salmon days store plain "Salmon" with cooked-fish numbers (USDA 15237, cooked): it's bought raw like any cooked meat (566 g raw cooks down to about 520 g, short of the plan)
+const ckNm=x=>{const r=x.nk&&NDB[x.nk];return r&&/^(Fish|Beef|Chicken|Pork|Turkey|Lamb)\b.*\bcooked\b/i.test(r[1])&&!/\b(raw|dry|uncooked|cooked|baked|roasted)\b/i.test(x.n||'')?x.n+', cooked':x.n};
+const ckY=x=>{const n=ckNm(x);if(x.sk||String(x.u||'').toLowerCase()!=='g'||!/,\s*(cooked|baked|roasted)\b/i.test(n||''))return null;const k=stKeyOf(n);if(k)return{k,y:STATE[k].y,st:stNames(k)[0]};
+  const r=ROAST_Y.find(([re])=>re.test(n||''));return r?{k:null,y:r[1],st:'raw'}:null};
 const ckSk=x=>{const c=ckY(x);return c&&c.k||null};
 const ckRawNm=x=>{const c=x.sk?null:ckY(x);return x.sk?stNames(x.sk)[0]:c?c.st:null};   // "raw" / "dry" label for the Shopping name
 const buyQ=x=>{if(x.sk)return STATE[x.sk]&&x.st!==stNames(x.sk)[0]?x.q/STATE[x.sk].y:x.q;const c=ckY(x);return c?x.q/c.y:x.q};
@@ -3282,9 +3284,9 @@ function costHtml(p,r,F){const d=dayCost(p,r,F),pc=planCost(p),any=allItems(p).s
     ${d.miss.length||pc.miss.length?`<p class="note" style="margin:0">No price yet for ${[...new Set([...pc.miss,...d.miss])].slice(0,4).map(nm).join(', ')}${new Set([...pc.miss,...d.miss]).size>4?' and more':''}, so ${d.miss.length?'these totals are low':'the totals leave it out'}. Add it in Shopping: tap 🔗 on the item.</p>`:''}</div>`}
 // a cooked food bought raw read "Lean ground beef 93/7, cooked (raw)" on the list: show it as "Lean ground beef 93/7 (raw)" (display only; links still use the full name)
 const shopDisp=n=>String(n).replace(/,\s*(cooked|baked|roasted)(?=\s*\((raw|dry)\)$)/i,'');
-function shopList(p){const m=new Map(),add=(x,k,ml)=>{const key=(x.n+'|'+x.u).toLowerCase();const sk2=ckRawNm(x),e=m.get(key)||{key,n:x.n+(sk2?` (${sk2})`:''),u:x.u,q:0,eq:0};const bq=+buyQ(x)||0;e.q+=bq*k;e.eq+=(+x.q||0)*k;if(Math.abs(bq-(+x.q||0))>1e-6){e.raw=1;e.st=x.st||((String(x.n).match(/,\s*(baked|roasted)\b/i)||[])[1]||'cooked').toLowerCase();e.rawLess=bq<(+x.q||0)}e.plain=1;m.set(key,e)};
+function shopList(p){const m=new Map(),add=(x,k,ml,rl)=>{const key=(x.n+'|'+x.u).toLowerCase();const sk2=ckRawNm(x),e=m.get(key)||{key,n:x.n+(sk2?` (${sk2})`:''),u:x.u,q:0,eq:0};e.np=(e.np||0)+1;if(rl){e.rk=k;e.rl=rl}else delete e.rl;const bq=+buyQ(x)||0;e.q+=bq*k;e.eq+=(+x.q||0)*k;if(Math.abs(bq-(+x.q||0))>1e-6){e.raw=1;e.st=x.st||((String(x.n).match(/,\s*(baked|roasted)\b/i)||[])[1]||'cooked').toLowerCase();e.rawLess=bq<(+x.q||0)}e.plain=1;m.set(key,e)};
   // Shopping buys every meal for the Shopping days only. A recipe's Cook-for days don't change it (Dawson, 2026-12-15).
-  p.meals.forEach(ml=>{const f=1;ml.items.forEach(x=>{if(x.rot){const n=x.rot.days.length;add(x,(7-n)/7*f,ml);add(x.rot.food,n/7*f,ml)}else add(x,f,ml)})});return[...m.values()]}
+  p.meals.forEach(ml=>{const f=1;ml.items.forEach(x=>{if(x.rot){const n=x.rot.days.length;add(x,(7-n)/7*f,ml,`every day but ${x.rot.days.join(' & ')}`);add(x.rot.food,n/7*f,ml,x.rot.days.join(' & '))}else add(x,f,ml)})});return[...m.values()]}
 // ---- Cook for N days inside a recipe (📖): your daily portions of that meal × the days you're cooking; Shopping keeps its own days ----
 let recOpen=null;
 const cookAmt=(x,t)=>{const u=String(x.u||'').toLowerCase(),b0=amt({...x,q:(u==='g'||u==='ml')&&t>=20?Math.round(t):Math.round(t*10)/10}),base=b0,also=v=>/\)$/.test(b0)?b0.slice(0,-1)+', '+v+')':`${b0} (${v})`;
@@ -3331,11 +3333,14 @@ function recCook(p,m,F){if(!m.items.length)return'';const d=m.cd||p.shop.days||7
     <ul class="recing">${m.items.map(x=>{if(!x.rot)return row(x,1);const n=x.rot.days.length;return row(x,(7-n)/7,`${7-n} of 7 days`)+row(x.rot.food,n/7,x.rot.days.join(' & '))}).join('')}</ul></div>`}
 // why the amount to buy isn't just what you eat in a day: days picked, raw vs cooked weight, whole packages
 function shopWhy(s,x,d){const r=Math.round,parts=[];const one=v=>{const u=String(x.u||'').toLowerCase();v=['g','ml'].includes(u)&&v>=20?r(v):v;return`${fmt(v)} ${unitLabel(x.u,v)}`.trim()};
-  if(x.cd)parts.push(`${one(x.q*d)} for ${esc([...new Set(x.cd)].join(', '))}${x.plain?` + the rest of your plan × ${d} days`:''}`);else{// the daily amount gets as many decimals as it takes for "a day × days" to work out by hand (0.46 tsp × 14 = 6.4, not 0.5 × 14 = 6.4)
+  const rot=x.rl&&x.np===1&&x.rk>0&&x.rk<1&&!x.cd,nd=rot?Math.round(x.rk*7)*d/7:0;   // salmon only on Tue & Fri read "80.9 g a day × 7 days": say the days you actually eat it
+  if(rot&&d%7===0){const pq=x.q/x.rk,u=String(x.u||'').toLowerCase(),T=x.q*d;let k=['g','ml'].includes(u)&&pq>=20?0:1;while(k<3&&Math.abs(Math.round(pq*10**k)/10**k*nd-T)>=(['g','ml'].includes(u)&&T>=20?0.5:0.05))k++;const dq=Math.round(pq*10**k)/10**k;
+    const wu=Math.abs(wholeUp(x.u,T)-T)>0.05?`, so get ${one(wholeUp(x.u,T))}`:'';parts.push(`${dq.toLocaleString(undefined,{maximumFractionDigits:k})} ${unitLabel(x.u,dq)} a day × ${fmt(nd)} days (${esc(x.rl)}) = ${one(T)}${wu}`)}
+  else if(x.cd)parts.push(`${one(x.q*d)} for ${esc([...new Set(x.cd)].join(', '))}${x.plain?` + the rest of your plan × ${d} days`:''}`);else{// the daily amount gets as many decimals as it takes for "a day × days" to work out by hand (0.46 tsp × 14 = 6.4, not 0.5 × 14 = 6.4)
     const u=String(x.u||'').toLowerCase(),T=x.q*d,tol=['g','ml'].includes(u)&&T>=20?0.5:0.05;let k=['g','ml'].includes(u)&&x.q>=20?0:1;while(k<(['g','ml'].includes(u)&&x.q>=20?1:3)&&Math.abs(Math.round(x.q*10**k)/10**k*d-T)>=tol)k++;
     const dq=Math.round(x.q*10**k)/10**k,dl=`${dq.toLocaleString(undefined,{maximumFractionDigits:k})} ${unitLabel(x.u,dq)}`.trim();
-    const wu=Math.abs(wholeUp(x.u,T)-T)>0.05?`, so get ${one(wholeUp(x.u,T))}`:'';parts.push((d===1?`${one(x.q)} for 1 day`:`${dl} a day × ${d} days = ${one(T)}`)+wu)}
-  if(x.raw)parts.push(`you eat ${x.cd?one(x.eq*d)+' '+esc(x.st||'cooked')+' in all':one(x.eq)+' '+esc(x.st||'cooked')+' a day'}${x.rawLess?`, and it weighs less dry (it soaks up water as it cooks)`:', and it weighs more raw (it loses water as it cooks)'}`);
+    const wu=Math.abs(wholeUp(x.u,T)-T)>0.05?`, so get ${one(wholeUp(x.u,T))}`:'';parts.push((d===1?`${one(x.q)} for 1 day`:`${dl} a day × ${d} days = ${one(T)}`)+wu+(rot?` (an average: you have it ${esc(x.rl)})`:''))}
+  if(x.raw)parts.push(`you eat ${x.cd?one(x.eq*d)+' '+esc(x.st||'cooked')+' in all':rot&&d%7===0?one(x.eq/x.rk)+' '+esc(x.st||'cooked')+' on those days':one(x.eq)+' '+esc(x.st||'cooked')+' a day'}${x.rawLess?`, and it weighs less dry (it soaks up water as it cooks)`:', and it weighs more raw (it loses water as it cooks)'}`);
   const l=wmGet(s,x.key,x.n),b=l&&!wtNeed(l,x.n,x.u,x.q*d)?wmBuy(l,x.q*d,x.u,x.n):null;
   if(b&&b.have>x.q*d*1.02)parts.push(`the cheapest way to get that is ${b.parts.map(p=>`${p.qty} package${p.qty===1?'':'s'} of ${fmt(p.per)} ${esc(unitLabel(x.u||'item',p.per))}`).join(' + ')}${b.parts.length>1||b.parts[0].qty>1?` (${one(b.have)} in all)`:''}, so some is left over`);
   return`<small class="shwhy" style="display:block;color:var(--mute);margin-top:2px">Why this much: ${parts.join('; ')}.</small>`}
