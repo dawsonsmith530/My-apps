@@ -3307,11 +3307,11 @@ const REC_TOP=/berr|banana|maple|syrup|honey|whipped|powdered sugar/i;
 const NOCOOK=/smoothie|shake|overnight oats|protein balls|tuna salad|parfait|no-bake/i;
 function recWeight(p,m,d,F){const bat=/pancake|waffle|crepe|muffin|batter/i.test((m.rec&&m.rec.n)||''),raw=NOCOOK.test((m.rec&&m.rec.n)||''),r=g=>fmt(Math.round(g/5)*5);
   const bt=m.bt&&+m.bt.g>0&&+m.bt.n>0?m.bt:null,bk=m.bt&&+m.bt.n>0&&F?batchDay(m,F):1,cg=bt?bt.g*bk/bt.n:0;
-  let main=0,top=[],sd=[],miss=[];m.items.forEach(x=>{const g0=itemG({...x,q:buyQ(x)}),g=g0==null?null:g0*bk;if(g==null){miss.push(x.n.split(',')[0]);return}if(x.side)sd.push([x.n.split(',')[0],g]);else if(bat&&REC_TOP.test(x.n))top.push([x.n.split(',')[0],g]);else main+=g});
+  let main=0,top=[],sd=[],miss=[];m.items.forEach(x=>{const g0=itemG({...x,q:buyQ(x)}),g=g0==null?null:g0*bk;if(g==null){miss.push(x.n.split(',')[0]);return}if(x.side)sd.push([x.n.split(',')[0],g,!!(x.sk||ckY(x))]);else if(bat&&REC_TOP.test(x.n))top.push([x.n.split(',')[0],g]);else main+=g});
   if(!(main>0))return'';const lb=g=>g>=454?` (${fmt(g/453.6)} lb)`:'';
   let h=`<p style="margin:6px 0 2px">⚖️ <b>Your daily portion: about ${r(main)} g${bat?' batter':raw?'':' uncooked'}</b>${d>1?` · ${fmt(Math.round(main/5)*5*d)} g${lb(Math.round(main/5)*5*d)} for ${d} days`:''}</p>`;   // the daily number × days, so it multiplies out (755 × 14 = 10,570, not 10,555)
   if(top.length)h+=`<p class="note" style="margin:0 0 2px">Plus toppings: ${top.map(([n,g])=>`${esc(n)} ${fmt(Math.round(g))} g`).join(', ')} a day.</p>`;
-  if(sd.length)h+=`<p class="note" style="margin:0 0 2px">Plus on the side: ${sd.map(([n,g])=>`${esc(n)} ${fmt(Math.round(g))} g${raw?'':' uncooked'}`).join(', ')} a day (not part of the recipe).</p>`;
+  if(sd.length)h+=`<p class="note" style="margin:0 0 2px">Plus on the side: ${sd.map(([n,g,ck])=>`${esc(n)} ${fmt(Math.round(g))} g${raw||!ck?'':' uncooked'}`).join(', ')} a day (not part of the recipe).</p>`;
   if(miss.length)h+=`<p class="note" style="margin:0 0 2px">Not counted in the weight: ${esc(miss.join(', '))}.</p>`;
   h+=bt?`<p style="margin:0 0 2px">🍽️ <b>Cooked: about ${r(cg)} g a day</b>${d>1?` · ${r(cg*d)} g for ${d} days`:''} <span class="note">(from your weighed batch)</span></p>`
     :raw?'':`<p class="note" style="margin:0 0 2px">Cooked weight changes as it cooks${bat?' (batter loses some water)':''}. Weigh what you cook and enter it with 🥘${m.rec&&m.rec.mp?' below':' in Edit plan'} to see your cooked grams a day.</p>`;
