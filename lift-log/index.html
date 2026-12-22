@@ -4825,7 +4825,7 @@ $('#meals').addEventListener('change',e=>{const gk=e.target.dataset&&e.target.da
   if(e.target.dataset&&e.target.dataset.nmap!=null){const v=e.target.value;if(!v)return;(M.nutMap=M.nutMap||{})[e.target.dataset.nmap.toLowerCase()]=v==='-'?'':v;msave();renderMeals();toast(v==='-'?'Skipped':'Matched to '+NDB[v][2]);return}if(e.target.id==='pName'){const p=curPlan(),taken=new Set(M.plans.filter(q=>q!==p).map(q=>String(q.name).trim().toLowerCase()));if(taken.has(String(p.name).trim().toLowerCase())){const b=String(p.name).trim().slice(0,17);let i=2,n=b+' '+i;while(taken.has(n.toLowerCase()))n=b+' '+(++i);p.name=n;msave();toast(`Another plan has that name, so this one is ${n}`)}renderMeals()}});   // two plans with one name made the plan chips and the macro-update card ambiguous
 $('#meals').addEventListener('submit',e=>{e.preventDefault();const f=e.target,el=f.elements;
   if(f.id==='gForm'){const v=parseFloat(el.w.value),wa=parseFloat(el.waist.value),okW=v>=60&&v<=600,okA=wa>15&&wa<80;if(!okW&&!okA){toast(el.waist.value.trim()&&!el.w.value.trim()?'Enter your waist in inches':'Enter your weight in lb');return}
-    if(el.w.value.trim()&&!okW){toast(wMsg(el.w.value));return}if(el.waist.value.trim()&&!okA){toast('Enter your waist in inches');return}   // one bad box never logs the other one alone
+    if(el.w.value.trim()&&!okW){toast(wMsg(el.w.value));return}if(el.waist.value.trim()&&!okA){toast('Waist should be between 15 and 80 inches. Check the number.');return}   // one bad box never logs the other one alone
     if(okW&&!bwSure(v))return;   // same typo check as the Body tab and Home
     if(okW){S.bw=S.bw.filter(x=>x.date!==todayIso);S.bw.push({date:todayIso,w:v});save();renderBody();renderHome()}
     if(okA){M.gain.waist=M.gain.waist.filter(x=>x.date!==todayIso);M.gain.waist.push({date:todayIso,in:wa})}
@@ -5557,7 +5557,7 @@ function obRender(){const st=obSteps(),k=st[OB.i],d=OB.d,n=st.length-2,pos=Math.
   const f=$('#ob input');if(f&&k==='name'&&!d.name)setTimeout(()=>f.focus(),250)}
 function obNext(){const st=obSteps(),k=st[OB.i],d=OB.d;
   if(k==='body'){const age=+$('#obAge').value,w=+$('#obW').value,ft=+$('#obFt').value||'',inch=+$('#obIn').value||'';Object.assign(d,{age:$('#obAge').value,weight:$('#obW').value,ft,inch});
-    const err=!d.sex?'Pick male or female (used for calorie math)':!(age>=13&&age<=100)?'Enter your age (13–100)':!(w>=60&&w<=600)?'Enter your weight in pounds':ft&&!(ft>=3&&ft<=8)?'Height in feet looks off':inch&&!(inch>=0&&inch<12)?'Inches should be 0 to 11':'';
+    const err=!d.sex?'Pick male or female (used for calorie math)':!(age>=13&&age<=100)?'Enter your age (13–100)':!(w>=60&&w<=600)?($('#obW').value.trim()?'Weight should be 60 to 600 lb':'Enter your weight in pounds'):ft&&!(ft>=3&&ft<=8)?'Height in feet looks off':inch&&!(inch>=0&&inch<12)?'Inches should be 0 to 11':'';
     if(err){$('#obErr').textContent=err;return}}
   if(k==='target'){d.goalW=+$('#obGW').value||'';d.goalDate=$('#obGD').value||'';if(d.goalW&&!(d.goalW>=60&&d.goalW<=600)){toast('Goal weight looks off');return}if(d.goalW&&d.goal==='fat'&&d.goalW>+d.weight){toast(`To lose fat, pick a goal weight under ${fmt(+d.weight)} lb`);return}   // Body then told her to eat more to gain
     if(d.goalDate&&d.goalDate<=todayIso){toast('Pick a goal date after today');return}
