@@ -4542,7 +4542,7 @@ function balRefit(p,added){const G=p.goal,items=allItems(p),isNew=x=>added.has(x
   p.goal.cal=Math.round(4*G.p+4*G.c+9*G.f)}
 // weekly rotation: on its days, a food is swapped automatically (salmon on Tuesdays and Fridays, say)
 function rotApply(p,r,date){const wd=DAYS[new Date(date+'T12:00').getDay()];allItems(p).forEach(x=>{if(!x.rot||!x.rot.days.includes(wd))return;if((r.rotOff||{})[x.id]||(r.swap||{})[x.id]||r.eaten[x.id])return;
-  const f=x.rot.food;(r.swap=r.swap||{})[x.id]={n:f.n,amt:`${fmt(f.q)} ${unitLabel(f.u,+f.q)}`,cal:f.cal,p:f.p,c:f.c,f:f.f,nk:f.nk,rot:1}})}
+  const f=x.rot.food;(r.swap=r.swap||{})[x.id]={n:ckNm(f),amt:`${fmt(f.q)} ${unitLabel(f.u,+f.q)}`,cal:f.cal,p:f.p,c:f.c,f:f.f,nk:f.nk,rot:1}})}
 function renderMeals(){const p=curPlan();if(!mEdit)dropBlank(p);sugDot();
   let h=`<div class="pchips" role="group" aria-label="Meal plan">${M.plans.map(x=>`<button data-plan="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}<button data-act="newplan">+ New plan</button></div>`;
   h+=`<div class="seg seg5"><button data-sub="day" aria-pressed="${!mEdit&&mSub==='day'}">Tracker</button><button data-sub="shop" aria-pressed="${!mEdit&&mSub==='shop'}">Shopping</button><button data-sub="nut" aria-pressed="${!mEdit&&mSub==='nut'}">Nutrients</button><button data-sub="rec" aria-pressed="${!mEdit&&mSub==='rec'}">Recipes</button><button data-sub="edit" aria-pressed="${mEdit}">Edit plan</button></div>`;
