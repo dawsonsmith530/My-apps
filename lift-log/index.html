@@ -1832,7 +1832,7 @@ $('#day').addEventListener('input',e=>{const t=e.target;
   if(!t.dataset.k)return;const row=t.closest('[data-s]'),ex=S.lib[exAt(+t.closest('.ex').dataset.i)],s=ex.sets[+row.dataset.s];
   if(!editing)touchEx(exAt(+t.closest('.ex').dataset.i));
   const sg0=t.dataset.k==='cw'&&bwOK(ex)?bwSign(ex,+row.dataset.s):1;{const nv=num(t.value),big=nv!==''&&ex.unit!=='min'&&(/w$/.test(t.dataset.k)?Math.abs(nv)>1500:/r$/.test(t.dataset.k)?Math.abs(nv)>500:false);   // 99,999 lb (a slipped key) was saved as the baseline
-    if(big){clearTimeout(toast.g);toast.g=setTimeout(()=>toast(`${fmt(Math.abs(nv))} ${/w$/.test(t.dataset.k)?'lb':'reps'} looks like a typo, so it wasn't saved. Check the number.`),500);return}clearTimeout(toast.g)}s[t.dataset.k]=num(t.value);   // a minus sign on reps (or on a plain weight) is a typo: -8 reps is 8 reps
+    if(big){clearTimeout(toast.g);toast.g=setTimeout(()=>toast(`${fmt(Math.abs(nv))} ${/w$/.test(t.dataset.k)?'lb':'reps'} looks like a typo, so it wasn't saved. Check the number.`),500);return}clearTimeout(toast.g)}s[t.dataset.k]=num(t.value);delete s.hf;   // a minus sign on reps (or on a plain weight) is a typo: -8 reps is 8 reps
   if(s[t.dataset.k]!==''&&s[t.dataset.k]<0&&(/r$/.test(t.dataset.k)||(!bwOK(ex)&&!/assist/i.test(exAt(+t.closest('.ex').dataset.i))))){s[t.dataset.k]=-s[t.dataset.k];t.value=s[t.dataset.k]}
   if(t.dataset.k==='cw'&&bwOK(ex)&&s.cw!=='')s.cw=sg0*Math.abs(s.cw);
   // reps typed with the weight left on its suggestion: use the suggested weight (0 for bodyweight)
@@ -5199,7 +5199,9 @@ window.addEventListener('pagehide',()=>{try{localStorage.setItem('form-hid',Stri
 $('#wkTimer').addEventListener('click',()=>{HX.view='timer';HX.name='';openHX()});
 // press and hold a set's number (about a second) to mark it entered (green) or take that back
 function toggleSetLog(n,j){const ex=S.lib[n],st=ex&&ex.sets[j];if(!st)return;if(!S.visit||S.visit.day!==sel)startVisit();const v=S.visit,T=(v.sets||{})[n]||{},ok=x=>x!==''&&x!=null;
-  if(T[j]){delete T[j];if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
+  if(T[j]){delete T[j];if(st.hf){st.cw='';st.cr='';delete st.hf}if(!Object.keys(T).length){if(v.sets)delete v.sets[n];unmarkUndone(n,true)}else liveLog(n);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} no longer counts for today`);return}
+  // nothing typed yet: "same as last time" means that set's numbers from your last session (the help says so; it only said "Enter the weight and reps first")
+  if(!ok(st.cw)&&!ok(st.cr)){const pv=[...(ex.log||[])].reverse().find(x=>x.date<todayIso&&x.w&&x.r&&ok(x.w[j])&&ok(x.r[j])&&+x.r[j]>0);if(pv){st.cw=pv.w[j];st.cr=pv.r[j];st.hf=1}}
   if(!ok(st.cw)||!ok(st.cr)){toast('Enter the weight and reps first');return}
   if(v.snap&&!v.snap[n])v.snap[n]=vals(ex);markSet(n,j);v.edited[n]=true;liveLog(n);budSend(n,j,true);save();renderDay();if(typeof renderProgress==='function')renderProgress();toast(`Set ${j+1} logged: ${ex.unit==='min'?`${ex.wu==='lvl'?'level '+fmt(+st.cw):fmt(+st.cw)+' mph'} × ${st.cr} min`:bwOK(ex)?`${+st.cw<0?fmt(-st.cw)+' lb assist':wTxt(ex,st.cw)} × ${st.cr}${ex.unit==='sec'?' sec':''}`:`${fmt(+st.cw)} ${ex.wu||'lb'} × ${st.cr}${ex.unit==='sec'?' sec':''}`}`);if(typeof ssJump==='function')ssJump(n,j)}
 {let t=null,sx=0,sy=0,swallow=false;const day=$('#day'),cancel=()=>{if(t){clearTimeout(t);t=null}document.querySelectorAll('.set .n.holding').forEach(x=>x.classList.remove('holding'))};
