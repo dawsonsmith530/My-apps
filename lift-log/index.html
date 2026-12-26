@@ -866,7 +866,7 @@ function pathHtml(){const n=progOrder().length,cur=S.style||'gym',on=c=>'';
   return mine+`<p class="note" style="margin:0 2px 12px">How do you want to train? You can switch anytime.</p>
   <button class="styopt" data-hx="mode" data-v="sci"><b>Let AI build it</b>${on(cur==='p:sci')}<small>A science-based plan built around your goals.</small></button>
   <button class="styopt" data-hx="mode" data-v="go"><b>Build as I go</b><small>Already have a routine or a trainer? Name it, then add each exercise as you do it. Your week fills in one day at a time.</small></button>
-  <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b>${on(cur==='gym'&&Object.values(S.plan).some(d=>d.ex.length))}<small>Pick your exercises, sets, and schedule.</small></button>
+  <button class="styopt" data-hx="mode" data-v="own"><b>Build my own</b>${on(cur==='gym'&&Object.values(S.plan).some(d=>d.ex.length))}<small>Name it, then pick your exercises, sets, and schedule. Starts blank.</small></button>
   ${n?`<button class="styopt" data-hx="mode" data-v="models"><b>Follow a pro</b>${on(cur.startsWith('p:')&&!!PROGRAMS[cur.slice(2)])}<small>Run a program from a fitness influencer.</small></button>`:''}
   <button class="btn sm" data-hx="more" style="margin-top:6px">More plans (bodyweight & others) ›</button>`}
 function bwHtml(){const st=HX.bw,wd=HX.bwd,n=wd.length,days=bwPreview(st,wd);
@@ -1051,7 +1051,7 @@ function skillAuto(){if((S.style||'gym')!=='adv')return false;const up=[];S.skil
   if(up.length)setTimeout(()=>mascotPop(`Phase up! ${up.join(', ')} today.`,'victory'),600);return up.length>0}
 function moveSkill(g,d){const v=S.visit,old=skillCur(g);if(v&&v.day===sel){commitEx(old);if(v.cur===old)v.cur=null}
   S.skill=S.skill||{};S.skill[g]=Math.min(3,Math.max(0,skillK(g)+d));const n=ensureSkill(g);if(v&&v.day===sel)v.snap[n]=vals(S.lib[n]);save();return n}
-const styLbl=()=>!Object.values(S.plan).some(d=>d.ex.length)&&!(S.go&&S.go.active)?'<b>Choose a plan</b> ▾':`<b>${S.ownPlan?'★ ':''}${esc(S.planName||'My plan')}</b> ▾`;
+const styLbl=()=>!Object.values(S.plan).some(d=>d.ex.length)&&!(S.go&&S.go.active)&&!(S.ownPlan&&S.planName)?'<b>Choose a plan</b> ▾':`<b>${S.ownPlan?'★ ':''}${esc(S.planName||'My plan')}</b> ▾`;
 const defName=st=>!st||st==='gym'?'My own plan':styName(st);
 const savedName=x=>x.name||defName(x.from);
 // where a plan came from, for the plan menu and saved plans
@@ -1069,8 +1069,16 @@ function keepPrimary(){const k=pendKeep;pendKeep=null;if(!k)return;dropStyleCopy
 function keepSecondary(){const k=pendKeep;pendKeep=null;if(!k)return;dropStyleCopy(k);if(S.visit){commitEx(S.visit.cur);commitVisit()}
   if(hasEx(S.plan))(S.saved=S.saved||[]).unshift({id:uid(),from:S.style,date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:'',rx:rxOf(S.plan),lib:S.lib,own:false});
   S.plans=S.plans||{};delete S.plans[S.style];S.plan=k.plan;S.lib=k.lib||{};ensureLibFor(S.plan);S.style=k.from;S.planName=k.name||'';S.ownPlan=!!k.own;S.swap=null;S.visit=null;applyRx(k.rx);save()}
+// Build my own: a named plan that starts empty. The plan you had moves to Your plans whole (days, numbers, workout lengths); nothing in it carries over.
+function startOwn(nm){if(S.visit){commitEx(S.visit.cur);commitVisit()}unswapDays(false);   // a this-week-only day swap goes back first, so it can't move the new plan's days on Sunday
+  const cur=S.style||'gym',cp=x=>JSON.parse(JSON.stringify(x)),add=x=>(S.saved=S.saved||[]).unshift({id:uid(),date:todayIso,...x});
+  if(cur!=='gym'&&S.plans&&hasEx(S.plans.gym))add({from:'gym',plan:S.plans.gym,name:'',rx:(S.plansRx||{}).gym||{},lib:(S.plansLib||{}).gym||{},own:true,go:null});
+  if(hasEx(S.plan))add({from:cur,plan:cp(S.plan),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan,go:S.go?cp(S.go):null,cfg:cp(S.dayCfg||{})});
+  ['plans','plansRx','plansLib'].forEach(k=>{if(S[k])delete S[k].gym});
+  S.plan=blankPlan();S.lib={};S.dayCfg={};S.style='gym';S.planName=nm;S.ownPlan=true;S.go=null;S.swap=null;S.visit=null;pendKeep=null;save()}
 function restoreSaved(id){const L=S.saved||[],i=L.findIndex(x=>x.id===id);if(i<0)return;const sv=L[i];if(S.visit){commitEx(S.visit.cur);commitVisit()}
-  if(hasEx(S.plan)||(S.ownPlan&&S.planName))L[i]={id:uid(),from:S.style||'gym',date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan,go:S.go?JSON.parse(JSON.stringify(S.go)):null};else L.splice(i,1);
+  if(hasEx(S.plan)||(S.ownPlan&&S.planName))L[i]={id:uid(),from:S.style||'gym',date:todayIso,plan:JSON.parse(JSON.stringify(S.plan)),name:S.planName||'',rx:rxOf(S.plan),lib:S.lib,own:!!S.ownPlan,go:S.go?JSON.parse(JSON.stringify(S.go)):null,cfg:JSON.parse(JSON.stringify(S.dayCfg||{}))};else L.splice(i,1);
+  if(sv.cfg)S.dayCfg=JSON.parse(JSON.stringify(sv.cfg));
   S.plans=S.plans||{};delete S.plans[sv.from];S.plan=JSON.parse(JSON.stringify(sv.plan));S.lib=sv.lib||{};S.style=sv.from;S.planName=sv.name||'';S.ownPlan=!!sv.own;S.go=sv.go?JSON.parse(JSON.stringify(sv.go)):(S.go&&S.go.name===sv.name&&sv.name?S.go:null);S.swap=null;S.visit=null;
   ORDER.forEach(d=>{(S.plan[d]||{ex:[]}).ex.forEach(n=>{if(!S.lib[n])S.lib[n]={sets:blankSets(),log:[],db:undefined,real:true}})});applyRx(sv.rx);save()}
 const baseShown=(day=sel,date=todayIso)=>(S.plan[day]||{ex:[]}).ex.map(n=>swapOf(skillCur(n),day,date));
@@ -1283,7 +1291,8 @@ if(!(S.imports||[]).includes('labels-v1')){if(!S.fresh){const G=(S.style&&S.styl
   S.imports=[...(S.imports||[]),'labels-v1'];save()}
 if(!(S.imports||[]).includes('or-to-swap-v1')){Object.values(S.plan).forEach(d=>{d.ex=d.ex.filter(n=>{const e=S.lib[n];if(e&&e.alt&&S.lib[e.alt]){const m=S.lib[e.alt];m.alts=[...new Set([...(m.alts||[]),n])];delete e.alt;return false}return true})});
   S.imports=[...(S.imports||[]),'or-to-swap-v1'];save()}
-let sel=todayKey, editing=false;const openNotes=new Set();
+let sel=todayKey, editing=false, building=false;   // building: filling in a new plan, so tapping another day keeps you adding exercises until Done
+const openNotes=new Set();
 // your own name for an exercise. Only you see it: it lives in your own data, never in shared family data.
 const dn=n=>(S.disp&&S.disp[n])||repBase(n);   // a repeat's day copy ("Lateral Raise · Fri") shows its plain name: the day is already on screen
 
@@ -1727,11 +1736,13 @@ function renderDay(){document.documentElement.classList.remove('gotyping');Objec
       <button class="btn wide" id="browseEx" type="button">📚 Browse exercise library</button><button class="btn wide" id="browseProgs" type="button">⭐ Use a ready-made routine instead</button>
       <p class="note">Search 800+ exercises by name or muscle, each with the muscles it works and a rep target. Picking a workout you already do on another day keeps one shared history for it.</p>`;
   }else if(!p.ex.length&&goOn()&&!S.go.built[sel]){h+=goAddHtml()
-  }else if(!p.ex.length){
-    if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
+  }else if(!p.ex.length){const own=S.ownPlan&&S.planName&&(S.style||'gym')==='gym';
+    if(own&&!hasEx(S.plan))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>${esc(S.planName)} is blank.</b> Pick a day up top, then add its exercises.</p><button class="btn wide pri" id="ownAdd" type="button">＋ Add exercises to ${FULL[sel]}</button></div>`;
+    else if(!Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="tip" style="flex-direction:column;align-items:stretch"><p><b>No workouts yet.</b> Choose a plan to get started.</p><button class="btn wide pri" id="browseProgs">Choose a plan</button></div>`;
     if(Object.values(S.plan).some(d=>d.ex.length)){const i=ORDER.indexOf(sel),nx=[1,2,3,4,5,6].map(k=>ORDER[(i+k)%7]).find(d=>S.plan[d].ex.length);if(nx)h+=`<p class="nextw">Rest day · Next workout: <b>${FULL[nx]}${S.plan[nx].label?' · '+esc(S.plan[nx].label):''}</b></p>`;
       if(nx&&sel===todayKey&&ORDER.indexOf(nx)>i&&!(S.dswaps||[]).some(x=>x.a===sel||x.b===sel))h+=`<button class="btn sm" id="trainNow" data-nx="${nx}" style="margin:0 2px 6px">Train today: do ${FULL[nx]}'s workout</button>`}
     if(Object.values(S.plan).some(d=>d.ex.length))h+=`<div class="rest"><img class="masc-img rest-img" src="${poseSrc('rest')}" onerror="this.onerror=null;this.src='${poseSrc('flex')}'" alt="Your coach relaxing on a beach chair"><div class="bubble">${restLine()}</div></div>`;
+    if(own&&hasEx(S.plan))h+=`<button class="lnk" id="ownAdd" type="button" style="margin:12px 2px 0">＋ Add exercises to ${FULL[sel]}</button>`;
   }else{
     const shown=shownList(),GB=goBuilding();if(!GB){const stuck=shown.map(n=>[n,Math.max(0,...S.lib[n].sets.map((s,j)=>setInfo(S.lib[n],j).n))]).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1])[0];
      h+=sel===todayKey&&(()=>{try{return todayAllDone()}catch(e){return false}})()?mascotCard(dayPick(LINES.done,sel),'victory'):stuck?mascotCard(`${dn(stuck[0])}: stuck ${stuck[1]} sessions. ${dayPick(LINES.stuck,sel)}`,'encourage'):mascotCard(dayPick(LINES.start,sel),'ready')}   // once today's workout is all logged, the coach says so instead of "You got this"
@@ -1769,7 +1780,7 @@ function renderDay(){document.documentElement.classList.remove('gotyping');Objec
 }
 $('#styBtn').addEventListener('click',()=>openProgs(false));
 $('#day').addEventListener('click',e=>{const b=e.target.closest('#trainNow');if(!b)return;const nx=b.dataset.nx;swapDays(todayKey,nx,false);renderDays();renderDay();toast(`${FULL[nx]}'s workout moved to today, this week only`)});
-$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,ups>=3?'victory':'proud');sel=b.dataset.d;startVisit()}editing=false;renderDays();renderDay();renderProgress()});
+$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d!==sel){const v0=S.visit,ups=v0&&v0.day===sel?S.plan[sel].ex.filter(n=>(v0.edited[n]||(v0.done||{})[n])&&S.lib[n].sets.some((s,j)=>setView(S.lib[n],j).pill==='up')).length:0;commitVisit();if(ups)mascotPop(`${pick(LINES.done)} ${ups} lift${ups===1?'':'s'} went up.`,ups>=3?'victory':'proud');sel=b.dataset.d;startVisit()}editing=editing&&building;renderDays();renderDay();renderProgress()});
 $('#day').addEventListener('focusin',e=>{disarmUndo();const t=e.target;if(t.matches&&t.matches('.ex input[data-k]')&&!editing){const c=t.closest('.ex');if(c)recordEx(exAt(+c.dataset.i))}});
 $('#day').addEventListener('input',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing&&e.target.matches('input[data-k]')){const u=c.querySelector('.undo1');if(u)u.hidden=false}});
 $('#day').addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('.ex');if(c&&!editing){const u=c.querySelector('.undo1');if(u)u.hidden=!hasUndo(exAt(+c.dataset.i))}});
@@ -1847,7 +1858,8 @@ $('#day').addEventListener('click',e=>{const t=e.target;
   {const u=t.closest&&t.closest('[data-unskipex]');if(u){const n=u.dataset.unskipex,m=skipMap();delete m[n];save();renderDay();toast(`${dn(n)} is back for today`);return}}
   if(t.closest('#dayPick')){HX.view='days';HX.name='';$('#howto').hidden=false;document.body.style.overflow='hidden';hxRender();return}
   if(t.id==='toToday'){const b=document.querySelector(`#days [data-d="${todayKey}"]`);if(b)b.click();return}
-  if(t.id==='editBtn'){editing=!editing;renderDay();return}
+  if(t.id==='editBtn'){editing=!editing;building=false;renderDay();return}
+  if(t.id==='ownAdd'){editing=building=true;renderDay();window.scrollTo(0,0);return}
   if(t.id==='fixDone'){const v=S.visit;if(v){commitEx(v.cur);commitVisit()}startVisit();renderDay();renderProgress();toast('Saved. Your progress is updated.');return}
   if(t.id==='dswUndo'){unswapDays(true);renderDays();renderDay();toast('Days are back to normal');return}
   if(t.id==='browseProgs'){openProgs(false);return}
@@ -5039,6 +5051,10 @@ function hxRender(){const b=$('#hxBody');let h='';
     h=`<p style="margin:0 2px 12px">Continue <b>${esc(G.name)}</b>?</p><p class="note" style="margin:0 2px 12px">${nb?`${nb} day${nb>1?'s':''} built so far.`:'No days built yet.'} Each day you train gets added.</p>
       <button class="btn wide pri" data-hx="gocont">Continue ${esc(G.name)}</button><button class="btn wide" data-hx="gonewq" style="margin-top:8px">Start a new routine</button>
       <button class="btn wide" data-hx="godone" style="margin-top:8px">I'm done building it</button><p class="note" style="margin:4px 2px 0">Stops asking to add days. You can still change it with Edit.</p>`}
+  else if(HX.view==='ownname'){$('#hxTitle').textContent='Name your plan';
+    h=`<p class="note" style="margin:0 2px 10px">You start with a blank week. Pick the exercises and sets for each day.</p>
+      <input id="ownNm" class="txt" maxlength="30" placeholder="e.g. Push Pull Legs" aria-label="Plan name" autocomplete="off"><button class="btn wide pri" data-hx="owncreate" style="margin-top:12px">Start building</button>
+      ${hasEx(S.plan)?`<p class="note" style="margin:8px 2px 0">${esc(S.planName||'Your current plan')} is kept under Your plans with all its numbers. Switch back anytime.</p>`:''}<button class="btn sm" data-hx="progs" style="margin-top:12px">‹ Back to plans</button>`}
   else if(HX.view==='goname'){$('#hxTitle').textContent='Name your routine';
     h=`<p class="note" style="margin:0 2px 10px">Following your own routine or a trainer's? Name it, then add each exercise as you do it. Your week fills in one day at a time.</p>
       <input id="goNm" class="txt" maxlength="40" placeholder="e.g. Coach Mike's plan" aria-label="Routine name"><button class="btn wide pri" data-hx="gocreate" style="margin-top:12px">Start building</button>
@@ -5100,6 +5116,8 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='budend'){const c=BUD&&BUD.code;BUD=null;budSave();if(c)api('pair/'+c,{method:'DELETE'}).catch(()=>{});closeHow();renderDay();toast('Pairing ended');return}
   if(a==='budnote'){try{Notification.requestPermission().then(()=>hxRender())}catch(e){}return}
   if(a==='godone'){S.go.active=false;save();closeHow();renderDay();toast(`${S.go.name} is set. Change it anytime with Edit.`);return}
+  if(a==='owncreate'){const nm=($('#ownNm').value||'').trim();if(!nm){toast('Give your plan a name');$('#ownNm').focus();return}
+    startOwn(nm);closeHow();goTab('today');editing=building=true;renderDays();renderDay();if(typeof renderProgress==='function')renderProgress();window.scrollTo(0,0);toast(`${nm} is ready. Pick a day up top, then add exercises.`);return}
   if(a==='gocreate'){const nm=($('#goNm').value||'').trim();if(!nm){toast('Give your routine a name');return}captureOld();if((S.style||'gym')!=='gym')setStyle('gym');
     S.plan=Object.fromEntries(ORDER.map(d=>[d,{label:'',ex:[]}]));S.planName=nm;S.ownPlan=true;S.go={name:nm,active:true,built:{},open:{[todayKey]:1}};save();closeHow();editing=false;
     const x=document.querySelector(`#days [data-d="${todayKey}"]`);if(x&&sel!==todayKey)x.click();renderDays();goTab('today');renderDay();if(typeof renderProgress==='function')renderProgress();{const k=pendKeep;pendKeep=null;if(k){if(S.plans&&k.from!==S.style){delete S.plans[k.from];if(S.plansLib)delete S.plansLib[k.from]}(S.saved=S.saved||[]).unshift({id:uid(),from:k.from,date:todayIso,plan:k.plan,name:k.name||'',rx:k.rx,lib:k.lib,own:!!k.own,go:k.go||null});save()}}toast(`${nm}: add today's first exercise`);setTimeout(()=>{const i=$('#exName');i&&i.focus()},500);return}
@@ -5147,7 +5165,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
   if(a==='back'){HX.view='prog';HX.mode='';HX.back=0;hxRender();return}
   if(a==='editpick'){const d=b.dataset.d;closeHow();const x=document.querySelector(`#days [data-d="${d}"]`);if(x&&d!==sel)x.click();sel=d;editing=true;renderDays();renderDay();window.scrollTo({top:0,behavior:'smooth'});return}
   if(a==='mode'){const v=b.dataset.v;if(v==='go'){HX.view=S.go&&S.go.active?'gostart':'goname';hxRender();return}
-    if(v==='own'){if(S.go)S.go.active=false;if((S.style||'gym')!=='gym'){captureOld();setStyle('gym');setTimeout(askKeep,400);renderDays();if(typeof renderProgress==='function')renderProgress();toast('Switched to your own plan')}closeHow();editing=true;renderDay();setTimeout(()=>{const x=$('#browseEx');x&&x.scrollIntoView({block:'center'})},50);return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
+    if(v==='own'){HX.view='ownname';hxRender();const i=$('#ownNm');if(i)i.focus();return}HX.mode=v;HX.pi=0;hxRender();$('#howto .sbox').scrollTop=0;return}
   if(a==='pickday'){closeHow();const d=b.dataset.d,x=document.querySelector(`#days [data-d="${d}"]`);if(x)x.click();return}
   if(a==='swd'){const w=HX.sci.wd,d=b.dataset.d;HX.sci.wd=w.includes(d)?w.filter(x=>x!==d):ORDER.filter(x=>w.includes(x)||x===d);const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
   if(a==='mwd'){const k=HX.mk,need=Object.keys(PROGRAMS[k].days).length,w=HX.mwd,d=b.dataset.d;if(w.includes(d))HX.mwd=w.filter(x=>x!==d);else if(w.length<need)HX.mwd=ORDER.filter(x=>w.includes(x)||x===d);else{toast(`${PROGRAMS[k].n.split(' ')[0]}'s plan maxes out at ${need} days. Tap a day to remove it first.`);return}const y=$('#howto .sbox').scrollTop;hxRender();$('#howto .sbox').scrollTop=y;return}
@@ -5180,7 +5198,7 @@ $('#howto').addEventListener('click',e=>{if(e.target.id==='howto'){closeHow();re
 $('#howto').addEventListener('input',e=>{if(e.target.id==='swQ'){HX.q=e.target.value;const d=document.createElement('div');d.innerHTML=swapHtml(HX.name);const nr=d.querySelector('#swRes'),r=$('#swRes');if(r&&nr)r.innerHTML=nr.innerHTML;return}if(e.target.id!=='hxQ')return;HX.q=e.target.value;clearTimeout(hxTimer);hxTimer=setTimeout(()=>{const i=$('#hxQ'),pos=i&&i.selectionStart,foc=i===document.activeElement;runBrowse().then(()=>{const n=$('#hxQ');if(n&&foc){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}})},700)});
 $('#howto').addEventListener('keydown',e=>{if(e.target.id==='hxQ'&&e.key==='Enter'){e.preventDefault();clearTimeout(hxTimer);e.target.blur();runBrowse()}});
 // the keyboard's Go/Enter key on one-box sheets does what the sheet's main button does (it did nothing)
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing)return;const id=e.target&&e.target.id,M2={exRen:'#howto [data-hx=rensv]',budCode:'#howto [data-hx=budjoin]',goNm:'#howto [data-hx=gocreate]',renIn:'#howto [data-hx=rensave]',shAmt:'#sheet [data-sh=add]',qN:'#sheet [data-sh=qsave]',qG:'#sheet [data-sh=qsave]',qGpp:'#sheet [data-sh=qsave]',bN:'#sheet [data-sh=bsave]',bG:'#sheet [data-sh=bsave]',gyVal:'[data-gy=save]',gyName:'[data-gy=save]',bsW:'#howto [data-hx=bsave]',bsR:'#howto [data-hx=bsave]'};const sel=M2[id];if(!sel||e.target.closest('#ob'))return;const root=e.target.closest('#howto,#v-gym,#sheet')||document,b=root.querySelector(sel);if(b){e.preventDefault();b.click()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing)return;const id=e.target&&e.target.id,M2={exRen:'#howto [data-hx=rensv]',budCode:'#howto [data-hx=budjoin]',goNm:'#howto [data-hx=gocreate]',ownNm:'#howto [data-hx=owncreate]',renIn:'#howto [data-hx=rensave]',shAmt:'#sheet [data-sh=add]',qN:'#sheet [data-sh=qsave]',qG:'#sheet [data-sh=qsave]',qGpp:'#sheet [data-sh=qsave]',bN:'#sheet [data-sh=bsave]',bG:'#sheet [data-sh=bsave]',gyVal:'[data-gy=save]',gyName:'[data-gy=save]',bsW:'#howto [data-hx=bsave]',bsR:'#howto [data-hx=bsave]'};const sel=M2[id];if(!sel||e.target.closest('#ob'))return;const root=e.target.closest('#howto,#v-gym,#sheet')||document,b=root.querySelector(sel);if(b){e.preventDefault();b.click()}});
 // while a sheet opened by a hold is under the finger, ignore taps on it (Baseline-box hold)
 document.addEventListener('click',e=>{if($('#howto').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true);
 loadEx().catch(()=>{});
