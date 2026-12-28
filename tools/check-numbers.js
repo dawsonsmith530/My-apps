@@ -19,7 +19,7 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     mbStart();Object.assign(MB,{goal,w,age,sex,ft,inch,meals,step:5});MB.tg=mbTargets();MB.pick={};mbSlots().forEach((s,i)=>{const L=mbOpts(i);MB.pick[i]=Math.floor(rnd()*Math.min(L.length,8))});mbMake();
     const p=curPlan(),tag='profile '+(pi+1)+' '+goal+' '+w+'lb, '+days+' days',items=allItems(p);p.shop.days=days;
     // a recipe set to cook for fewer and for more days than Shopping
-    p.meals.filter(m=>m.rec).forEach((m,i)=>m.cd=i%2?Math.max(1,days-1):days+3);
+    p.meals.filter(m=>m.rec).forEach((m,i)=>recCd[m.id]=i%2?Math.max(1,days-1):days+3);
     // fake store packages and prices for every food (grams, or pieces)
     const st=SK(),lib=M[st.gk]=M[st.gk]||{};items.forEach(x=>{const k=wmNk(shopNm(x));if(!lib[k])lib[k]={id:'t'+Math.floor(rnd()*1e9),per:isWt(x)?[250,454,680,907][Math.floor(rnd()*4)]:[1,6,12,24][Math.floor(rnd()*4)],u:x.u,pr:Math.round((1+rnd()*9)*100)/100};if(rnd()<0.5){const L=lib[k];L.alt=[{id:'b'+Math.floor(rnd()*1e9),per:L.per*4,u:L.u,pr:Math.round(L.pr*3*100)/100}]}});
     // 1. recipes are whole
@@ -32,6 +32,11 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     const r={plan:p.id,eaten:Object.fromEntries(items.map(x=>[x.id,1])),extras:[]};const E=eatenTotals(p,r);['cal','p','c','f'].forEach(k=>ok(near(E[k],T[k],0.05),tag+': all checked off '+k+' '+E[k]+' ≠ plan '+T[k]));
     // 2a. no side or simple food is past a sensible portion (e.g. 1.5 lb of potato with a pot roast)
     p.meals.forEach(m=>m.items.forEach(x=>{if(m.rec&&!x.side)return;ok(!(+x.q>senseMax(x)*1.01),tag+': '+x.n+' '+x.q+' '+x.u+' is more than a sensible portion ('+senseMax(x)+')')}));
+    // 2c. the Tracker shows the day's portion only, never the store package (Dawson, 2026-12-28)
+    {const x0=items.find(x=>isWt(x)&&x.cal>50);x0.brand='Test Brand Food, 10 lb Bag';const n0=x0.n;x0.n+=', 10 lb Bag';ok(!/Test Brand|10 lb Bag/.test(dayHtml(p).replace(/<[^>]+>/g,' ')),tag+': Tracker shows a store package');x0.n=n0;delete x0.brand}
+    // 2d. a side saved before sides were marked, grown past a sensible portion with its recipe, comes back to one
+    {const q={...p,meals:JSON.parse(JSON.stringify(p.meals))};q.meals.filter(m=>m.rec).forEach(m=>m.items.forEach(x=>{if(!x.side)return;delete x.side;if(isWt(x)&&senseMax(x)<Infinity)setQ(x,senseMax(x)*1.7)}));q.goal=addUp(allItems(q));const T0=dayMiss(addUp(allItems(q)),q.goal);sideFix(q);
+      const over=q.meals.filter(m=>m.rec).flatMap(m=>m.items).some(x=>x.side&&+x.q>senseMax(x)*1.01);ok(dayMiss(addUp(allItems(q)),q.goal)<=T0+OTOL.cal,tag+': side fix moved the day off its goal');if(over)R.notes.push(tag+': side fix kept the old amounts (goal could not be met otherwise)');delete M.cleanUndo}
     // 2b. auto-adjust on a day with nothing eaten never ends further from the goal than the plan as written
     {const M0=M.balance;M.balance=true;const r0={plan:p.id,eaten:{},extras:[]},pj=projDay(p,r0,p.goal).tot,a0=dayMiss(T,p.goal),a1=dayMiss(pj,p.goal);ok(a1<=a0+1,tag+': auto-adjust ends '+Math.round(a1)+' cal off vs plan '+Math.round(a0));M.balance=M0}
     // 3. Shopping = daily amount (raw for cooked foods) × Shopping days (a recipe's Cook-for days never change it)
@@ -47,7 +52,7 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     const N=shopNeed(p),pc=planCost(p).t,pc2=items.reduce((a,x)=>a+unitPrice(p.shop,shopKey(x),shopNm(x),x.u,N.get(shopKey(x)))*buyQ(x),0);ok(near(pc,pc2,0.01),tag+': cost/day '+pc+' ≠ '+pc2);
     ok(lt>=pc*days-0.01,tag+': list $'+lt.toFixed(2)+' is less than '+days+' days × $'+pc.toFixed(2)+'/day');
     // 6. Cook for N days = daily × N, in the recipe card
-    p.meals.filter(m=>m.rec&&m.items.length).forEach(m=>{const h=recCook(p,m,()=>1).replace(/<[^>]+>/g,' ');m.items.forEach(x=>{const t=(+x.q||0)*m.cd;ok(h.includes(cookAmt(x,t)),tag+': Cook for '+m.cd+' days '+x.n+' missing '+cookAmt(x,t))})});
+    p.meals.filter(m=>m.rec&&m.items.length).forEach(m=>{const h=recCook(p,m,()=>1).replace(/<[^>]+>/g,' ');m.items.forEach(x=>{const t=(+x.q||0)*recCd[m.id];ok(h.includes(cookAmt(x,t)),tag+': Cook for '+recCd[m.id]+' days '+x.n+' missing '+cookAmt(x,t))})});
     // 7. food labels: calories ≈ 4P + 4C + 9F (a note, not a failure: fiber and rounding make labels differ)
     items.forEach(x=>{const m=4*x.p+4*x.c+9*x.f;if(x.cal>40&&Math.abs(m-x.cal)/x.cal>0.2)R.notes.push(x.n+': '+x.cal+' cal vs '+Math.round(m)+' from macros')});
     // 8. the plan lands near its goal
@@ -60,7 +65,7 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
    const p=curPlan(),items=allItems(p),st=SK(),lib=M[st.gk]=M[st.gk]||{};items.forEach(x=>{const k=wmNk(shopNm(x));if(!lib[k])lib[k]={id:'d'+Math.floor(rnd()*1e9),per:isWt(x)?680:12,u:x.u,pr:2.97,alt:[{id:'e'+Math.floor(rnd()*1e9),per:isWt(x)?2268:36,u:x.u,pr:7.48}]}});
    const txt=h=>h.replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' '),num=v=>+String(v).replace(/[$,]/g,'');
    const bm=p.meals.find(m=>m.rec);ok(!!bm,'Dawson plan: no pancake meal');
-   [2,14,30].forEach(days=>[1,2,days+5].forEach(cd=>{p.shop.days=days;if(bm)bm.cd=cd;const tag='Dawson plan '+days+' days, Cook for '+cd+': ';
+   [2,14,30].forEach(days=>[1,2,days+5].forEach(cd=>{p.shop.days=days;if(bm)recCd[bm.id]=cd;const tag='Dawson plan '+days+' days, Cook for '+cd+': ';
      const h=txt(shopHtml(p)),sl=shopList(p),N=shopNeed(p),lt=sl.reduce((a,e)=>a+buyCost(p.shop,e.key,e.n,e.u,e.q*days),0),pc=planCost(p).t;
      const m1=h.match(/This list ≈ \\$([\\d,.]+)/),m2=h.match(/you eat ≈ \\$([\\d,.]+)\\/day · \\$([\\d,.]+)\\/month/);
      ok(m1&&Math.abs(num(m1[1])-lt)<0.006,tag+'header list $'+(m1&&m1[1])+' vs '+lt.toFixed(2));ok(m2&&Math.abs(num(m2[1])-pc)<0.006,tag+'header per day $'+(m2&&m2[1])+' vs '+pc.toFixed(2));
