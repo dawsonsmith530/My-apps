@@ -44,4 +44,15 @@ const S={profile:{name:'Tester',age:24,weight:180,ft:6,inch:0,sex:'m',goal:'musc
   {const o=JSON.parse(await run('2026-12-18T18:00:00-07:00',`sel='Fri';dayCfg('Fri').min=120;const A=arrange('Fri');JSON.stringify({fill:A.fill,lib:Object.keys(S.lib)})`));
     const wk=new Set(Object.values(S.plan).flatMap(d=>d.ex.map(n=>n.replace(/ · \w+$/,''))));ok(o.fill.length>0,'nothing filled at 120 min');ok(!o.fill.some(n=>wk.has(n)),'fill reused a planned exercise: '+o.fill);
     ok(o.lib.every(n=>S.lib[n]||o.fill.includes(n)),'fill left empty records: '+o.lib.filter(n=>!S.lib[n]&&!o.fill.includes(n)))}
+  // 7. Build my own asks for a name, starts blank, and keeps the old plan whole under Your plans; switching back restores it exactly
+  {const o=JSON.parse(await run('2026-12-15T18:00:00-07:00',`S.planName='Old plan';S.ownPlan=true;dayCfg('Tue').min=15;save();const key=()=>JSON.stringify([S.plan,S.lib,S.planName,S.ownPlan,S.dayCfg.Tue]),was=key(),tap=q=>document.querySelector(q).click();
+    swapDays('Wed','Thu',false);S.visit=null;openProgs(false);tap('[data-hx=mode][data-v=own]');const asked=!!document.querySelector('#ownNm'),before=S.planName;
+    tap('[data-hx=owncreate]');const noName=S.planName;document.querySelector('#ownNm').value='New plan';tap('[data-hx=owncreate]');
+    const blank=!hasEx(S.plan)&&!Object.keys(S.lib).length&&!dayCfg('Tue').min,nm=S.planName,lbl=document.querySelector('#styBtn').textContent,ed=editing;
+    tap('#days [data-d=Fri]');const ed2=editing&&sel==='Fri';document.querySelector('#exName').value='Bench Press';document.querySelector('#addEx .btn').click();const ex=S.plan.Fri.ex.slice(),log=(S.lib['Bench Press']||{log:[1]}).log.length;
+    tap('#editBtn');const done=!editing;tap('#days [data-d=Mon]');const add=!!document.querySelector('#ownAdd')&&!editing;
+    const sv=S.saved.length,id=S.saved[0].id;restoreSaved(id);JSON.stringify({asked,before,noName,blank,nm,lbl,ed,ed2,ex,log,done,add,sv,same:key()===was,now:key(),was,keptNew:S.saved[0].name})`));
+    ok(o.asked&&o.before==='Old plan','Build my own did not ask for a name first');ok(o.noName==='Old plan','an empty name still started a new plan');ok(o.blank,'the new plan did not start blank');ok(o.nm==='New plan'&&o.lbl.includes('New plan'),'the new plan lost its name: '+o.lbl);
+    ok(o.ed&&o.ed2,'tapping another day stopped the building');ok(o.ex.join()==='Bench Press'&&o.log===0,'adding an exercise to the new plan: '+o.ex+' with '+o.log+' old sessions');ok(o.done&&o.add,'Done, or Add exercises on an empty day, is missing');
+    ok(o.sv===1&&o.same,'the old plan did not come back exactly: '+(i=>o.was.slice(i,i+120)+' became '+o.now.slice(i,i+120))([...o.was].findIndex((c,i)=>c!==o.now[i])));ok(o.keptNew==='New plan','switching back lost the new plan')}
   console.log('Checks passed: '+R.pass+'\nChecks failed: '+R.fail.length+(R.fail.length?'\n  '+R.fail.join('\n  '):''));await b.close();process.exit(R.fail.length?1:0)})();
