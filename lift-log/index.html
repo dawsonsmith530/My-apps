@@ -692,7 +692,9 @@ function stampS(){if(!S)return;const mt=S._mt=S._mt||{},P={};Object.keys(S).forE
 function stampM(){if(typeof M!=='object'||!M)return;const mt=M._mt=M._mt||{},P={};Object.keys(M).forEach(k=>{if(k!=='plans'&&k!=='days'&&k!=='_mt')P['m:'+k]=M[k]});
   (M.plans||[]).forEach(p=>{if(p&&p.id)P['mp:'+p.id]=p});Object.keys(M.days||{}).forEach(k=>P['md:'+k]=M.days[k]);
   Object.keys(MT_C).forEach(id=>{if(/^(m|mp|md):/.test(id)&&!(id in P))P[id]=undefined});stampParts(mt,P,Date.now())}
-const save=()=>{splitRepeats();stampS();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
+// HOLD: a newer copy has just been written to this phone and the page is about to reload. What's still in memory is the older copy, so it must not save over it.
+let HOLD=false;
+const save=()=>{if(HOLD)return;splitRepeats();stampS();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__sync)window.__sync()};
 splitRepeats();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),Math.max(1900,m.length*55))};
 
@@ -2055,7 +2057,7 @@ function foodSync(){try{const W={g:1,ml:1,oz:28.35,lb:453.6,kg:1000},WT=['g','oz
       if(per&&!same(B,{...per,b:B.b},B.d)){K.forEach(k=>x[k]=Math.round(per[k]*B.d*10)/10);delete x.pu}if(brand&&!x.brand)x.brand=brand});
     R[k]={b:src.b};K.forEach(kk=>R[k][kk]=src[kk])})}catch(e){}}
 const stampGoal=()=>{try{const r=M.days&&M.days[todayIso];if(!r)return;const p=planById(r.plan)||planById(M.active)||M.plans[0];if(p&&p.goal)r.g0={pid:p.id,cal:+p.goal.cal||0,p:+p.goal.p||0,c:+p.goal.c||0,f:+p.goal.f||0}}catch(e){}};
-const msave=()=>{foodSync();stampGoal();stampM();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
+const msave=()=>{if(HOLD)return;foodSync();stampGoal();stampM();try{localStorage.setItem(MKEY,JSON.stringify(M))}catch(e){}if(window.__sync)window.__sync()};
 if(!M.tidy1){const RN=[[/^dry oats$/i,'Rolled Oats',null,'dry'],[/^tillamook greek yogurt$/i,'Tillamook Greek Yogurt'],[/^frozen fruit$/i,'Frozen Mixed Fruit'],
     [/^grandma sycamore'?s white bread$/i,"Grandma Sycamore's Home-Maid White Bread"],[/^heavy cream$/i,'Heavy Whipping Cream'],[/^85\/15 ground beef/i,'Ground Beef, 85% Lean / 15% Fat','beef','raw'],
     [/^grandma sycamore'?s hamburger buns$/i,"Grandma Sycamore's Home-Maid Hamburger Buns"],[/^ketchup$/i,'Tomato Ketchup'],[/^mustard$/i,'Yellow Mustard'],
@@ -5758,7 +5760,7 @@ function bkApply(txt,snap=true){try{const d=JSON.parse(txt);if(!d.plan||!d.lib)t
   if(snap){const now=Date.now(),mt=d._mt={...(d._mt||{})};Object.keys(d).forEach(k=>{if(!['lib','_mt','plan'].includes(k))mt['s:'+k]=now});Object.keys(d.plan||{}).forEach(k=>mt['pl:'+k]=now);Object.keys(d.lib||{}).forEach(k=>mt['lib:'+k]=now);
     if(meals&&typeof meals==='object'){const m2=meals._mt={...(meals._mt||{})};Object.keys(meals).forEach(k=>{if(!['plans','days','_mt'].includes(k))m2['m:'+k]=now});(meals.plans||[]).forEach(p=>{if(p&&p.id)m2['mp:'+p.id]=now});Object.keys(meals.days||{}).forEach(k=>m2['md:'+k]=now)}
     try{if(AC&&AC.token){AC.dirty=true;acSave()}}catch(e){}}
-  localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));toast('Backup restored');setTimeout(()=>location.reload(),700)}
+  localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem('liftlog-meals-v1',JSON.stringify(meals));HOLD=true;if(snap)toast('Backup restored');setTimeout(()=>location.reload(),snap?700:0)}
   catch(e){toast("That doesn't look like a FORM backup")}}
 // Loading the account copy must never wipe meal plans that only this phone has (a second copy of FORM, e.g. the home-screen app, or sync that failed for a while).
 // Before it loads, keep a snapshot of this phone's data, then add any meal plans and meal days the account copy doesn't have.
@@ -5974,14 +5976,17 @@ let syncT=null,syncing=false;
 // Every save says which account copy it was built on (x-base). If another copy of FORM saved since then, the server says no (409)
 // and sends its copy: the two are merged piece by piece (newer change wins, every logged session from both is kept) and saved again.
 // Nothing ever saves over newer numbers. force: "Keep this phone's data and replace the saved copy" when signing in.
-async function pushNow(force){if(!AC||syncing)return;clearTimeout(syncT);syncT=null;syncing=true;
+async function pushNow(force){if(!AC||syncing||HOLD)return;clearTimeout(syncT);syncT=null;syncing=true;
   // keepalive lets a save finish while the app closes, but browsers refuse keepalive bodies over 64 KB, so big backups go as a normal request
   const put=(body,base)=>api('data',{method:'PUT',body,keepalive:body.length<60000,headers:{'x-base':String(base)}});
-  try{stampS();stampM();const body=bkText();let d;
-    try{d=await put(body,force===true?'force':(AC.at||0))}
+  // anything you change while a save is on its way (slow signal at the gym) isn't in that save: it stays, and goes up in the next one
+  const nowText=()=>{stampS();stampM();return bkText()};
+  try{const body=nowText();let d,more;
+    try{d=await put(body,force===true?'force':(AC.at||0));more=nowText()!==body;AC.at=d.updated;AC.dirty=more}
     catch(e){if(e.status!==409||!e.body||!e.body.data)throw e;
-      const m=mergeData(e.body.data,JSON.parse(body),AC.at||0);d=await put(JSON.stringify(m),e.body.updated);useMerged(m)}
-    AC.at=d.updated;AC.dirty=false;AC.err='';acSave();acctUi()}
+      const m=mergeData(e.body.data,JSON.parse(body),AC.at||0);d=await put(JSON.stringify(m),e.body.updated);
+      const cur=nowText();more=cur!==body;const out=more?mergeData(m,JSON.parse(cur),AC.at||0):m;AC.at=d.updated;AC.dirty=more;useMerged(out)}
+    AC.err='';acSave();acctUi();if(more&&!syncT)syncT=setTimeout(pushNow,5000)}
   catch(e){if(e.status===401){AC.token=null;acGate()}else AC.err=e.message||'Couldn’t reach the server';acSave();acctUi()}finally{syncing=false}}
 // merge the account copy (c) with this phone's copy (l). base = when this phone last matched the account copy.
 function mgKeys(c,l,cm,lm,pre,base,both){const o={},has=(x,k)=>!!x&&Object.prototype.hasOwnProperty.call(x,k);
@@ -6006,14 +6011,21 @@ function mergeData(c,l,base){const cm=c._mt||{},lm=l._mt||{},o=mgKeys(c,l,cm,lm,
 function useMerged(m){const d=JSON.parse(JSON.stringify(m)),meals=d.meals;delete d.meals;
   try{localStorage.setItem(KEY,JSON.stringify(d));if(meals)localStorage.setItem(MKEY,JSON.stringify(meals))}catch(e){}
   try{S=d;if(meals)M=meals;Object.keys(MT_C).forEach(k=>delete MT_C[k]);stampS();stampM();renderAll()}catch(e){setTimeout(()=>location.reload(),300)}}
-window.__sync=()=>{if(!AC||!AC.token||!acReady)return;if(!AC.dirty){AC.dirty=true;acSave()}clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
+window.__sync=()=>{if(!AC||!AC.token||HOLD)return;if(!AC.dirty){AC.dirty=true;acSave()}if(!acReady)return;clearTimeout(syncT);syncT=setTimeout(pushNow,45000)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AC&&AC.dirty)pushNow()});
 // new day while FORM sat open in the background (iPhone keeps home-screen apps paused): reload so logging goes to the right date.
 // An open workout is saved under the day it started (commitVisit on load).
 const dayCheck=()=>{if((wkHoldDay()||iso(new Date()))!==todayIso){try{save();msave()}catch(e){}location.reload()}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayCheck()});window.addEventListener('focus',dayCheck);window.addEventListener('pageshow',dayCheck);setInterval(dayCheck,60000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&acReady&&AC&&AC.token&&!AC.dirty&&!syncing)pullCheck()});
-async function pullCheck(){if(!AC||!AC.token||AC.dirty){acReady=true;return}try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)){cloudApply(d.data,d.updated)}}catch(e){if(e.status===401){AC.token=null;acSave();acctUi();acGate()}}acReady=true}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&acReady&&AC&&AC.token&&!syncing){if(AC.dirty)pushNow();else pullCheck()}});
+// Unsent changes on this phone are never replaced by the account copy: the two are merged (newer change wins), even if you made the change while the account copy was still loading.
+// FORM open in two browser tabs shares one saved copy: once the other tab saves, this one is out of date, so it stops saving and reloads when you come back to it.
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&document.visibilityState==='hidden')HOLD=true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&HOLD)location.reload()});
+async function pullCheck(){if(!AC||!AC.token){acReady=true;return}
+  if(!AC.dirty)try{const d=await api('data');if(d.data&&d.updated>(AC.at||0)&&!AC.dirty){cloudApply(d.data,d.updated);return}}
+    catch(e){if(e.status===401){AC.token=null;acSave();acctUi();acGate()}}
+  acReady=true;if(AC&&AC.token&&AC.dirty)pushNow()}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
   b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. ${AC.dirty?'Saving to the cloud soon (changes waiting)':AC.at?`Saved to the cloud ${Math.round((Date.now()-AC.at)/6e4)>=1440?'on ':''}${ago(AC.at)}`:'Not saved to the cloud yet'}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acChg">Check what changed in my numbers</button><button class="btn wide" id="acOut">Sign out</button>`
@@ -6098,22 +6110,6 @@ async function chgOpen(){chgArm=-1;const b=$('#chgB');$('#chg').hidden=false;doc
         :docs.length<2?`<p class="note">${bad?`Couldn’t load ${bad===1?'the saved copy':`${bad} saved copies`} to compare with. Try again in a minute.`:'No saved copies to compare with yet. Your account keeps one each time this phone syncs, so check back after the next sync.'}</p>`   // it used to say "No changes" with nothing to compare
         :'<p class="note">No changes. Your numbers are exactly as they were saved.</p>')+(bad&&docs.length>=2?`<p class="note">${bad} saved cop${bad===1?'y':'ies'} couldn’t be loaded, so ${bad===1?'it isn’t':'they aren’t'} in this list.</p>`:'')}
   catch(e){b.innerHTML=`<p class="note">Couldn’t check right now: ${esc(e.message||'')}</p>`}}
-// one-time repair (Dec 15, 2026, 6:29 PM Boise): a sync change that evening emptied Dawson's Tuesday, then Monday.
-// Put every day's workout, day swaps and today-only swaps back exactly as his account saved them just before that change went live.
-// Logged sessions are never touched (they live on each exercise); an exercise missing since then comes back with its numbers.
-async function planFix(){try{if(!AC||!AC.token||(S.imports||[]).includes('plan-fix-1216')||!/^dawson\b/i.test(((S.profile||{}).name||'').trim()))return;
-  const CUT=Date.parse('2026-12-16T01:29:00Z'),{copies}=await api('history'),t=(copies||[]).map(c=>c.updated).filter(x=>x<CUT).sort((x,y)=>y-x)[0];if(!t)return;
-  const d=(await api('history?t='+t)).data;if(!d||!d.plan||!ORDER.some(k=>((d.plan[k]||{}).ex||[]).length))return;
-  if(S.visit&&S.visit.cur)commitEx(S.visit.cur);
-  // each day's exercises point at the record that day uses NOW (it holds tonight's sets), never at the older saved copy of it
-  const byDay={};Object.keys(S.lib).forEach(k=>{const e=S.lib[k];if(e&&e._d)byDay[repBase(k)+'|'+e._d]=k});
-  ORDER.forEach(k=>{const P=d.plan[k];if(!P)return;const day=JSON.parse(JSON.stringify(P));
-    day.ex=(day.ex||[]).map(n=>{const b=repBase(n),cur=byDay[b+'|'+k]||(S.lib[n]&&(!S.lib[n]._d||S.lib[n]._d===k)?n:null);if(cur)return cur;
-      const o=(d.lib||{})[n];if(o&&!S.lib[n]){const x=JSON.parse(JSON.stringify(o));delete x.live;S.lib[n]=x}return n});
-    S.plan[k]=day});
-  ['dayCfg','dswaps','swap'].forEach(k=>{if(d[k]!==undefined)S[k]=JSON.parse(JSON.stringify(d[k]));else delete S[k]});
-  S.imports=[...(S.imports||[]),'plan-fix-1216'];save();renderAll();
-  toast(`Your workout days are back the way they were at ${new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}. Today's sets are kept.`)}catch(e){}}
 // put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
 let chgArm=-1;
 function chgPut(i){const c=CHG[i];if(c&&c.plan&&chgArm!==i){chgArm=i;const b=document.querySelector(`#chgB [data-chg=put][data-i="${i}"]`);if(b){b.textContent=`Tap again: make ${c.label} ${c.plan.day.ex.length?c.plan.day.ex.map(n=>dn(repBase(n))).slice(0,3).join(', ')+(c.plan.day.ex.length>3?'…':''):'a rest day'}`;b.classList.add('pri')}return}
@@ -6127,7 +6123,7 @@ function chgPut(i){const c=CHG[i];if(c&&c.plan&&chgArm!==i){chgArm=i;const b=doc
   save();renderAll();toast(`${dn(c.n)}: older numbers put back`);chgOpen()}
 $('#chg').addEventListener('click',e=>{const t=e.target.closest('[data-chg]');if(e.target.id==='chg'||t&&t.dataset.chg==='close'){$('#chg').hidden=true;document.body.style.overflow='';return}
   if(t&&t.dataset.chg==='put')chgPut(+t.dataset.i)});
-stampS();stampM();BOOT=false;stampS();stampM();acctUi();pullCheck().then(planFix);
+stampS();stampM();BOOT=false;stampS();stampM();acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
 acGate();
