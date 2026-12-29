@@ -5091,7 +5091,7 @@ function hxRender(){const b=$('#hxBody');let h='';
       ${'Notification' in window&&Notification.permission==='default'?`<button class="btn wide" data-hx="budnote" style="margin-top:8px">Also notify me when FORM is in the background</button>`:''}
       <button class="btn wide" data-hx="budend" style="margin-top:8px">End pairing</button>`}
   else if(HX.view==='timer'){const v=tmr();$('#hxTitle').textContent='Workout timer';if(!v){closeHow();return}
-    h=`<p style="font:800 44px/1 'Plus Jakarta Sans',system-ui,sans-serif;text-align:center;margin:6px 0 4px;font-variant-numeric:tabular-nums">${tmrTxt(tmrMs(v))}</p><p class="note" style="text-align:center;margin:0 2px 14px">${v.tEnd?(S.wtDone===todayIso?'Workout finished. Nice work.':'Stopped. Tap into a set to pick it back up.'):'Started when you first tapped a set in today\'s workout. It keeps going if you close FORM, and stops if you\'re away more than 5 minutes.'}</p>
+    h=`<p style="font:800 44px/1 'Plus Jakarta Sans',system-ui,sans-serif;text-align:center;margin:6px 0 4px;font-variant-numeric:tabular-nums">${tmrTxt(tmrMs(v))}</p><p class="note" style="text-align:center;margin:0 2px 14px">${v.tEnd?(S.wtDone===todayIso?'Workout finished. Nice work.':'Stopped. Tap into a set to pick it back up.'):'Started when you first tapped a set in today\'s workout. It keeps going if you close FORM, and stops if you\'re away more than 10 minutes.'}</p>
       <button class="btn wide${v.tEnd?' pri':''}" data-hx="tmrgo">${v.tEnd?'▶ Resume':'⏸ Stop for now'}</button><button class="btn wide" data-hx="tmr0" style="margin-top:8px">↺ Restart from 0:00</button>
       <button class="btn wide" data-hx="tmroff" style="margin-top:8px">Hide the timer</button><p class="note" style="margin:4px 2px 0">You can turn it back on in Settings.</p>`}
   else if(HX.view==='pair'){const me=HX.name,AR=arrange(),cur=(AR.tags[me]||[])[2],c=dayCfg(sel),okP=n=>n!==me&&!(S.lib[n]||{}).mob&&!isMob(n)&&!exMeta(n).cardio;
@@ -5224,7 +5224,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing)return
 document.addEventListener('click',e=>{if($('#howto').classList.contains('nohit')){e.preventDefault();e.stopPropagation()}},true);
 loadEx().catch(()=>{});
 // ---------- workout timer: starts the first time you tap into a set today; keeps running while the app is closed,
-// but if FORM is away more than 5 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
+// but if FORM is away more than 10 minutes it stops at the moment you left (tapping back into a set picks it up from there) ----------
 const tmr=()=>{const v=S.wt;return v&&v.t0&&v.date===todayIso?v:null};
 const todayAllDone=()=>{try{const L=shownList(todayKey,todayIso);return L.length>0&&L.every(n=>exState(n,todayIso).st==='done')}catch(e){return false}};
 // starts the first time you open or tap any exercise in today's workout, in any order; never if today's workout is already finished
@@ -5239,7 +5239,7 @@ function tickTimer(){const b=$('#wkTimer');if(!b)return;const v=tmr();if(S.noTim
   if(!v.tEnd&&todayAllDone()){v.tEnd=Date.now();S.wtDone=todayIso;save();wkHold(false)}
   b.hidden=false;b.classList.toggle('stop',!!v.tEnd);b.innerHTML=`<i></i>${tmrTxt(tmrMs(v))}`;b.setAttribute('aria-label',`Workout timer ${tmrTxt(tmrMs(v))}${v.tEnd?', stopped':''}`);
   if(!v.tEnd&&!tmrInt)tmrInt=setInterval(tickTimer,1000);if(v.tEnd&&tmrInt){clearInterval(tmrInt);tmrInt=null}}
-function tmrAway(){let h=0;try{h=+localStorage.getItem('form-hid')||0;localStorage.removeItem('form-hid')}catch(e){}const v=tmr();if(!v||v.tEnd)return;if(h&&Date.now()-h>5*60*1000){v.tEnd=h;save()}}
+function tmrAway(){let h=0;try{h=+localStorage.getItem('form-hid')||0;localStorage.removeItem('form-hid')}catch(e){}const v=tmr();if(!v||v.tEnd)return;if(h&&Date.now()-h>10*60*1000){v.tEnd=h;save()}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{localStorage.setItem('form-hid',String(Date.now()))}catch(e){}}else{tmrAway();tickTimer()}});
 window.addEventListener('pagehide',()=>{try{localStorage.setItem('form-hid',String(Date.now()))}catch(e){}});
 $('#wkTimer').addEventListener('click',()=>{HX.view='timer';HX.name='';openHX()});
