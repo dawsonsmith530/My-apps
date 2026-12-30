@@ -6028,7 +6028,7 @@ async function pullCheck(){if(!AC||!AC.token){acReady=true;return}
   acReady=true;if(AC&&AC.token&&AC.dirty)pushNow()}
 const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:new Date(t).toLocaleDateString()};
 function acctUi(){const b=$('#acctBox');if(!b)return;
-  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. ${AC.dirty?'Saving to the cloud soon (changes waiting)':AC.at?`Saved to the cloud ${Math.round((Date.now()-AC.at)/6e4)>=1440?'on ':''}${ago(AC.at)}`:'Not saved to the cloud yet'}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acChg">Check what changed in my numbers</button><button class="btn wide" id="acOut">Sign out</button>`
+  b.innerHTML=AC&&AC.token?`<p class="note" style="margin:0 2px 8px">Signed in as <b>${esc(AC.user)}</b>. ${AC.dirty?'Saving to the cloud soon (changes waiting)':AC.at?`Saved to the cloud ${Math.round((Date.now()-AC.at)/6e4)>=1440?'on ':''}${ago(AC.at)}`:'Not saved to the cloud yet'}.${AC.dirty&&AC.err?` <span style="color:#ff7a84">Last try failed: ${esc(AC.err)}</span>`:''}</p><button class="btn wide" id="acSync">Sync now</button><button class="btn wide" id="acOut">Sign out</button>`
    :AC&&AC.user?`<p class="note" style="margin:0 2px 8px">Signed out of <b>${esc(AC.user)}</b>. Sign in again to keep syncing.</p><button class="btn wide pri" id="acIn">Sign in</button>`
    :`<button class="btn wide" id="acIn">Sign in or create account</button><p class="note">Keeps a copy of your workouts, meals and weigh-ins online. Delete the app or get a new phone, sign in, and it all comes back.</p>`}
 function openAcct(mode){AC_MODE=mode||'in';const el=$('#acct');el.hidden=false;document.body.style.overflow='hidden';acRender()}
@@ -6070,59 +6070,9 @@ $('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='acP
 document.addEventListener('click',e=>{const id=e.target.id;
   if(id==='acIn'){$('#settings').hidden=true;openAcct(AC&&AC.user?'in':'up')}
   else if(id==='acSync'){pushNow().then(()=>toast(AC&&AC.token&&!AC.dirty?'Synced':'Sync failed. Try again in a minute'))}
-  else if(id==='acChg'){$('#settings').hidden=true;chgOpen()}
   else if(id==='acOut'){const go=()=>{AC={user:AC.user,at:AC.at,dirty:AC.dirty};acSave();acctUi();$('#settings').hidden=true;acGate();toast('Signed out')};if(AC.dirty)pushNow().then(go);else go()}
   else if(id==='pfSignIn'){$('#profile').hidden=true;openAcct('in')}});
 
-// ---------- what changed: compares the copies your account kept (one per day, last 14 days) with today, so any change
-// to a Baseline, a set count or a logged session shows with its date. "Put back" restores that exercise's older numbers.
-document.body.insertAdjacentHTML('beforeend',`<div id="chg" class="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="chgT"><div class="mh"><h3 id="chgT">What changed</h3><button class="ico" data-chg="close" aria-label="Close">×</button></div><div id="chgB"></div></div></div>`);
-let CHG=[];
-const chgNum=(w,r)=>w===''||w==null?'—':`${w}${r!==''&&r!=null?'×'+r:''}`;
-function chgDiff(a,b){const out=[];const A=a.lib||{},B=b.lib||{};
-  new Set([...Object.keys(A),...Object.keys(B)]).forEach(n=>{const x=A[n],y=B[n],L=[];
-    if(!x||!y){const e=x||y;if((e.log||[]).length)L.push(y?'added':'removed, with '+e.log.length+' logged session'+(e.log.length>1?'s':''));if(L.length)out.push({n,L,old:x});return}
-    const xs=x.sets||[],ys=y.sets||[];if(xs.length!==ys.length)L.push(`sets ${xs.length} → ${ys.length}`);
-    ys.forEach((s,j)=>{const o=xs[j];if(o&&(String(o.ow)!==String(s.ow)||String(o.or)!==String(s.or))&&o.ow!=='')L.push(`Baseline set ${j+1}: ${chgNum(o.ow,o.or)} → ${chgNum(s.ow,s.or)}`)});
-    const yl={};(y.log||[]).forEach(e=>yl[e.date]=e);
-    (x.log||[]).forEach(e=>{const f=yl[e.date];if(!f){L.push(`session ${nice(e.date)} removed (${(e.w||[]).map((w,j)=>chgNum(w,(e.r||[])[j])).join(', ')})`);return}
-      const d=[];(e.w||[]).forEach((w,j)=>{if(String(w??'')!==String((f.w||[])[j]??'')||String((e.r||[])[j]??'')!==String((f.r||[])[j]??''))d.push(`set ${j+1} ${chgNum(w,(e.r||[])[j])} → ${chgNum((f.w||[])[j],(f.r||[])[j])}`)});
-      if(d.length)L.push(`session ${nice(e.date)}: ${d.join(', ')}`)});
-    if(L.length)out.push({n,L,old:x})});
-  // which exercises are on each day, and in what order
-  const PA=a.plan||{},PB=b.plan||{},nm=n=>dn(repBase(n));
-  ORDER.forEach(d=>{const xa=(PA[d]||{}).ex||[],xb=(PB[d]||{}).ex||[];if(JSON.stringify(xa)===JSON.stringify(xb))return;const L=[];
-    const add=xb.filter(n=>!xa.includes(n)),rm=xa.filter(n=>!xb.includes(n));
-    if(add.length)L.push('added '+add.map(nm).join(', '));if(rm.length)L.push('removed '+rm.map(nm).join(', '));
-    if(!add.length&&!rm.length)L.push('order changed');
-    const lib={};xa.forEach(n=>{if((a.lib||{})[n])lib[n]=a.lib[n]});
-    out.push({n:FULL[d]+' workout',L,plan:{d,day:PA[d]||{label:'',ex:[]},lib},label:FULL[d]+' workout'})});
-  return out}
-async function chgOpen(){chgArm=-1;const b=$('#chgB');$('#chg').hidden=false;document.body.style.overflow='hidden';b.innerHTML='<p class="note">Checking your saved copies…</p>';
-  try{const {copies}=await api('history');const day=t=>iso(new Date(t)),per={};(copies||[]).forEach(c=>{const d=day(c.updated);if(!per[d]||c.updated>per[d])per[d]=c.updated});
-    const recent=Date.now()-2*864e5,ts=[...new Set([...Object.values(per),...(copies||[]).map(c=>c.updated).filter(t=>t>=recent)])].sort((x,y)=>x-y).slice(-40),docs=[];
-    let bad=0;for(const t of ts){try{const r=await api('history?t='+t);if(r&&r.data)docs.push({t,data:r.data});else bad++}catch(e){bad++}}
-    stampS();docs.push({t:Date.now(),data:JSON.parse(bkText()),now:true});CHG=[];
-    for(let i=1;i<docs.length;i++)chgDiff(docs[i-1].data,docs[i].data).forEach(c=>CHG.push({...c,from:docs[i-1].t,to:docs[i].t,now:docs[i].now}));
-    const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    b.innerHTML=`<p class="note" style="margin:0 2px 10px">Every change to which exercises are on each day, a Baseline, a set count or a logged session since ${docs.length>1?when(docs[0].t):'your first save'}. New sessions you logged aren't listed. If you didn't make a change, tap Put back.</p>`+
-      (CHG.length?CHG.map((c,i)=>`<div class="hmc" style="display:block;margin:0 0 8px"><b>${esc(c.label||dn(c.n))}</b><small style="display:block;opacity:.7">between ${when(c.from)} and ${c.now?'now':when(c.to)}</small><ul style="margin:6px 0 8px 18px;padding:0">${c.L.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${c.old||c.plan?`<button class="btn" data-chg="put" data-i="${i}">${c.plan?`Put ${esc(c.label)} back`:'Put back'}</button>`:''}</div>`).join('')
-        :docs.length<2?`<p class="note">${bad?`Couldn’t load ${bad===1?'the saved copy':`${bad} saved copies`} to compare with. Try again in a minute.`:'No saved copies to compare with yet. Your account keeps one each time this phone syncs, so check back after the next sync.'}</p>`   // it used to say "No changes" with nothing to compare
-        :'<p class="note">No changes. Your numbers are exactly as they were saved.</p>')+(bad&&docs.length>=2?`<p class="note">${bad} saved cop${bad===1?'y':'ies'} couldn’t be loaded, so ${bad===1?'it isn’t':'they aren’t'} in this list.</p>`:'')}
-  catch(e){b.innerHTML=`<p class="note">Couldn’t check right now: ${esc(e.message||'')}</p>`}}
-// put an exercise's older numbers back: older Baselines, and older sessions for any date that changed or went missing. Later sessions stay.
-let chgArm=-1;
-function chgPut(i){const c=CHG[i];if(c&&c.plan&&chgArm!==i){chgArm=i;const b=document.querySelector(`#chgB [data-chg=put][data-i="${i}"]`);if(b){b.textContent=`Tap again: make ${c.label} ${c.plan.day.ex.length?c.plan.day.ex.map(n=>dn(repBase(n))).slice(0,3).join(', ')+(c.plan.day.ex.length>3?'…':''):'a rest day'}`;b.classList.add('pri')}return}
-  chgArm=-1;if(c&&c.plan){const P=JSON.parse(JSON.stringify(c.plan));if(S.visit&&S.visit.day===P.d){commitEx(S.visit.cur);commitVisit()}
-    S.plan[P.d]=P.day;Object.entries(P.lib).forEach(([n,e])=>{if(!S.lib[n]){delete e.live;S.lib[n]=e}});   // exercises you had then come back with their numbers; nothing logged since is removed
-    save();if(P.d===sel&&!S.visit)startVisit();renderAll();toast(`${c.label}: put back the way it was`);chgOpen();return}
-  if(!c||!c.old)return;const o=JSON.parse(JSON.stringify(c.old));let e=S.lib[c.n];
-  if(!e){S.lib[c.n]=o;delete o.live}else{
-    (o.sets||[]).forEach((s,j)=>{if(e.sets[j]){e.sets[j].ow=s.ow;e.sets[j].or=s.or}else e.sets.push({...s,cw:'',cr:''})});
-    (o.log||[]).forEach(L=>{delete L.live;const k=e.log.findIndex(x=>x.date===L.date);if(k>=0)e.log[k]=L;else e.log.push(L)});e.log.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
-  save();renderAll();toast(`${dn(c.n)}: older numbers put back`);chgOpen()}
-$('#chg').addEventListener('click',e=>{const t=e.target.closest('[data-chg]');if(e.target.id==='chg'||t&&t.dataset.chg==='close'){$('#chg').hidden=true;document.body.style.overflow='';return}
-  if(t&&t.dataset.chg==='put')chgPut(+t.dataset.i)});
 stampS();stampM();BOOT=false;stampS();stampM();acctUi();pullCheck();
 document.addEventListener('click',e=>{if(e.target.id==='pfRestore')$('#bkFile').click()});
 $('#setProf').addEventListener('click',()=>{$('#settings').hidden=true;openProfile()});if(!profDone())openOnboard();else if(S.needTour){if(acNeed())AC_AFTER=()=>setTimeout(()=>openTour(0),400);else setTimeout(()=>openTour(0),400)}
