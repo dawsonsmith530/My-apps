@@ -329,7 +329,9 @@ async function seedWm(env) {
 // Walmart-sold only, so a reused id or a third-party listing is never linked. The cheapest per gram becomes the main entry and the other
 // sizes go in `alt`. f = grams (or mL, for foods sold by volume) in one of the food's own units (tbsp, tsp, slice...).
 // page = price read on the product page, used for fresh items the API doesn't return. Not linked, no confident Walmart-sold match:
-// crème fraîche, Lebanese 7 spice.
+// crème fraîche, Lebanese 7 spice. Checked live 2027-01-02, only third-party sellers right now: oat flour, brown rice syrup, whole grain
+// mustard, rice vinegar, sumac, ras el hanout.
+// wmSeed4 (2027-01-02): second run with Walmart-sold BBQ sauce, casein and Oreos, and the bigger broth cartons.
 const NEW_FOODS = {
   'almond butter': { re: /almond butter/i, ids: { 19650218462: 340, 10811103: 340 } },
   'unsweetened cocoa powder': { re: /unsweetened cocoa/i, f: 5.4, ids: { 110307843: 227 } },
@@ -342,7 +344,7 @@ const NEW_FOODS = {
   'allulose sweetener': { re: /allulose/i, f: 12, ids: { 885840292: 340, 1567686288: 340 } },
   'cold brew coffee': { re: /unsweetened.*cold brew/i, ids: { 52694732: 1420, 574049282: 1420, 264170175: 1420 } },
   'active dry yeast': { re: /active dry yeast/i, f: 3.1, ids: { 10306743: 113 } },
-  'casein protein powder': { re: /100% casein.*vanilla/i, f: 33, ids: { 164049574: 821 }, fix: 821 },
+  'casein protein powder': { re: /casein.*(vanilla|chocolate)/i, f: 33, ids: { 39881136: 907, 167390591: 1814 } },
   'strawberries': { re: /fresh strawberries/i, ids: { 44391605: 454 }, page: 2.67 },
   'sourdough bread': { re: /sourdough/i, f: 57, ids: { 46491805: 680, 52145691: 680 } },
   'sun-dried tomatoes in oil': { re: /sun[- ]dried tomatoes in (olive )?oil/i, ids: { 12167477: 241, 22217956: 241, 149411733: 227 } },
@@ -357,19 +359,19 @@ const NEW_FOODS = {
   'pearl couscous, dry': { re: /pearl couscous/i, ids: { 157638272: 695 } },
   'cannellini beans, canned': { re: /cannellini beans/i, ids: { 22002645: 439 }, fix: 255, est: '\u2248255 g drained' },
   'naan bread': { re: /original naan/i, ids: { 10532949: 249, 276106434: 748 } },
-  'chicken broth': { re: /^great value chicken broth/i, ids: { 10899013: 907, 46330157: 1361, 10314956: 411 } },
+  'chicken broth': { re: /^great value (family size )?(gluten-free )?chicken broth/i, ids: { 10899013: 907, 46330157: 1361, 10314956: 411 } },
   'canned diced tomatoes & green chiles': { re: /diced tomatoes with green chil/i, ids: { 10315170: 283, 21788698: 283 } },
   'taco seasoning': { re: /taco seasoning/i, f: 8, ids: { 13286353539: 241, 913906651: 28 } },
   'harissa paste': { re: /harissa/i, f: 16, ids: { 773599552: 283 } },
   'ras el hanout spice blend': { re: /ras el hanout/i, f: 6.6, ids: { 337370400: 31, 29304588: 51 } },
   'curry powder': { re: /great value curry powder/i, f: 2, ids: { 685605242: 57 } },
   'whole grain mustard': { re: /whole grain dijon/i, f: 15, ids: { 45791869: 207 } },
-  'bbq sauce': { re: /sweet baby ray.*barbecue|sweet baby ray.*bbq/i, ids: { 10294615: 510 } },
+  'bbq sauce': { re: /original (barbecue|bbq) sauce/i, ids: { 593927194: 510, 5290151506: 510 } },
   'mayonnaise': { re: /^great value mayonnaise/i, f: 14.79, ids: { 17056889: 444, 17056888: 887 } },
   'panko breadcrumbs': { re: /plain panko/i, ids: { 21656980: 227 } },
   'ground allspice': { re: /ground allspice/i, f: 1.9, ids: { 603026137: 57, 10535116: 26 } },
   'balsamic vinegar': { re: /balsamic vinegar/i, f: 14.79, ids: { 184022143: 500 } },
-  'chocolate sandwich cookie': { re: /oreo.*chocolate sandwich cookies/i, f: 12, ids: { 1830120353: 514 } },
+  'chocolate sandwich cookie': { re: /oreo.*chocolate sandwich cookies/i, f: 12, ids: { 5035879686: 685, 1830120353: 514 } },
   'pita bread': { re: /white.*pita/i, f: 57, ids: { 20528374996: 340, 190678483: 340, 21805024: 340 }, fix: 340 },
   'ground sumac': { re: /sumac/i, f: 2.5, ids: { 159324759: 135, 135178476: 113, 701403810: 142 } },
   'rice vinegar': { re: /(natural|brewed|unseasoned).*rice vinegar|rice vinegar.*natural/i, f: 14.79, ids: { 10309455: 355, 922695879: 355 } },
@@ -389,7 +391,7 @@ function newFoodEntry(k, id, pn, pr, reg, prAt, ok) {
   return { id: String(id), pn: pn + (d.est ? ` (${d.est})` : ''), pr: r2(pr), reg: r2(reg || pr), ...(prAt ? { prAt } : {}), ...(g ? { per: Math.round(g / (d.f || 1) * 10) / 10, u } : {}), ...(ok ? {} : { oos: 1 }) };
 }
 async function seedNewFoods(env) {
-  if (!env.WALMART_CONSUMER_ID || await env.FORM_KV.get('wmSeed3')) return 0;
+  if (!env.WALMART_CONSUMER_ID || await env.FORM_KV.get('wmSeed4')) return 0;
   const sizes = {}, add = (k, e) => { if (e && !(sizes[k] = sizes[k] || []).some(x => x.id === e.id)) sizes[k].push(e); };
   const all = Object.entries(NEW_FOODS).flatMap(([k, d]) => Object.keys(d.ids).map(id => [id, k])), by = Object.fromEntries(all), seen = new Set();
   for (let i = 0; i < all.length; i += 20) {
@@ -411,13 +413,13 @@ async function seedNewFoods(env) {
   const lib = (await env.FORM_KV.get('wmlib', 'json')) || {}, out = {};
   for (const k of Object.keys(NEW_FOODS)) {
     if (!sizes[k]) { out[k] = 'not found'; continue; }
-    if (lib[k]) { out[k] = 'kept'; continue; }
+    if (lib[k] && NEW_FOODS[k].ids[lib[k].id] == null) { out[k] = 'kept'; continue; } // someone picked their own product
     // in stock first, then cheapest per unit
     const [m, ...rest] = sizes[k].sort((a, b) => (a.oos || 0) - (b.oos || 0) || a.pr / (a.per || 1) - b.pr / (b.per || 1));
     lib[k] = { qty: 1, ...m, ...(rest.length ? { alt: rest } : {}) }; out[k] = 'added';
   }
   await env.FORM_KV.put('wmlib', JSON.stringify(lib));
-  await env.FORM_KV.put('wmSeed3', JSON.stringify({ at: Date.now(), out }));
+  await env.FORM_KV.put('wmSeed4', JSON.stringify({ at: Date.now(), out }));
   return out;
 }
 async function seedSc(env) {
