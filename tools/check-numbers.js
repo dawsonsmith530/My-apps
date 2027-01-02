@@ -58,6 +58,11 @@ const PROFILES=[['muscle',175,25,'m',5,10,4],['fat',220,40,'m',6,0,3],['health',
     // 8. the plan lands near its goal
     const g=p.goal;R.notes.push(tag+': plan '+Math.round(T.cal)+' cal '+Math.round(T.p)+'P '+Math.round(T.c)+'C '+Math.round(T.f)+'F vs goal '+g.cal+' '+g.p+'P '+g.c+'C '+g.f+'F');
   }));
+  // every recipe in the builder, not just the ones picked above: complete data, and whole at a small, a normal and a big portion
+  mbStart();MB_R.forEach(R=>{['ing','steps','ps','rg','how','src','url'].forEach(k=>ok(R[k]!=null,R.n+' has no '+k));R.parts.forEach(pt=>ok(!!FD[pt[1]],R.n+' uses unknown food '+pt[1]));
+    const t=MB_T[R.ty].find(t=>t.r===R);ok(!!t,R.n+' is not in the ideas');if(!t)return;const parts=t.slice();parts.r=R;
+    (R.ty==='s'?[[18,20,6],[25,40,9]]:[[32,50,13],[45,72,18],[55,105,24]]).forEach(([p,c,f])=>{const m=mbMeal('Test',{r:R,items:mbSize(parts,{p,c,f}).items});ok(recServ(m)!=null,R.n+' is not in the recipe ratio at '+p+' g protein');
+      R.parts.forEach(pt=>{const ro=recRole(R,pt);if(ro&&ro[0]==='lk'&&ro[1]>0)ok(!!recItem(m,pt[1]),R.n+' is missing '+pt[1]+' at '+p+' g protein')})})});
   // a plan like Dawson's: build muscle ~3,150 cal, cottage cheese pancake breakfast, Shopping 2 / 14 / 30 days, the recipe's Cook-for below and above
   // Shopping. Checks what the screens SAY: Shopping header, every row, "Why this much", the Meals cost card and the recipe card.
   {mbStart();Object.assign(MB,{goal:'muscle',w:185,age:24,sex:'m',ft:6,inch:0,meals:4,act:'1.725',step:5});MB.tg=mbTargets();MB.pick={};
