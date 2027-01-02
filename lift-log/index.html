@@ -2330,7 +2330,7 @@ function yLeft(){const r=M.days[yKey()];if(!r||r.yDone||!r.eaten)return[];const 
   const P=planById(r.plan)||M.plans[0];return allItems(P).filter(x=>+x.q>0&&!r.eaten[x.id]&&!skipOf(r,x)&&!isSeason(x)&&!P.meals.some(m=>m.rec&&cookIds(m).includes(x.id)))}
 function yHtml(){if(M.noYAsk||mDate!==todayIso)return'';const L=yLeft();if(!L.length)return'';const r=M.days[yKey()];
   // a blended recipe (pancakes, chili…) is one question, not one per ingredient
-  const P=planById(r.plan)||M.plans[0],seen=new Set(),inD=(m,y)=>m.items.some(z=>z.id===y.id)&&!y.side&&!REC_BASE.test(y.n),rows=[];
+  const P=planById(r.plan)||M.plans[0],seen=new Set(),inD=(m,y)=>m.items.some(z=>z.id===y.id)&&!y.side&&(!REC_BASE.test(y.n)||itemG(y)<30),rows=[];
   L.forEach(x=>{if(seen.has(x.id))return;const m=P.meals.find(mm=>mm.items.some(y=>y.id===x.id)),d=m&&m.rec&&REC_DISH.test(m.rec.n)&&inD(m,x)?L.filter(y=>inD(m,y)):null;
     if(d&&d.length>1){d.forEach(y=>seen.add(y.id));rows.push({ids:d.map(y=>y.id),n:m.rec.n,amt:`${d.length} ingredients`,cal:addUp(d.map(y=>mSwap(r,y)||y)).cal})}
     else{seen.add(x.id);const sw=mSwap(r,x)||x;rows.push({ids:[x.id],n:sw.n,amt:sw.amt||amt(x),cal:sw.cal})}});
